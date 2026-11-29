@@ -82,10 +82,10 @@ function validateResults(day, matches, results) {
  }
  return blocked;
 }
-async function main(){
+async function main({saleDays=dates, fetchResults=fetch, source='supabase_independent'}={}){
  let written=0;
  const conflicts=[],missingVerified=[];
- for(const day of dates){
+ for(const day of saleDays){
   const file=path.join(root,'data/engine4/sales',day+'.json');
   if(!fs.existsSync(file))continue;
   const doc=JSON.parse(fs.readFileSync(file,'utf8'));
@@ -94,7 +94,7 @@ async function main(){
   const latest=JSON.parse(fs.readFileSync(latestFile,'utf8'));
   const live=latest.sale_day===day;
   if(![...doc.matches,...(live?latest.matches:[])].some(m=>m.predicted_at&&!m.settlement))continue;
-  const response=await fetch(url+'?sale_day='+day,{signal:AbortSignal.timeout(12000)});
+  const response=await fetchResults(url+'?sale_day='+day,{signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw Error('Supabase staging HTTP '+response.status+' for '+day);
   const audit=await response.json();
   if(audit.mode!=='verified_staging_not_official'||audit.sale_day!==day||!Array.isArray(audit.results))throw Error('Invalid staging '+day);
@@ -113,7 +113,7 @@ async function main(){
    const settlement=calculate(m,x);
    if(!settlement)continue;
    m.settlement=settlement;
-   m.result_verification={status:'VERIFIED',checked_at:x.calculated_at,source:'supabase_independent'};
+   m.result_verification={status:'VERIFIED',checked_at:x.calculated_at,source};
    updated++;
   }
   for(const x of audit.results){
@@ -154,5 +154,5 @@ async function main(){
  if(process.env.SETTLEMENT_RECEIPT)fs.writeFileSync(process.env.SETTLEMENT_RECEIPT,JSON.stringify(receipt,null,2)+'\n');
  if(missingVerified.length){console.error('::error::Verified settlements not published:',missingVerified.join(', '));process.exitCode=2;}
 }
-module.exports={validateResults};
+module.exports={validateResults,main};
 if(require.main===module) main().catch(e=>{console.error(e);process.exitCode=1});
