@@ -1123,9 +1123,7 @@
           }
           analysis.append(blocks);
         }
-        const channels=data.triggered===true?data.channels||[]:[];
-        if(channels.includes('K'))analysis.append(el('div','v4-note','K · 凯利浅盘冷门识别 · 主队不败'));
-        if(channels.includes('K2'))analysis.append(el('div','v4-note','K2 · 凯利浅盘冷门识别（主队） · 主队不胜'));
+        /* Internal warning channels are not rendered to customers. */
       }
       card.append(analysis)
     }
