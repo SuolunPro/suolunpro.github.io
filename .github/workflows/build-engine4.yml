@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/publish_engine4_forecast.py'
+      - 'scripts/aggregate_engine4_inventory.py'
   repository_dispatch:
     types: [engine4_prediction_requested]
   schedule:
@@ -119,7 +120,10 @@ jobs:
               exit 0
             end
           end
-          ['Refresh today and tomorrow', 'Aggregate prematch', 'Audit newly generated', 'Verify published market', 'Enforce prematch market'].each(&run)
+          run.call('Refresh today and tomorrow')
+          abort 'Failed: aggregate sale-day fixture inventory' unless system(
+            {'PYTHONPATH' => Dir.pwd}, 'python', '../website/scripts/aggregate_engine4_inventory.py', '../website')
+          ['Audit newly generated', 'Verify published market', 'Enforce prematch market'].each(&run)
           if repair
             abort 'Betfair repair output failed validation' unless system('python', '-m', 'ops.engine4_betfair_repair', 'result')
           end
