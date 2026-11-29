@@ -71,5 +71,47 @@ jobs:
         run: |
           status=$(curl -sS -o /dev/null -w "%{http_code}" "https://suolun-vip-staging.hjh19970220.workers.dev/predictions?day=latest")
           test "$status" = 401 || { echo "Prediction endpoint returned HTTP $status without session"; exit 1; }
+      - name: Verify administrator-only match assessment
+        working-directory: cloudflare/vip
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { randomBytes, randomUUID } from 'node:crypto';
+          import { execFileSync } from 'node:child_process';
+          import bcrypt from 'bcryptjs';
+
+          const origin = 'https://suolunpro.github.io';
+          const base = 'https://suolun-vip-staging.hjh19970220.workers.dev';
+          const route = base + '/admin/match-assessment';
+          const id = randomUUID();
+          const email = 'assessment-smoke-' + id + '@example.invalid';
+          const password = randomBytes(32).toString('hex');
+          const expiry = new Date(Date.now() + 600000).toISOString();
+          const execute = sql => execFileSync('wrangler', ['d1','execute','suolun-vip-staging','--remote','--yes','--command',sql], {stdio:'ignore'});
+          const call = token => fetch(route, {headers:{Origin:origin,...(token ? {Authorization:'Bearer '+token} : {})}});
+
+          assert.equal((await call()).status,401);
+          assert.equal((await call('invalid.token')).status,401);
+          try {
+            execute("INSERT INTO vip_members(user_id,email,vip_name,expires_at,active,password_hash) VALUES ('"+id+"','"+email+"','VIP smoke','"+expiry+"',1,'"+bcrypt.hashSync(password,10)+"')");
+            const login = await fetch(base+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+            assert.equal(login.status,200);
+            const {token}=await login.json();
+            assert.equal((await call(token)).status,403);
+            execute("INSERT INTO vip_admins(user_id) VALUES ('"+id+"')");
+            const allowed=await call(token);
+            assert.equal(allowed.status,200);
+            assert.equal(allowed.headers.get('cache-control'),'private, no-store');
+            assert.equal(allowed.headers.get('access-control-allow-origin'),origin);
+            const snapshot=await allowed.json();
+            assert.match(snapshot.sale_day,/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/);
+            assert.ok(snapshot.generated_at && snapshot.matches.length);
+            assert.ok(snapshot.matches.every(match=>match.match_no && match.assessment.at(-1)?.title==='综合倾向'));
+            console.log('Assessment access verified for guest, signed-in VIP and admin. Sale day %s, matches %d.',snapshot.sale_day,snapshot.matches.length);
+          } finally {
+            execute("DELETE FROM vip_admins WHERE user_id='"+id+"'; DELETE FROM vip_members WHERE user_id='"+id+"'");
+          }
+          JS
       - name: Deployment complete
-        run: echo "Staging deployed; production website was not changed."
+        run: echo "VIP worker deployed and access checks passed."

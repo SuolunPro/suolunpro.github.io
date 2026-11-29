@@ -198,6 +198,20 @@
     .vip-panel .vip-hint{margin:8px 0 20px;line-height:1.5}
     .vip-panel #vip-register-toggle{margin-top:20px}
     @media(max-width:380px){.vip-panel{padding:21px 17px}.vip-brand img{width:54px;height:54px}.vip-brand strong{font-size:25px}.vip-benefits strong{font-size:10px}}
+    #assessment-app{max-width:820px;margin:auto;padding:12px 12px 24px}
+    .assessment-header{padding:12px 16px;border-radius:10px;color:white}
+    .assessment-header h1{font-size:1.25rem;margin:0}
+    .assessment-login{padding:16px;display:grid;gap:12px;max-width:420px}
+    .assessment-login[hidden]{display:none}
+    .assessment-login input{display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:4px;font-size:16px}
+    .assessment-actions{display:flex;gap:8px;margin-bottom:12px}
+    .assessment-actions button,.assessment-login button{min-height:44px;padding:6px 14px;border:1px solid #c92830;border-radius:8px;background:white;color:#aa1e26;font-weight:700}
+    .assessment-match>summary{cursor:pointer;padding:8px;list-style-position:inside}
+    .assessment-match>summary .card-head{display:inline-flex;width:calc(100% - 24px);vertical-align:middle}
+    .assessment-body{padding:0 10px 10px}
+    .assessment-module{border-top:1px solid #e6e9ed;padding:8px 0;overflow-wrap:anywhere}
+    .assessment-module h3,.assessment-module p{margin:5px 0;line-height:1.6}
+    .assessment-risk{color:#a51620;background:#fff0f0;padding:8px;border-radius:6px}
   </style>
 <style>
 #v4-app.radar-open .toolbar,#v4-app.radar-open .v4-model-notice{display:none}
@@ -223,6 +237,23 @@
 </style>
 </head>
 <body>
+  <section id="assessment-app" class="main" hidden>
+    <header class="hero assessment-header"><h1>赛事综合研判中心</h1></header>
+    <form id="assessment-login" class="card assessment-login">
+      <label>管理员邮箱<input id="assessment-email" type="email" autocomplete="username" required></label>
+      <label>管理员密码<input id="assessment-password" type="password" autocomplete="current-password" required></label>
+      <button id="assessment-sign-in" type="submit">管理员登录</button>
+    </form>
+    <p id="assessment-notice" role="status"></p>
+    <div id="assessment-panel" hidden>
+      <p id="assessment-meta"></p>
+      <div class="assessment-actions">
+        <button id="assessment-refresh" type="button">刷新</button>
+        <button id="assessment-logout" type="button">退出</button>
+      </div>
+      <div id="assessment-list"></div>
+    </div>
+  </section>
   <section id="vip-gate" class="vip-gate" aria-label="尊贵月卡VIP登录">
     <form id="vip-form" class="vip-panel">
       <div class="vip-brand"><img src="./assets/ninety-mark-avatar.jpg" width="64" height="64" alt="九十刻度标志"><div><strong>九十刻度<sup>®</sup></strong><small>NINETY MARK</small></div></div>
@@ -1307,66 +1338,69 @@
         if(active==='高赔挑战'){highOddsCard(card,match);cards.append(card);continue;}
         if(active==='绿色场次'){greenCard(card,match);cards.append(card);continue;}
         if(active==='大小球研判'){ouCard(card,match);cards.append(card);continue;}
-        const data=match.prediction?.modules?.[active];
-        if(match.prediction?.status!=='PREDICTED'||!data)card.append(el('div','v4-verdict v4-error','暂无预测'));
-        else if(active==='胜平负'&&data.status==='NOT_ON_SALE')card.append(el('div','v4-verdict','普通胜平负未开售 · 请查看全场让球'));
-        else if(active==='冷门预警'||active==='今日优选')special(card,match);
-        else if(!(data.top2?.length||data.top3?.length||data.top4?.length))card.append(el('div','v4-verdict','本模块暂无预测'));
-        else{
-          if(active==='让球')card.append(el('div','v4-note',`官方让球：主队 ${data.handicap>0?'+':''}${label(data.handicap)} 球`));
-          if(active==='让球'&&match.prediction?.coverage?.handicap_only)card.append(el('div','v4-verdict','本场仅提供让球预测'));
-          if(active==='比分'){
-            const home=data.home_expected_goals;
-            const away=data.away_expected_goals;
-            // Display only the frozen score module's own verified numerical inputs.
-            if(typeof home==='number'&&typeof away==='number'&&
-               Number.isFinite(home)&&Number.isFinite(away)&&home>=0&&away>=0){
-              const line=el('div','v4-note v4-expected-goals',`⚽ 进球预期：主 ${home.toFixed(2)}｜客 ${away.toFixed(2)}`);
-              line.style.cssText='margin:5px 0 8px';
-              card.append(line);
-            }
-          }
-          if(active==='总进球'){
-            const scoreGoals=match.prediction?.modules?.['比分']||{};
-            const home=Number(data.home_expected_goals??scoreGoals.home_expected_goals);
-            const away=Number(data.away_expected_goals??scoreGoals.away_expected_goals);
-            const total=Number(data.estimated_total_goals);
-            if(Number.isFinite(home)&&Number.isFinite(away)&&home>0&&away>0){
-              const line=el('div','v4-note v4-expected-goals',`⚽ 预期进球：主 ${home.toFixed(2)}｜客 ${away.toFixed(2)}｜合计 ${(Number.isFinite(total)&&total>0?total:home+away).toFixed(2)}`);
-              line.style.cssText='margin:5px 0 8px';
-              card.append(line);
-            }
-          }
-          if(active==='总进球'){
-            // Research-only 7+ alert: derive from the existing prematch Poisson probability.
-            // Never infer a probability from the final score or retroactively add an alert.
-            const rawSeven=data.probabilities?.['7+'];
-            const seven=rawSeven==null?NaN:Number(rawSeven);
-            if(Number.isFinite(seven)&&seven>=0.06){
-              const strong=seven>=0.09;
-              const alert=el('div','v4-note v4-seven-goal-alert');
-              alert.style.cssText='margin:5px 0 8px;font-weight:600;color:'+(strong?'#c45120':'#9a6a08');
-              let message=(match.settlement?'🔒 赛前冻结 · ':'')+(strong?'7+重点预警':'7+关注')+'｜'+(seven*100).toFixed(2)+'%';
-              const ft=match.settlement?.ft;
-              const score=typeof ft==='string'?ft.match(/^(\d+)\s*:\s*(\d+)$/):null;
-              if(score){
-                const goals=Number(score[1])+Number(score[2]);
-                message+='　'+(goals>=7?'✓命中':'✕未中')+'（'+goals+'球）';
-              }else if(match.settlement){
-                message+='　待核验';
-              }else{
-                message+='　待结算';
-              }
-              alert.textContent=message;
-              card.append(alert);
-            }
-          }
-          choices(card,match,(active==='比分'&&data.top4)||data.top2||data.top3||[],data.probabilities)
-          if(active==='胜平负')ftHandicapRiskNote(card,match);
-        }
-        verdict(card,match);cards.append(card)
+        renderStandardModule(card,match);cards.append(card)
       }
       root.append(cards);
+    }
+    function renderStandardModule(card,match){
+      const data=match.prediction?.modules?.[active];
+      if(match.prediction?.status!=='PREDICTED'||!data)card.append(el('div','v4-verdict v4-error','暂无预测'));
+      else if(active==='胜平负'&&data.status==='NOT_ON_SALE')card.append(el('div','v4-verdict','普通胜平负未开售 · 请查看全场让球'));
+      else if(active==='冷门预警'||active==='今日优选')special(card,match);
+      else if(!(data.top2?.length||data.top3?.length||data.top4?.length))card.append(el('div','v4-verdict','本模块暂无预测'));
+      else{
+        if(active==='让球')card.append(el('div','v4-note',`官方让球：主队 ${data.handicap>0?'+':''}${label(data.handicap)} 球`));
+        if(active==='让球'&&match.prediction?.coverage?.handicap_only)card.append(el('div','v4-verdict','本场仅提供让球预测'));
+        if(active==='比分'){
+          const home=data.home_expected_goals;
+          const away=data.away_expected_goals;
+          // Display only the frozen score module's own verified numerical inputs.
+          if(typeof home==='number'&&typeof away==='number'&&
+             Number.isFinite(home)&&Number.isFinite(away)&&home>=0&&away>=0){
+            const line=el('div','v4-note v4-expected-goals',`⚽ 进球预期：主 ${home.toFixed(2)}｜客 ${away.toFixed(2)}`);
+            line.style.cssText='margin:5px 0 8px';
+            card.append(line);
+          }
+        }
+        if(active==='总进球'){
+          const scoreGoals=match.prediction?.modules?.['比分']||{};
+          const home=Number(data.home_expected_goals??scoreGoals.home_expected_goals);
+          const away=Number(data.away_expected_goals??scoreGoals.away_expected_goals);
+          const total=Number(data.estimated_total_goals);
+          if(Number.isFinite(home)&&Number.isFinite(away)&&home>0&&away>0){
+            const line=el('div','v4-note v4-expected-goals',`⚽ 预期进球：主 ${home.toFixed(2)}｜客 ${away.toFixed(2)}｜合计 ${(Number.isFinite(total)&&total>0?total:home+away).toFixed(2)}`);
+            line.style.cssText='margin:5px 0 8px';
+            card.append(line);
+          }
+        }
+        if(active==='总进球'){
+          // Research-only 7+ alert: derive from the existing prematch Poisson probability.
+          // Never infer a probability from the final score or retroactively add an alert.
+          const rawSeven=data.probabilities?.['7+'];
+          const seven=rawSeven==null?NaN:Number(rawSeven);
+          if(Number.isFinite(seven)&&seven>=0.06){
+            const strong=seven>=0.09;
+            const alert=el('div','v4-note v4-seven-goal-alert');
+            alert.style.cssText='margin:5px 0 8px;font-weight:600;color:'+(strong?'#c45120':'#9a6a08');
+            let message=(match.settlement?'🔒 赛前冻结 · ':'')+(strong?'7+重点预警':'7+关注')+'｜'+(seven*100).toFixed(2)+'%';
+            const ft=match.settlement?.ft;
+            const score=typeof ft==='string'?ft.match(/^(\d+)\s*:\s*(\d+)$/):null;
+            if(score){
+              const goals=Number(score[1])+Number(score[2]);
+              message+='　'+(goals>=7?'✓命中':'✕未中')+'（'+goals+'球）';
+            }else if(match.settlement){
+              message+='　待核验';
+            }else{
+              message+='　待结算';
+            }
+            alert.textContent=message;
+            card.append(alert);
+          }
+        }
+        choices(card,match,(active==='比分'&&data.top4)||data.top2||data.top3||[],data.probabilities)
+        if(active==='胜平负')ftHandicapRiskNote(card,match);
+      }
+      verdict(card,match);
     }
     let refreshInFlight=false,pendingRefresh=false,lastAutoDayCheck=0;
     let followLatestDay=true,reportFingerprint='',loadSequence=0;
@@ -1591,7 +1625,14 @@
       }
       load({silent:true});
     });
-    navigation();initAuth();
+    if(location.hash==='#match-assessment'){
+      $('vip-gate').hidden=true;
+      const script=document.createElement('script');
+      script.src='./assets/match-assessment-v1.js';
+      script.onerror=()=>{$('assessment-app').hidden=false;$('assessment-login').hidden=true;$('assessment-notice').textContent='页面加载失败，请刷新重试。';};
+      document.head.append(script);
+    }
+    else{navigation();initAuth();}
   </script>
 </body>
 </html>

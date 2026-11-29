@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { assessMatch } from './match-assessment.js';
 const ORIGIN = 'https://suolunpro.github.io';
 const enc = new TextEncoder();
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -80,6 +81,23 @@ export default {
      if(!m||!m.active||Date.parse(m.expires_at)<=Date.now())return json({error:'vip_inactive'},403,headers);
      const admin=await env.DB.prepare('SELECT 1 AS allowed FROM vip_admins WHERE user_id=?').bind(session.sub).first();
      return json({email:m.email,vip_name:m.vip_name,expires_at:m.expires_at,role:admin?'admin':'vip'},200,headers);
+   }
+   if(u.pathname==='/admin/match-assessment' && request.method==='GET') {
+     const session=await verify((request.headers.get('Authorization')||'').replace(/^Bearer /i,''),env.SESSION_SECRET).catch(()=>null);
+     if(!session)return json({error:'unauthorized'},401,headers);
+     const allowed=await env.DB.prepare('SELECT 1 AS allowed FROM vip_admins a JOIN vip_members m ON m.user_id=a.user_id WHERE a.user_id=? AND m.active=1 AND julianday(m.expires_at)>julianday(?)')
+       .bind(session.sub,new Date().toISOString()).first();
+     if(!allowed)return json({error:'forbidden'},403,headers);
+     stage='match_assessment_snapshot';
+     const upstream=await fetch(ORIGIN+'/data/engine4/latest.json',{cache:'no-store'});
+     if(!upstream.ok)return json({error:'snapshot_unavailable'},502,headers);
+     const snapshot=await upstream.json();
+     if(!snapshot.sale_day||!Array.isArray(snapshot.matches))return json({error:'invalid_snapshot'},502,headers);
+     return json({
+       sale_day:snapshot.sale_day,
+       generated_at:snapshot.generated_at,
+       matches:snapshot.matches.map(match=>({...match,assessment:assessMatch(match)}))
+     },200,{...headers,'cache-control':'private, no-store'});
    }
    if(u.pathname==='/predictions/days' && request.method==='GET') {
      const session=await verify((request.headers.get('Authorization')||'').replace(/^Bearer /i,''),env.SESSION_SECRET);
