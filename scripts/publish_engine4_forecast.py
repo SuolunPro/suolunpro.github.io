@@ -13,6 +13,8 @@ import sync_engine4
 BJT = timezone(timedelta(hours=8))
 FROZEN_FIELDS = ("prediction", "predicted_at", "single_pick", "bifa",
                  "spf", "rqspf", "handicap", "sp_evidence", "data_quality")
+RESULT_FIELDS = ("settlement", "result_verification")
+RESULT_IDENTITY_FIELDS = ("ft", "ht", "fotmob_match_id", "qiulaile_id")
 
 
 def local(value):
@@ -43,6 +45,45 @@ def index(doc):
     return dict(zip(numbers, rows))
 
 
+def prepare_forecast(incoming, previous, now, eligible, conflicts):
+    """Apply forecast changes without accepting settlement data from the engine."""
+    day = incoming["sale_day"]
+    current = index(incoming)
+    prior = (index(previous) if previous and previous["sale_day"] == day else {})
+    for number, old in prior.items():
+        row = current.get(number)
+        if row is None:
+            current[number] = old
+            continue
+        changed_identity = sync_engine4.key(row) != sync_engine4.key(old)
+        pending_promotion = (old.get("collection_status") == "PENDING_DATA"
+                             and not old.get("predicted_at")
+                             and (row.get("prediction") or {}).get("status") == "PREDICTED")
+        if changed_identity and (locked(old, day, now) or not pending_promotion):
+            conflicts.add((day, number, "fixture_identity"))
+            current[number] = old
+            continue
+        existing_result, proposed_result = old.get("settlement"), row.get("settlement")
+        if existing_result and proposed_result and any(
+            existing_result.get(field) is not None and proposed_result.get(field) is not None
+            and existing_result[field] != proposed_result[field] for field in RESULT_IDENTITY_FIELDS
+        ):
+            conflicts.add((day, number, "settlement"))
+        if locked(old, day, now) or (eligible is not None and number not in eligible):
+            current[number] = old
+    for number, row in current.items():
+        old = prior.get(number, {})
+        if row is old:
+            continue
+        for field in RESULT_FIELDS:
+            if field in old:
+                row[field] = old[field]
+            else:
+                row.pop(field, None)
+    incoming["matches"] = [current[number] for number in sorted(current)]
+    return sync_engine4.reconcile_metrics(incoming)
+
+
 def verify(incoming, previous, now):
     day = incoming["sale_day"]
     current = index(incoming)
@@ -55,12 +96,12 @@ def verify(incoming, previous, now):
             if locked(old, day, now):
                 if sync_engine4.key(row) != sync_engine4.key(old):
                     raise ValueError(f"Frozen identity changed for {day} {number}")
-                for field in FROZEN_FIELDS:
+                for field in (*FROZEN_FIELDS, *RESULT_FIELDS):
                     if field in old:
                         row[field] = old[field]
                     else:
                         row.pop(field, None)
-            if old.get("settlement") and row.get("settlement") != old["settlement"]:
+            if old.get("settlement") and any(row.get(field) != old.get(field) for field in RESULT_FIELDS):
                 raise ValueError(f"Verified settlement changed for {day} {number}")
     return current
 
@@ -98,11 +139,18 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     if (raw_root / tomorrow).is_file():
         names.append(tomorrow)
     previous = {name: sync_engine4.read(site / name) for name in names}
+    conflicts = set()
     with tempfile.TemporaryDirectory() as temporary:
         staged = Path(temporary)
         (staged / "sales").mkdir()
         for name in names:
-            shutil.copy2(raw_root / name, staged / name)
+            fixture_day = day if name in names[:2] else None
+            baseline = previous[name]
+            if name == "latest.json" and (not baseline or baseline.get("sale_day") != day):
+                baseline = previous[names[1]]
+            prepared = prepare_forecast(sync_engine4.read(raw_root / name), baseline,
+                                        now, set(expected) if fixture_day else None, conflicts)
+            (staged / name).write_text(json.dumps(prepared, ensure_ascii=False), encoding="utf-8")
         sync_engine4.main(staged, site)
     docs = {name: sync_engine4.read(site / name) for name in names}
     rows = {name: verify(doc, previous[name], now) for name, doc in docs.items()}
@@ -113,6 +161,8 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     if any((latest[n].get("predicted_at"), latest[n].get("bifa")) !=
            (dated[n].get("predicted_at"), dated[n].get("bifa")) for n in latest):
         raise ValueError("Latest and sales prediction or Betfair evidence differs")
+    if any(latest[n].get(field) != dated[n].get(field) for n in latest for field in RESULT_FIELDS):
+        raise ValueError("Latest and sales settlement evidence differs")
     fresh = fresh_predictions(docs["latest.json"], prior, now)
     if not fresh:
         raise ValueError("No fresh prematch forecasts survived publication checks")
@@ -120,7 +170,10 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
         raise ValueError("Forecast changed outside the targeted repair")
     verified = [n for n, row in latest.items() if (row.get("bifa") or {}).get("prematch_verified") is True]
     for name, doc in docs.items():
+        sync_engine4.reconcile_metrics(doc)
         (site / name).write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    for fixture_day, number, issue in sorted(conflicts):
+        print(f"::warning::Preserved published fixture {fixture_day} {number}: {issue} conflict")
     receipt = {
         "run_id": run, "sale_day": day, "generated_at": newest["generated_at"],
         "event": os.environ.get("GITHUB_EVENT_NAME"),
@@ -128,6 +181,8 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
         "numbers": sorted(latest), "betfair_verified": verified,
         "betfair_recovered": sorted(set(verified) & set(repair)) if repair and repair_kind == "betfair" else [],
         "published_at": now.isoformat(), "mode": repair_kind if repair else "forecast",
+        "quarantined": [{"sale_day": date, "match_no": number, "reason": issue}
+                        for date, number, issue in sorted(conflicts)],
     }
     out = site_root / "diagnostics/engine4-build/latest.json"
     out.parent.mkdir(parents=True, exist_ok=True)

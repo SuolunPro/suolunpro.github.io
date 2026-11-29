@@ -1,5 +1,9 @@
 name: Build verified website predictions
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/publish_engine4_forecast.py'
   repository_dispatch:
     types: [engine4_prediction_requested]
   schedule:
@@ -139,6 +143,8 @@ jobs:
             expected="$targets"
           fi
           for attempt in 1 2 3; do
+            # Settlement may have advanced while the forecast was calculated.
+            # Reapply the forecast to the latest main before every non-forced push.
             git fetch origin main
             git reset --hard origin/main
             python scripts/publish_engine4_forecast.py ../source/data/engine4 . "$expected" "$GITHUB_RUN_ID" "$targets" "$REPAIR_KIND"
@@ -150,6 +156,7 @@ jobs:
               echo published=true >> "$GITHUB_OUTPUT"
               exit 0
             fi
+            echo "::warning::Concurrent site update; replaying forecast against latest main ($attempt/3)"
           done
           exit 1
       - name: Request Pages publication and refresh portal
