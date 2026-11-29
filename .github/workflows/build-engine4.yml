@@ -55,6 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s ../website/data/engine4/latest.json
+          cp ../website/engine4/market_bridge.py engine4/market_bridge.py
           cp ../website/data/engine4/latest.json data/engine4/latest.json
           cp ../website/data/engine4/sales/*.json data/engine4/sales/
           for day in "$(TZ=Asia/Shanghai date +%F)" "$(TZ=Asia/Shanghai date -d tomorrow +%F)"; do

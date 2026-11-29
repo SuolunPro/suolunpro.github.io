@@ -125,7 +125,7 @@ def recovery_evidence(actions, main_file, site_file, day):
 
 def module_evidence(doc, fresh):
     modules = {key: [] for key in ("胜平负", "让球", "比分", "总进球", "半全场", "冷门预警", "单选参考")}
-    withheld = []
+    withheld = {"胜平负": [], "让球": []}
     for row in doc.get("matches", []):
         n = str(row["match_no"])
         if n not in fresh:
@@ -136,8 +136,11 @@ def module_evidence(doc, fresh):
             ("总进球", 3, "top3"), ("半全场", 3, "top3"),
         ):
             data = predictions.get(name) or {}
-            if name == "让球" and data.get("status") in {"PENDING_OFFICIAL_SP", "本模块暂无预测"}:
-                withheld.append(n)
+            if data.get("status") == "NOT_ON_SALE" or (
+                name == "让球" and data.get("status") in {"PENDING_OFFICIAL_SP", "本模块暂无预测"}
+            ):
+                if name in withheld:
+                    withheld[name].append(n)
                 continue
             probs = data.get("probabilities") or {}
             picks = data.get(field) or []
@@ -148,7 +151,7 @@ def module_evidence(doc, fresh):
             modules["冷门预警"].append(n)
         if (row.get("single_pick_audit") or {}).get("status") in {"SELECTED", "REJECTED"}:
             modules["单选参考"].append(n)
-    return {name: sorted(numbers) for name, numbers in modules.items()}, sorted(withheld)
+    return {name: sorted(numbers) for name, numbers in modules.items()}, {name: sorted(numbers) for name, numbers in withheld.items()}
 
 
 def choose_action(*, slot, now, live, busy, prediction_covered, candidates, pages_pending, actions):
@@ -213,6 +216,12 @@ def run_audit():
                 market_checks[prefix + name] = market(doc, day, live, now)
         if not before or not after or publication_signature(before) != publication_signature(after):
             divergent.add(name)
+        elif any(
+            (a.get("settlement"), a.get("result_verification")) !=
+            (b.get("settlement"), b.get("result_verification"))
+            for a, b in zip(before["matches"], after["matches"])
+        ):
+            divergent.add(name)
     snapshot_issues = {}
     for name, info in inventories.items():
         market_loss = (sorted(set(market_checks[name]["missing"]) -
@@ -253,7 +262,7 @@ def run_audit():
                 "numbers": sorted(latest_fresh), "official_confirmed": source.get("official_confirmed") is True,
                 "betfair_verified": sorted(set(inventories["main/latest"]["numbers"]) -
                                            set(market_checks["main/latest"]["missing"])),
-                "modules": modules, "handicap_withheld": withheld,
+                "modules": modules, "markets_withheld": withheld,
             }
     receipt = {
         "run_id": run, "checked_at": now.isoformat(), "slot": slot_id,

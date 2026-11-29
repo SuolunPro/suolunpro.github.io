@@ -11,6 +11,8 @@ on:
       - 'data/engine4/sales/**'
       - 'data/engine4/latest.json'
   workflow_dispatch:
+  repository_dispatch:
+    types: [engine4_data_updated]
   schedule:
     - cron: '*/10 * * * *'
 permissions:
