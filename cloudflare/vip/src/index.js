@@ -99,11 +99,20 @@ export default {
      const upstream=await fetch(ORIGIN+'/data/engine4/latest.json',{cache:'no-store'});
      if(!upstream.ok)return json({error:'snapshot_unavailable'},502,headers);
      const snapshot=await upstream.json();
-     if(!snapshot.sale_day||!Array.isArray(snapshot.matches))return json({error:'invalid_snapshot'},502,headers);
+     if(!/^20\d{2}-\d{2}-\d{2}$/.test(snapshot.sale_day)||!Array.isArray(snapshot.matches))return json({error:'invalid_snapshot'},502,headers);
+     const intelligence=await fetch(ORIGIN+'/data/engine4/intelligence/'+snapshot.sale_day+'.json',
+       {cache:'no-store',signal:AbortSignal.timeout(3500)})
+       .then(response=>response.ok?response.json():null).catch(()=>null);
+     const intelByNumber=new Map();
+     if(intelligence?.sale_day===snapshot.sale_day&&Array.isArray(intelligence.matches)){
+       for(const row of intelligence.matches){
+         intelByNumber.set(row.match_no,intelByNumber.has(row.match_no)?null:row);
+       }
+     }
      return json({
        sale_day:snapshot.sale_day,
        generated_at:snapshot.generated_at,
-       matches:snapshot.matches.map(match=>({...match,assessment:assessMatch(match)}))
+       matches:snapshot.matches.map(match=>({...match,assessment:assessMatch(match,intelByNumber.get(match.match_no))}))
      },200,{...headers,'cache-control':'private, no-store'});
    }
    if(u.pathname==='/predictions/days' && request.method==='GET') {
