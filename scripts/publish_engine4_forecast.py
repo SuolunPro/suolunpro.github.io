@@ -11,7 +11,8 @@ from pathlib import Path
 import sync_engine4
 
 BJT = timezone(timedelta(hours=8))
-FROZEN_FIELDS = ("prediction", "predicted_at", "single_pick", "bifa")
+FROZEN_FIELDS = ("prediction", "predicted_at", "single_pick", "bifa",
+                 "spf", "rqspf", "handicap", "sp_evidence", "data_quality")
 
 
 def local(value):
@@ -82,7 +83,7 @@ def fresh_predictions(doc, previous, now):
     return fresh
 
 
-def publish(raw_root, site_root, expected, run, repair):
+def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     now = datetime.now(BJT)
     day = now.date().isoformat()
     newest = sync_engine4.read(raw_root / "latest.json")
@@ -116,7 +117,7 @@ def publish(raw_root, site_root, expected, run, repair):
     if not fresh:
         raise ValueError("No fresh prematch forecasts survived publication checks")
     if repair and set(fresh) - set(repair):
-        raise ValueError("Forecast changed outside the targeted Betfair repair")
+        raise ValueError("Forecast changed outside the targeted repair")
     verified = [n for n, row in latest.items() if (row.get("bifa") or {}).get("prematch_verified") is True]
     for name, doc in docs.items():
         (site / name).write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -125,14 +126,14 @@ def publish(raw_root, site_root, expected, run, repair):
         "event": os.environ.get("GITHUB_EVENT_NAME"),
         "fresh": {n: latest[n]["predicted_at"] for n in fresh},
         "numbers": sorted(latest), "betfair_verified": verified,
-        "betfair_recovered": sorted(set(verified) & set(repair)) if repair else [],
-        "published_at": now.isoformat(), "mode": "betfair" if repair else "forecast",
+        "betfair_recovered": sorted(set(verified) & set(repair)) if repair and repair_kind == "betfair" else [],
+        "published_at": now.isoformat(), "mode": repair_kind if repair else "forecast",
     }
     out = site_root / "diagnostics/engine4-build/latest.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     if repair:
         previous_receipt = sync_engine4.read(out) or {}
-        forecast = previous_receipt.get("forecast") if previous_receipt.get("mode") == "betfair" else previous_receipt
+        forecast = previous_receipt.get("forecast") if previous_receipt.get("mode") in {"betfair", "sp"} else previous_receipt
         if forecast and forecast.get("sale_day") == day:
             receipt["forecast"] = {key: forecast[key] for key in ("run_id", "sale_day", "generated_at", "event")}
     out.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -152,6 +153,6 @@ def publish(raw_root, site_root, expected, run, repair):
 
 
 if __name__ == "__main__":
-    raw, website, expected, run, repair = sys.argv[1:]
+    raw, website, expected, run, repair, *repair_kind = sys.argv[1:]
     publish(Path(raw), Path(website), json.loads(Path(expected).read_text()), run,
-            json.loads(Path(repair).read_text()) if repair else [])
+            json.loads(Path(repair).read_text()) if repair else [], *repair_kind)

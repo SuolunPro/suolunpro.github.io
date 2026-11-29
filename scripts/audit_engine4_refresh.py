@@ -56,7 +56,8 @@ def publication_signature(doc):
         "sale_day": doc["sale_day"],
         "generated_at": doc["generated_at"],
         "fixtures": [(row.get("match_no"), row.get("source_id"), row.get("predicted_at"),
-                      row.get("prediction"), row.get("bifa")) for row in doc["matches"]],
+                      row.get("prediction"), row.get("bifa"), row.get("spf"), row.get("rqspf"),
+                      row.get("handicap"), row.get("sp_evidence")) for row in doc["matches"]],
     }
 
 
@@ -154,11 +155,44 @@ def module_evidence(doc, fresh):
     return {name: sorted(numbers) for name, numbers in modules.items()}, {name: sorted(numbers) for name, numbers in withheld.items()}
 
 
-def choose_action(*, slot, now, live, busy, prediction_covered, candidates, pages_pending, actions):
+def sp_health(doc, day, live, quotes, now):
+    rows = {str(row["match_no"]): row for row in (doc or {}).get("matches", [])
+            if row.get("sale_day", (doc or {}).get("sale_day")) == day}
+    gaps = {}
+    retry = set()
+    for proof in live.values():
+        number = proof[0]
+        row = rows.get(number)
+        if now >= local(proof[4]) or (row and locked(row, day, now)):
+            continue
+        quote = quotes.get(number, {})
+        modules = ((row or {}).get("prediction") or {}).get("modules") or {}
+        for field, name in (("spf", "胜平负"), ("rqspf", "让球")):
+            evidence = quote.get("sp_evidence", {}).get(field, {})
+            saved = ((row or {}).get("sp_evidence") or {}).get(field, {})
+            formal = modules.get(name) or {}
+            source = evidence.get("source")
+            reason = evidence.get("reason")
+            if source and (not formal.get("top2") or not formal.get("quote_source")):
+                reason = "VALID_SP_WITHOUT_FORMAL_PREDICTION" if not formal.get("top2") else "SP_SOURCE_UNRECORDED"
+            elif (row or {}).get(field) and not formal.get("top2") and not saved and reason not in {
+                "IDENTITY_CONFLICT", "HANDICAP_CONFLICT", "MARKET_NOT_ON_SALE"
+            }:
+                reason = "SNAPSHOT_SP_WITHOUT_FORMAL_PREDICTION"
+            if reason and reason not in {"PRIMARY", "FALLBACK", "MARKET_NOT_ON_SALE"}:
+                gaps.setdefault(number, {})[field] = reason
+                if reason not in {"IDENTITY_CONFLICT", "HANDICAP_CONFLICT"}:
+                    retry.add(number)
+    return {"gaps": gaps, "repair_candidates": sorted(retry)}
+
+
+def choose_action(*, slot, now, live, busy, prediction_covered, candidates, pages_pending, actions, sp_candidates=()):
     if not live or busy or slot is None or not timedelta(minutes=10) <= now - slot <= timedelta(minutes=90):
         return None
     if not prediction_covered and sum(item["kind"] == "forecast" for item in actions) < 2:
         return "forecast"
+    if sp_candidates and not any(item["kind"] == "sp" for item in actions):
+        return "sp"
     if prediction_covered and candidates and not any(item["kind"] == "betfair" for item in actions):
         return "betfair"
     if prediction_covered and pages_pending and sum(item["kind"] == "pages" for item in actions) < 2:
@@ -179,8 +213,8 @@ def run_audit():
     slot_id = slot.isoformat() if slot else None
     old = read(Path(AUDIT)) or {}
     actions = [item for item in old.get("actions", []) if str(item["slot"]).startswith(day)]
-    source, fallback = {}, {}
-    live = eligible(now, official_fallback=fallback, evidence=source)
+    source, fallback, quotes = {}, {}, {}
+    live = eligible(now, official_fallback=fallback, evidence=source, verified_quotes=quotes)
     live_numbers = {proof[0] for proof in live.values()}
     expected = live_numbers | set(source.get("official_open", [])) | set(source.get("board_open", []))
     names = ("latest", f"sales/{day}")
@@ -240,14 +274,15 @@ def run_audit():
                           "repository_pending" if not repository_current else
                           "pages_pending" if divergent else "verified")
     candidates = market_checks.get("main/" + names[1], {}).get("eligible_missing", [])
+    sp = sp_health(main[names[1]], day, live, quotes, now)
     kind = choose_action(slot=slot, now=now, live=live, busy=bool(active),
                          prediction_covered=prediction_covered, candidates=candidates,
-                         pages_pending=bool(divergent), actions=slots)
+                         pages_pending=bool(divergent), actions=slots, sp_candidates=sp["repair_candidates"])
     recovery_evidence(actions, main[names[1]], pages.get(names[1]), day)
     cycles = {key: value for key, value in old.get("cycles", {}).items()
               if slot and 0 <= (slot - local(key)).total_seconds() <= 3 * 86400}
     if slot and live and publication_status == "verified":
-        forecast = (source_run.get("forecast") if source_run.get("mode") == "betfair" else source_run) or {}
+        forecast = (source_run.get("forecast") if source_run.get("mode") in {"betfair", "sp"} else source_run) or {}
         recovered_run = any(item["kind"] == "forecast" and item.get("accepted") is True
                             and item.get("source_event") in {"schedule", "workflow_run", "external_tick"}
                             and f"/actions/runs/{forecast.get('run_id')}" in item.get("receipt", "")
@@ -272,7 +307,7 @@ def run_audit():
         "prediction_covered": prediction_covered, "covered": publication_status == "verified",
         "publication_status": publication_status, "snapshot_issues": snapshot_issues,
         "busy": bool(active), "active_runs": [r["id"] for r in active],
-        "betfair": market_checks, "public_repository": {n: d["generated_at"] if d else None for n, d in main.items()},
+        "sp": sp, "betfair": market_checks, "public_repository": {n: d["generated_at"] if d else None for n, d in main.items()},
         "pages": {n: d["generated_at"] for n, d in pages.items()}, "pages_errors": errors,
         "fresh_forecasts": sorted(latest_fresh), "build": source_run,
         "actions": actions, "cycles": cycles, "decision": "held",
@@ -287,12 +322,16 @@ def run_audit():
         if kind == "betfair":
             action["requested"] = day + ":" + ",".join(candidates[:40])
             receipt["betfair_repair"] = action
+        if kind == "sp":
+            action["requested"] = day + ":" + ",".join(sp["repair_candidates"][:40])
         receipt_write(receipt)
         try:
             if kind == "pages":
                 action["receipt"] = gh("api", "--method", "POST", f"repos/{REPO}/pages/builds", "--jq", ".status")
             else:
                 args = ["-f", f"betfair_repair={action['requested']}"] if kind == "betfair" else []
+                if kind == "sp":
+                    args = ["-f", f"sp_repair={action['requested']}"]
                 action["receipt"] = gh("workflow", "run", "build-engine4.yml", "--repo", REPO, "--ref", "main", *args)
             action["accepted"] = True
         except (subprocess.SubprocessError, OSError) as exc:

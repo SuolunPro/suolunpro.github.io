@@ -11,6 +11,9 @@ on:
         type: boolean
         default: false
         description: Manually refresh verified open fixtures
+      sp_repair:
+        type: string
+        description: SP collection retry as sale-day:fixture-numbers
       betfair_repair:
         type: string
         description: Verified repair request as sale-day:fixture-numbers
@@ -49,6 +52,7 @@ jobs:
         env:
           ENGINE4_SKIP_RESULT_LOOKUP: '1'
           ENGINE4_BETFAIR_REPAIR: ${{ inputs.betfair_repair || '' }}
+          ENGINE4_SP_REPAIR: ${{ inputs.sp_repair || '' }}
           MANUAL_REFRESH: ${{ inputs.refresh_prediction || github.event.client_payload.manual || 'false' }}
           EVENT_NAME: ${{ (inputs.refresh_prediction && 'workflow_dispatch') || github.event.client_payload.event || 'schedule' }}
           HEAD_MESSAGE: ${{ github.event.client_payload.message || '' }}
@@ -76,7 +80,19 @@ jobs:
           end
           run.call('Check code and tests')
           repair = !ENV.fetch('ENGINE4_BETFAIR_REPAIR').empty?
-          if repair
+          sp = ENV.fetch('ENGINE4_SP_REPAIR')
+          abort 'Only one repair may be requested' if repair && !sp.empty?
+          if !sp.empty?
+            abort 'Invalid SP repair' unless /\A\d{4}-\d{2}-\d{2}:[0-9]{3}(,[0-9]{3}){0,39}\z/.match?(sp)
+            date, raw = sp.split(':')
+            ENV['MANUAL_REFRESH'] = 'true'
+            ENV['EVENT_NAME'] = 'workflow_dispatch'
+            run.call('Decide whether prediction')
+            live = JSON.parse(File.read('/tmp/live-sale.json')).values.map(&:first)
+            targets = date == (Time.now.getlocal('+08:00').strftime('%F')) ? raw.split(',') & live : []
+            File.write('/tmp/engine4-repair.json', JSON.generate(targets))
+            File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') { |f| f.puts "predict=#{!targets.empty?}" }
+          elsif repair
             abort 'Betfair repair gate failed' unless system('python', '-m', 'ops.engine4_betfair_repair', 'gate')
           else
             run.call('Decide whether prediction')
@@ -90,7 +106,7 @@ jobs:
             ENV['ENGINE4_BETFAIR_TARGETS'] = JSON.parse(targets).join(',')
             File.write('/tmp/engine4-betfair-requested.json', targets)
           end
-          ['Refresh Okooo', 'Install browser fallback', 'Recover missing prematch'].each(&run)
+          ['Refresh Okooo', 'Install browser fallback', 'Recover missing prematch'].each(&run) if sp.empty?
           if repair
             abort 'Betfair repair verification failed' unless system('python', '-m', 'ops.engine4_betfair_repair', 'verify')
             File.write('/tmp/engine4-betfair-checked', '')
@@ -110,7 +126,8 @@ jobs:
         if: steps.calculate.outputs.predict == 'true'
         working-directory: website
         env:
-          REPAIR: ${{ inputs.betfair_repair || '' }}
+          REPAIR: ${{ inputs.betfair_repair || inputs.sp_repair || '' }}
+          REPAIR_KIND: ${{ inputs.sp_repair && 'sp' || 'betfair' }}
         run: |
           set -euo pipefail
           git config user.name '90scale-engine[bot]'
@@ -124,7 +141,7 @@ jobs:
           for attempt in 1 2 3; do
             git fetch origin main
             git reset --hard origin/main
-            python scripts/publish_engine4_forecast.py ../source/data/engine4 . "$expected" "$GITHUB_RUN_ID" "$targets"
+            python scripts/publish_engine4_forecast.py ../source/data/engine4 . "$expected" "$GITHUB_RUN_ID" "$targets" "$REPAIR_KIND"
             git add data/engine4 diagnostics/engine4-build/latest.json
             git commit -m 'data: publish verified public-runner forecast'
             if git push origin HEAD:main; then
