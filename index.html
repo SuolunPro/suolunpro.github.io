@@ -578,20 +578,28 @@
       card.append(box);
     }
 
-    function highOddsPicks(match){
+    // Preserve published cards and results for earlier sales days.
+    const HIGH_ODDS_WARNING_GUARD_START = '2026-11-30';
+
+    function highOddsPicks(match,saleDay){
       const prediction=match.prediction;
       const kickoff=Date.parse(String(match.kickoff||'').replace(' ','T')+'+08:00');
       if(prediction?.status!=='PREDICTED'||!(Date.parse(match.predicted_at)<kickoff))return [];
       const warning=prediction.modules?.['冷门预警'];
       const picks=[];
+      const formalWarning=warning?.status==='TRIGGERED'&&warning.triggered===true;
+      const formalA=formalWarning&&warning.channels?.includes('A');
       if(['WATCH','TRIGGERED'].includes(warning?.status)&&homeMarketConsensus(match)){
-        picks.push({play:'胜平负',label:'胜平负',directions:['胜','平'],sp:match.spf.slice(0,2)});
-        return picks;
+        const conflicts=saleDay>=HIGH_ODDS_WARNING_GUARD_START&&formalWarning&&warning.direction==='主队不胜';
+        if(!conflicts){
+          picks.push({play:'胜平负',label:'胜平负',directions:['胜','平'],sp:match.spf.slice(0,2)});
+          return picks;
+        }
+        if(!formalA)return picks;
       }
       const sp=match.rqspf;
       if(!Array.isArray(sp)||sp.length!==3||!sp.every(value=>Number.isFinite(value)&&value>1)||
          !Number.isFinite(match.handicap))return picks;
-      const formalA=warning?.status==='TRIGGERED'&&warning.triggered===true&&warning.channels?.includes('A');
       let indexes;
       if(formalA){
         indexes=[sp[0]<=sp[2]?0:2,1];
@@ -631,8 +639,8 @@
       const index=pick.directions.indexOf(actual);
       return {actual,hit:index>=0,highHit:index>=0&&pick.sp[index]>=2.5};
     }
-    function highOddsCard(card,match){
-      for(const pick of highOddsPicks(match)){
+    function highOddsCard(card,match,saleDay){
+      for(const pick of highOddsPicks(match,saleDay)){
         const result=highOddsResult(match,pick);
         const analysis=el('div','analysis'),grid=el('div','triplet pair');
         for(const [index,direction] of pick.directions.entries()){
@@ -721,7 +729,7 @@
         return;
       }
       if(active==='高赔挑战'){
-        const results=report.matches.flatMap(m=>highOddsPicks(m).map(p=>highOddsResult(m,p)));
+        const results=report.matches.flatMap(m=>highOddsPicks(m,report.sale_day).map(p=>highOddsResult(m,p)));
         const settled=results.filter(Boolean),hit=settled.filter(r=>r.hit).length;
         const high=settled.filter(r=>r.highHit).length;
         $('hit-rate-label').textContent='当日双选命中率';
@@ -1269,7 +1277,7 @@
       if(active==='双平预警')active='胜平负';
       if(active==='双平预警'){renderRadar();return;}
       const isReviewSelected=isIndependentFeatured;
-      const focus=active==='高赔挑战'?report.matches.filter(m=>highOddsPicks(m).length):active==='绿色场次'?report.matches.filter(visibleGreenPrediction):active==='单选精选'?report.matches.filter(isPublishedSinglePick):
+      const focus=active==='高赔挑战'?report.matches.filter(m=>highOddsPicks(m,report.sale_day).length):active==='绿色场次'?report.matches.filter(visibleGreenPrediction):active==='单选精选'?report.matches.filter(isPublishedSinglePick):
         active==='独立研判'?report.matches:active==='冷门预警'?report.matches.filter(match=>{const warning=match.prediction?.modules?.[active];return !!match.manual_cold_warning||(warning?.status==='TRIGGERED'&&warning.triggered===true&&['主队不败','主队不胜'].includes(warning.direction))}):
         active==='今日优选'?report.matches.filter(match=>match.prediction?.modules?.[active]?.status==='SELECTED'):report.matches;
       $('section-title').textContent=`${visibleName(active)}赛事 · ${focus.length}场`;
@@ -1304,7 +1312,7 @@
           cards.append(card);continue;
         }
         if(active==='独立研判'){independentReview(card,match);cards.append(card);continue;}
-        if(active==='高赔挑战'){highOddsCard(card,match);cards.append(card);continue;}
+        if(active==='高赔挑战'){highOddsCard(card,match,report.sale_day);cards.append(card);continue;}
         if(active==='绿色场次'){greenCard(card,match);cards.append(card);continue;}
         if(active==='大小球研判'){ouCard(card,match);cards.append(card);continue;}
         renderStandardModule(card,match);cards.append(card)
