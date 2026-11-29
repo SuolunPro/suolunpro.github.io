@@ -71,24 +71,9 @@ jobs:
         run: |
           status=$(curl -sS -o /dev/null -w "%{http_code}" "https://suolun-vip-staging.hjh19970220.workers.dev/predictions?day=latest")
           test "$status" = 401 || { echo "Prediction endpoint returned HTTP $status without session"; exit 1; }
-      - name: Verify administrator-only match assessment
-        working-directory: cloudflare/vip
+      - name: Verify retired match assessment endpoint
         run: |
-          set -euo pipefail
-          node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          const origin = 'https://suolunpro.github.io';
-          const route = 'https://suolun-vip-staging.hjh19970220.workers.dev/admin/match-assessment';
-          const call = code => fetch(route, {headers:{Origin:origin,...(code ? {Authorization:'Bearer '+code} : {})}});
-          assert.equal((await call()).status,401);
-          assert.equal((await call('vip+regular@example.invalid')).status,403);
-          const allowed=await call('vip+877229723@qq.com');
-          assert.equal(allowed.status,200);
-          assert.equal(allowed.headers.get('cache-control'),'private, no-store');
-          const snapshot=await allowed.json();
-          assert.ok(snapshot.generated_at && snapshot.matches.length);
-          assert.ok(snapshot.matches.every(match=>match.match_no && match.assessment.at(-1)?.title==='综合倾向'));
-          console.log('Member-code assessment access verified. Sale day %s, matches %d.',snapshot.sale_day,snapshot.matches.length);
-          JS
+          status=$(curl -sS -o /dev/null -w "%{http_code}" "https://suolun-vip-staging.hjh19970220.workers.dev/admin/match-assessment")
+          test "$status" = 404 || { echo "Retired endpoint returned HTTP $status"; exit 1; }
       - name: Deployment complete
         run: echo "VIP worker deployed and access checks passed."

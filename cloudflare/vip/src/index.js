@@ -1,5 +1,4 @@
 import bcrypt from 'bcryptjs';
-import { assessMatch } from './match-assessment.js';
 const ORIGIN = 'https://suolunpro.github.io';
 const enc = new TextEncoder();
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -81,39 +80,6 @@ export default {
      if(!m||!m.active||Date.parse(m.expires_at)<=Date.now())return json({error:'vip_inactive'},403,headers);
      const admin=await env.DB.prepare('SELECT 1 AS allowed FROM vip_admins WHERE user_id=?').bind(session.sub).first();
      return json({email:m.email,vip_name:m.vip_name,expires_at:m.expires_at,role:admin?'admin':'vip'},200,headers);
-   }
-   if(u.pathname==='/admin/match-assessment' && request.method==='GET') {
-     const code=(request.headers.get('Authorization')||'').replace(/^Bearer /i,'');
-     if(!code)return json({error:'unauthorized'},401,headers);
-     if(code!=='vip+877229723@qq.com')return json({error:'forbidden'},403,headers);
-     stage='match_assessment_membership';
-     const membership=await fetch(ORIGIN+'/member-code-members.json',{cache:'no-store'});
-     if(!membership.ok)return json({error:'membership_unavailable'},502,headers);
-     const list=await membership.json();
-     const digest=await crypto.subtle.digest('SHA-256',enc.encode(code));
-     const hash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
-     const member=list.members?.find(row=>row.code_sha256===hash);
-     const expiry=Date.parse(String(member?.expires_at||'').replace(' ','T').replace(/\+00$/,'Z'));
-     if(member?.active!==true||!(expiry>Date.now()))return json({error:'forbidden'},403,headers);
-     stage='match_assessment_snapshot';
-     const upstream=await fetch(ORIGIN+'/data/engine4/latest.json',{cache:'no-store'});
-     if(!upstream.ok)return json({error:'snapshot_unavailable'},502,headers);
-     const snapshot=await upstream.json();
-     if(!/^20\d{2}-\d{2}-\d{2}$/.test(snapshot.sale_day)||!Array.isArray(snapshot.matches))return json({error:'invalid_snapshot'},502,headers);
-     const intelligence=await fetch(ORIGIN+'/data/engine4/intelligence/'+snapshot.sale_day+'.json',
-       {cache:'no-store',signal:AbortSignal.timeout(3500)})
-       .then(response=>response.ok?response.json():null).catch(()=>null);
-     const intelByNumber=new Map();
-     if(intelligence?.sale_day===snapshot.sale_day&&Array.isArray(intelligence.matches)){
-       for(const row of intelligence.matches){
-         intelByNumber.set(row.match_no,intelByNumber.has(row.match_no)?null:row);
-       }
-     }
-     return json({
-       sale_day:snapshot.sale_day,
-       generated_at:snapshot.generated_at,
-       matches:snapshot.matches.map(match=>({...match,assessment:assessMatch(match,intelByNumber.get(match.match_no))}))
-     },200,{...headers,'cache-control':'private, no-store'});
    }
    if(u.pathname==='/predictions/days' && request.method==='GET') {
      const session=await verify((request.headers.get('Authorization')||'').replace(/^Bearer /i,''),env.SESSION_SECRET);
