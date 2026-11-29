@@ -1,9 +1,4 @@
-name: Sync verified 90scale engine data to website
-# Trigger website data sync after dual-sale-day engine publication.
-# Preserve public Supabase settlements and recompute daily metrics when merging predictions.
-# Result-only recovery: reconcile verified engine settlement after 2026-11-13 001.
-# Re-run synchronization to reconcile the corrected latest.json and validate counts.
-# Health-check requested safe reconciliation of duplicate sale-day snapshots; verification fails closed.
+name: Update public football portal from verified website data
 on:
   repository_dispatch:
     types: [engine4_data_updated]
@@ -12,9 +7,6 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/sync-engine4.yml'
-      - '.github/workflows/engine4-result-backfill.yml'
-      - 'scripts/sync_engine4.py'
-      - 'scripts/verify_engine4_sync.py'
       - 'scripts/build_growth.py'
       - 'scripts/build_traffic.py'
       - 'scripts/portal_seo.py'
@@ -35,35 +27,7 @@ jobs:
         with:
           persist-credentials: true
           fetch-depth: 2
-      - name: Download private engine snapshots
-        env:
-          ENGINE_READ_TOKEN: ${{ secrets.ENGINE4_READ_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "${ENGINE_READ_TOKEN}" ]; then
-            echo "::error::ENGINE4_READ_TOKEN is missing. The engine repository is private; anonymous git clone cannot sync it."
-            exit 1
-          fi
-          # Keep the token out of the command line, remote URL and workflow logs.
-          export GIT_CONFIG_COUNT=1
-          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
-          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$ENGINE_READ_TOKEN" | base64 -w0)"
-          for attempt in 1 2 3 4 5; do
-            rm -rf /tmp/90scale-engine
-            if git clone --depth 1 --filter=blob:none --sparse https://github.com/SuolunPro/90scale-engine.git /tmp/90scale-engine &&
-               git -C /tmp/90scale-engine sparse-checkout set data/engine4; then
-              break
-            fi
-            if [ "$attempt" -eq 5 ]; then echo "::error::Failed to read engine after five attempts"; exit 1; fi
-            sleep 12
-          done
-          test -s /tmp/90scale-engine/data/engine4/latest.json
-      - name: Merge newer snapshots without losing verified settlements
-        run: python scripts/sync_engine4.py /tmp/90scale-engine/data/engine4 data/engine4
-      - name: Verify merged website snapshot before publishing
-        run: |
-          python scripts/verify_engine4_sync.py /tmp/90scale-engine/data/engine4 data/engine4
-      - name: Publish website data
+      - name: Render and publish public portal
         id: publish
         run: |
           set -euo pipefail
@@ -72,10 +36,6 @@ jobs:
           for attempt in 1 2 3 4 5; do
             git fetch origin main
             git reset --hard origin/main
-            python scripts/sync_engine4.py /tmp/90scale-engine/data/engine4 data/engine4
-            python scripts/verify_engine4_sync.py /tmp/90scale-engine/data/engine4 data/engine4
-            git add data/engine4
-            # Render separately so a portal failure cannot block verified data publication.
             if [ -f scripts/build_growth.py ]; then
               if portal_output="$(mktemp -d)" &&
                  python scripts/build_growth.py --output "$portal_output" &&
@@ -84,7 +44,7 @@ jobs:
                  git add football sitemap.xml robots.txt llms.txt; then
                 echo 'Public football portal generated'
               else
-                echo '::warning::Public football portal generation failed; publishing verified engine data only'
+                echo '::warning::Public football portal generation failed'
               fi
               if [ -n "${portal_output:-}" ]; then rm -rf "$portal_output"; fi
             fi
@@ -96,7 +56,7 @@ jobs:
             if ! git diff --cached --quiet -- football sitemap.xml robots.txt llms.txt; then
               portal_changed=true
             fi
-            git commit -m 'data: sync verified 90scale results to website'
+            git commit -m 'data: refresh public football portal'
             if git push origin HEAD:main; then
               echo "portal_changed=$portal_changed" >> "$GITHUB_OUTPUT"
               echo "published=true" >> "$GITHUB_OUTPUT"

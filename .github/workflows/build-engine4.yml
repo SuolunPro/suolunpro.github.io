@@ -14,10 +14,6 @@ on:
       betfair_repair:
         type: string
         description: Verified repair request as sale-day:fixture-numbers
-      recovery:
-        type: boolean
-        default: false
-        description: Single retry after writer failure
 permissions: {}
 jobs:
   predict:
@@ -25,13 +21,20 @@ jobs:
       group: engine4-public-data-writer
       cancel-in-progress: false
     if: github.ref == 'refs/heads/main'
-    outputs:
-      published: ${{ steps.publish.outputs.published }}
+    permissions:
+      contents: write
+      pages: write
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: website
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          path: source
           repository: SuolunPro/90scale-engine
           token: ${{ secrets.ENGINE4_READ_TOKEN }}
           ref: main
@@ -42,6 +45,7 @@ jobs:
           python-version: '3.12'
       - name: Check live sale and run production calculation in isolated checkout
         id: calculate
+        working-directory: source
         env:
           ENGINE4_SKIP_RESULT_LOOKUP: '1'
           ENGINE4_BETFAIR_REPAIR: ${{ inputs.betfair_repair || '' }}
@@ -49,7 +53,17 @@ jobs:
           EVENT_NAME: ${{ (inputs.refresh_prediction && 'workflow_dispatch') || github.event.client_payload.event || 'schedule' }}
           HEAD_MESSAGE: ${{ github.event.client_payload.message || '' }}
         run: |
-          grep -q '^  relay-public:' .github/workflows/engine4.yml || exit 0
+          set -euo pipefail
+          test -s ../website/data/engine4/latest.json
+          cp ../website/data/engine4/latest.json data/engine4/latest.json
+          cp ../website/data/engine4/sales/*.json data/engine4/sales/
+          for day in "$(TZ=Asia/Shanghai date +%F)" "$(TZ=Asia/Shanghai date -d tomorrow +%F)"; do
+            if [[ -f "../website/data/engine4/okooo_research/$day.json" ]]; then
+              mkdir -p data/engine4/okooo_research
+              cp "../website/data/engine4/okooo_research/$day.json" data/engine4/okooo_research/
+            fi
+          done
+          test -s .github/workflows/engine4.yml
           ruby -ryaml -rjson - <<'RUBY'
           steps = YAML.load_file('.github/workflows/engine4.yml').fetch('jobs').fetch('update').fetch('steps')
           run = lambda do |prefix|
@@ -57,7 +71,7 @@ jobs:
             abort "Unexpected step count" unless hits.size == 1
             script = hits.first.fetch('run').gsub(36.chr + '{{ steps.chromium-cache.outputs.cache-hit }}', 'false')
             abort "Unresolved runner expression" if script.include?(36.chr + '{{')
-            abort "Failed: #{prefix}" unless system('bash', '-eo', 'pipefail', '-c', script, out: File::NULL, err: File::NULL)
+            abort "Failed: #{prefix}" unless system('bash', '-eo', 'pipefail', '-c', script, out: File::NULL)
           end
           run.call('Check code and tests')
           repair = !ENV.fetch('ENGINE4_BETFAIR_REPAIR').empty?
@@ -71,13 +85,16 @@ jobs:
             exit 0
           end
           if repair
-            ENV['ENGINE4_BETFAIR_TARGETS'] = JSON.parse(File.read('/tmp/engine4-repair.json')).join(',')
+            targets = File.read('/tmp/engine4-repair.json')
+            ENV['ENGINE4_BETFAIR_TARGETS'] = JSON.parse(targets).join(',')
+            File.write('/tmp/engine4-betfair-requested.json', targets)
           end
           ['Refresh Okooo', 'Install browser fallback', 'Recover missing prematch'].each(&run)
           if repair
             abort 'Betfair repair verification failed' unless system('python', '-m', 'ops.engine4_betfair_repair', 'verify')
+            File.write('/tmp/engine4-betfair-checked', '')
             unless File.readlines(ENV.fetch('GITHUB_OUTPUT'), chomp: true).grep(/^predict=/).last == 'predict=true'
-              puts 'NO_BETFAIR_REPAIR: no verified open fixture recovered'
+              puts '::warning::NO_BETFAIR_REPAIR: no verified open fixture recovered'
               exit 0
             end
           end
@@ -87,91 +104,71 @@ jobs:
           end
           puts 'LIVE_PREDICTION_VERIFIED'
           RUBY
-      - name: Verify frozen predictions and publish snapshot
+      - name: Verify and publish public snapshot
         id: publish
         if: steps.calculate.outputs.predict == 'true'
+        working-directory: website
         env:
-          WRITER: ${{ secrets.ENGINE4_PUBLISH_TOKEN }}
+          REPAIR: ${{ inputs.betfair_repair || '' }}
         run: |
           set -euo pipefail
-          python - <<'PY'
-          import json, subprocess
-          from datetime import datetime, timedelta, timezone
-          from pathlib import Path
-          now = datetime.now(timezone(timedelta(hours=8)))
-          paths = subprocess.check_output(['git','diff','--name-only','HEAD','--','data/engine4/sales']).decode().splitlines()
-          for path in paths:
-              prior = json.loads(subprocess.check_output(['git','show','HEAD:'+path]))
-              curr = {m['match_no']:m for m in json.loads(Path(path).read_text())['matches']}
-              for m in prior['matches']:
-                  if prior['sale_day'] < now.date().isoformat() or m.get('settlement') or m.get('frozen'):
-                      assert curr[m['match_no']].get('prediction') == m.get('prediction'), 'Frozen prediction changed'
-          PY
-          mkdir -p data/engine4/history
-          cp data/engine4/latest.json "data/engine4/history/$(date -u +%Y%m%dT%H%M%SZ).json"
-          git add -- data/engine4
-          git config --local user.name engine4-validation
-          git config --local user.email actions@users.noreply.github.com
-          git commit -qm 'data: publish verified public runner prediction'
-          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
-          export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$WRITER" | base64 -w0)"
-          base=$(git rev-parse HEAD^)
+          git config user.name '90scale-engine[bot]'
+          git config user.email 'actions@users.noreply.github.com'
+          expected=/tmp/engine4-expected.json
+          targets=''
+          if [[ -n "$REPAIR" ]]; then
+            targets=/tmp/engine4-repair.json
+            expected="$targets"
+          fi
           for attempt in 1 2 3; do
-            git fetch -q origin main
-            tip=$(git rev-parse FETCH_HEAD)
-            git show "$tip:.github/workflows/engine4.yml" | grep '^  relay-public:' >/dev/null
-            git diff --quiet "$base" "$tip" -- data/engine4 engine4 ops .github/workflows/engine4.yml || exit 1
-            git rebase --quiet --onto "$tip" "$base" HEAD
-            base="$tip"
-            if git push -q origin HEAD:main; then
-              git fetch -q origin main
-              git diff --quiet HEAD FETCH_HEAD -- data/engine4/latest.json
+            git fetch origin main
+            git reset --hard origin/main
+            python scripts/publish_engine4_forecast.py ../source/data/engine4 . "$expected" "$GITHUB_RUN_ID" "$targets"
+            git add data/engine4 diagnostics/engine4-build/latest.json
+            git commit -m 'data: publish verified public-runner forecast'
+            if git push origin HEAD:main; then
+              git fetch origin main
+              git merge-base --is-ancestor HEAD origin/main
               echo published=true >> "$GITHUB_OUTPUT"
               exit 0
             fi
           done
           exit 1
-  notify:
-    needs: predict
-    if: needs.predict.outputs.published == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Notify website publisher
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api -X POST "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=engine4_data_updated
-  evening:
-    needs: predict
-    if: needs.predict.outputs.published == 'true' && !inputs.betfair_repair
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      actions: write
-    steps:
-      - name: Wake next evening slot after its grace period
+      - name: Request Pages publication and refresh portal
+        if: steps.publish.outputs.published == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python - <<'PY'
-          import datetime as dt, os, subprocess, time
-          now = dt.datetime.now(dt.timezone(dt.timedelta(hours=8)))
-          stop = 23 if now.weekday() >= 5 else 22
-          slots = [now.replace(hour=h, minute=m, second=0, microsecond=0) for h in range(18,stop) for m in (12,42)]
-          target = next((s for s in slots if now < s <= now+dt.timedelta(minutes=30)), None)
-          if target:
-              time.sleep(max(0,(target + dt.timedelta(minutes=10)-now).total_seconds()))
-              subprocess.run(['gh','workflow','run','build-engine4.yml','--repo',os.environ['GITHUB_REPOSITORY'],'--ref','main'],check=True)
-          PY
-  compensate:
-    needs: predict
-    if: always() && needs.predict.result == 'failure' && inputs.recovery != true && !inputs.betfair_repair
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - name: Retry failed refresh through the sale and snapshot gates
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --jq .status
+      - name: Refresh the public portal
+        if: always() && steps.publish.outputs.published == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run build-engine4.yml --repo "$GITHUB_REPOSITORY" --ref main -f recovery=true
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=engine4_data_updated
+      - name: Record per-fixture targeted collection results
+        if: always() && inputs.betfair_repair != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.betfair_repair }}
+          PUBLISHED: ${{ steps.publish.outputs.published }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$REQUESTED" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}:[0-9]{3}(,[0-9]{3}){0,39}$ ]]; then
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP"
+          python website/scripts/record_engine4_betfair.py source website "$REQUESTED" "$PUBLISHED" | tee "$RUNNER_TEMP/betfair-receipt.json"
+          base64 -w0 "$RUNNER_TEMP/betfair-receipt.json" > "$RUNNER_TEMP/betfair-receipt.b64"
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/diagnostics/engine4-betfair/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json" \
+            -f "message=ops: record targeted Betfair collection results" -F "content=@$RUNNER_TEMP/betfair-receipt.b64" --silent
+      - name: Store targeted collection evidence
+        if: always() && inputs.betfair_repair != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: betfair-repair-evidence
+          path: |
+            ${{ runner.temp }}/betfair-receipt.json
+            /tmp/engine4-repair.json
+            /tmp/engine4-betfair-requested.json
+          retention-days: 7
+          if-no-files-found: ignore
