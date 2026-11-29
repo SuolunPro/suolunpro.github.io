@@ -1,14 +1,49 @@
-# Website is a read-only projection of the authoritative 90scale-engine snapshots.
-# Local backfill here rewrote verified history (see commit 0e4679cd).
-# Disabled until explicitly redesigned with field-level freeze-safe verification.
-name: 90scale FotMob result backfill (disabled on website)
+name: 90scale GitHub settlement recovery rehearsal
 on:
+  push:
+    branches: [ops/github-settlement-recovery]
   workflow_dispatch:
+    inputs:
+      sale_day:
+        description: Frozen sale day (YYYY-MM-DD)
+        required: true
+        type: string
+      matches:
+        description: One to eight comma-separated three-digit fixture numbers
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
-  disabled:
-    if: ${{ false }}
+  replay:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - run: echo 'Website-local settlement disabled; use engine and sync-engine4.yml'
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify FotMob results and rehearse settlement in the checkout
+        env:
+          SALE_DAY: ${{ inputs.sale_day || '2026-11-27' }}
+          MATCHES: ${{ inputs.matches || '002,003,005,006,007,008,009' }}
+          VERIFICATION_RECEIPT: ${{ runner.temp }}/github-verified-results.json
+          SETTLEMENT_RECEIPT: ${{ runner.temp }}/github-settlement-receipt.json
+        run: |
+          node --test scripts/publish-supabase-settlement.test.cjs
+          python -m engine4.github_result_recovery "$SALE_DAY" "$MATCHES" "$VERIFICATION_RECEIPT"
+          node scripts/replay-github-settlement.cjs "$VERIFICATION_RECEIPT"
+          git diff --exit-code -- data/engine4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: github-settlement-recovery-evidence
+          path: |
+            ${{ runner.temp }}/github-verified-results.json
+            ${{ runner.temp }}/github-settlement-receipt.json
+          retention-days: 7

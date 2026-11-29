@@ -20,3 +20,19 @@ test('reviewed lottery fixture links to its exact independent match',()=>{
  assert.ok(validateResults(aliasDay,[{...fixture,kickoff:'2026-11-28 10:00'}],[verified]).has('011'));
  assert.ok(validateResults(aliasDay,[fixture],[{...verified,fotmob_match_id:123}]).has('011'));
 });
+
+const {confirmOutage}=require('./publish-github-recovery.cjs');
+test('GitHub recovery needs three consecutive outage responses', async () => {
+ const wait=async()=>{};
+ let calls=0;
+ await confirmOutage(day,async()=>{
+  calls++;
+  return new Response('exceed_egress_quota',{status:402});
+ },wait);
+ assert.equal(calls,3);
+ const checks=[503,503,200];
+ await assert.rejects(confirmOutage(day,async()=>new Response('',{status:checks.shift()}),wait));
+ for(const code of [200,401,404,429]){
+  await assert.rejects(confirmOutage(day,async()=>new Response('',{status:code}),wait));
+ }
+});
