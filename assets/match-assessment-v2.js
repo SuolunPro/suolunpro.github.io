@@ -1,24 +1,18 @@
 function startMatchAssessment(){
   const api='https://suolun-vip-staging.hjh19970220.workers.dev';
-  const login=$('assessment-login'), panel=$('assessment-panel'), list=$('assessment-list');
-  const notice=$('assessment-notice'), button=$('assessment-sign-in');
-  let token='', inFlight=false, signature='', expiryTimer;
-  $('vip-gate').hidden=true;
-  $('assessment-app').hidden=false;
+  const app=$('assessment-app'), panel=$('assessment-panel'), list=$('assessment-list');
+  const notice=$('assessment-notice');
+  if(!app.hidden)return;
+  const member=vipMember;
+  let inFlight=false, signature='';
+  $('v4-app').hidden=true;
+  app.hidden=false;panel.hidden=false;
+  const current=()=>!app.hidden&&vipMember===member&&radarAdmin();
 
-  async function request(path,body){
-    const response=await fetch(api+path,{
-      method:body?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(12000),
-      headers:body?{'Content-Type':'application/json'}:{Authorization:'Bearer '+token},
-      body:body?JSON.stringify(body):undefined
-    });
-    if(!response.ok)throw Object.assign(new Error('HTTP '+response.status),{status:response.status});
-    return response.json();
-  }
-
-  function close(message){
-    token='';signature='';clearTimeout(expiryTimer);
-    list.replaceChildren();panel.hidden=true;login.hidden=false;notice.textContent=message;
+  function close(){
+    app.hidden=true;list.replaceChildren();
+    $('v4-app').hidden=!vipMember;
+    if(location.hash==='#match-assessment')history.replaceState(null,'',location.pathname+location.search);
   }
 
   function renderMatch(match){
@@ -68,12 +62,19 @@ function startMatchAssessment(){
   }
 
   async function refresh(){
-    if(!token||inFlight)return;
+    if(!current()||inFlight)return;
     inFlight=true;
-    const session=token;
     try{
-      const snapshot=await request('/admin/match-assessment');
-      if(token!==session)return;
+      const response=await fetch(api+'/admin/match-assessment',{
+        cache:'no-store',signal:AbortSignal.timeout(12000),headers:{Authorization:'Bearer '+vipCode}
+      });
+      if(!current())return;
+      if(response.status===401||response.status===403){
+        close();vipShowGate('会员资格已失效，请重新登录。');return;
+      }
+      if(!response.ok)throw Error('HTTP '+response.status);
+      const snapshot=await response.json();
+      if(!current())return;
       const next=JSON.stringify(snapshot);
       if(next!==signature){
         const opened=new Set([...list.querySelectorAll('details[open]')].map(node=>node.dataset.match));
@@ -94,32 +95,17 @@ function startMatchAssessment(){
         signature=next;
       }
       $('assessment-meta').textContent=snapshot.sale_day+' · '+snapshot.matches.length+' 场 · 快照 '+stamp(snapshot.generated_at)+'（北京时间）';
-      login.hidden=true;panel.hidden=false;notice.textContent='';
+      notice.textContent='';
     }catch(error){
-      if(token!==session)return;
-      if(error.status===401||error.status===403){close(error.status===403?'该账号没有管理员权限。':'登录已过期，请重新登录。');return;}
+      if(!current())return;
       notice.textContent='生产快照暂时无法读取，请重试。';
     }finally{inFlight=false;}
   }
 
-  login.addEventListener('submit',async event=>{
-    event.preventDefault();button.disabled=true;
-    try{
-      const session=await request('/auth/login',{email:$('assessment-email').value.trim(),password:$('assessment-password').value});
-      if(!session.token||!Number.isFinite(session.expires_in))throw Error('invalid_session');
-      token=session.token;
-      clearTimeout(expiryTimer);
-      expiryTimer=setTimeout(()=>close('登录已过期，请重新登录。'),session.expires_in*1000);
-      await refresh();
-    }catch(error){
-      close(error.status===429?'尝试次数过多，请稍后再试。':error.status===401||error.status===403?'管理员登录失败，请核对账号和密码。':'登录服务暂不可用。');
-    }finally{
-      $('assessment-password').value='';button.disabled=false;
-    }
-  });
-  $('assessment-logout').onclick=()=>close('已退出管理员登录。');
+  $('assessment-back').onclick=close;
   $('assessment-refresh').onclick=refresh;
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
-  setInterval(()=>{if(!document.hidden)refresh();},60000);
+  refresh();
 }
-startMatchAssessment();
+setInterval(()=>{
+  if(!document.hidden&&!$('assessment-app').hidden)$('assessment-refresh').click();
+},60000);

@@ -83,11 +83,18 @@ export default {
      return json({email:m.email,vip_name:m.vip_name,expires_at:m.expires_at,role:admin?'admin':'vip'},200,headers);
    }
    if(u.pathname==='/admin/match-assessment' && request.method==='GET') {
-     const session=await verify((request.headers.get('Authorization')||'').replace(/^Bearer /i,''),env.SESSION_SECRET).catch(()=>null);
-     if(!session)return json({error:'unauthorized'},401,headers);
-     const allowed=await env.DB.prepare('SELECT 1 AS allowed FROM vip_admins a JOIN vip_members m ON m.user_id=a.user_id WHERE a.user_id=? AND m.active=1 AND julianday(m.expires_at)>julianday(?)')
-       .bind(session.sub,new Date().toISOString()).first();
-     if(!allowed)return json({error:'forbidden'},403,headers);
+     const code=(request.headers.get('Authorization')||'').replace(/^Bearer /i,'');
+     if(!code)return json({error:'unauthorized'},401,headers);
+     if(code!=='vip+877229723@qq.com')return json({error:'forbidden'},403,headers);
+     stage='match_assessment_membership';
+     const membership=await fetch(ORIGIN+'/member-code-members.json',{cache:'no-store'});
+     if(!membership.ok)return json({error:'membership_unavailable'},502,headers);
+     const list=await membership.json();
+     const digest=await crypto.subtle.digest('SHA-256',enc.encode(code));
+     const hash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+     const member=list.members?.find(row=>row.code_sha256===hash);
+     const expiry=Date.parse(String(member?.expires_at||'').replace(' ','T').replace(/\+00$/,'Z'));
+     if(member?.active!==true||!(expiry>Date.now()))return json({error:'forbidden'},403,headers);
      stage='match_assessment_snapshot';
      const upstream=await fetch(ORIGIN+'/data/engine4/latest.json',{cache:'no-store'});
      if(!upstream.ok)return json({error:'snapshot_unavailable'},502,headers);

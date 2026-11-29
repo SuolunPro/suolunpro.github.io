@@ -201,11 +201,8 @@
     #assessment-app{max-width:820px;margin:auto;padding:12px 12px 24px}
     .assessment-header{padding:12px 16px;border-radius:10px;color:white}
     .assessment-header h1{font-size:1.25rem;margin:0}
-    .assessment-login{padding:16px;display:grid;gap:12px;max-width:420px}
-    .assessment-login[hidden]{display:none}
-    .assessment-login input{display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:4px;font-size:16px}
     .assessment-actions{display:flex;gap:8px;margin-bottom:12px}
-    .assessment-actions button,.assessment-login button{min-height:44px;padding:6px 14px;border:1px solid #c92830;border-radius:8px;background:white;color:#aa1e26;font-weight:700}
+    .assessment-actions button{min-height:44px;padding:6px 14px;border:1px solid #c92830;border-radius:8px;background:white;color:#aa1e26;font-weight:700}
     .assessment-match>summary{cursor:pointer;padding:8px;list-style-position:inside}
     .assessment-match>summary .card-head{display:inline-flex;width:calc(100% - 24px);vertical-align:middle}
     .assessment-body{padding:0 10px 10px}
@@ -239,17 +236,12 @@
 <body>
   <section id="assessment-app" class="main" hidden>
     <header class="hero assessment-header"><h1>赛事综合研判中心</h1></header>
-    <form id="assessment-login" class="card assessment-login">
-      <label>管理员邮箱<input id="assessment-email" type="email" autocomplete="username" required></label>
-      <label>管理员密码<input id="assessment-password" type="password" autocomplete="current-password" required></label>
-      <button id="assessment-sign-in" type="submit">管理员登录</button>
-    </form>
     <p id="assessment-notice" role="status"></p>
     <div id="assessment-panel" hidden>
       <p id="assessment-meta"></p>
       <div class="assessment-actions">
         <button id="assessment-refresh" type="button">刷新</button>
-        <button id="assessment-logout" type="button">退出</button>
+        <button id="assessment-back" type="button">返回赛事</button>
       </div>
       <div id="assessment-list"></div>
     </div>
@@ -395,7 +387,7 @@
     function vipShowGate(message='',preserveRemembered=false){
       clearTimeout(vipExpiryTimer);vipExpiryTimer=null;
       document.getElementById('tricoreAdminPanel')?.remove();vipCode='';vipMember=null;if(!preserveRemembered)forgetVipCode();
-      $('v4-app').hidden=true;$('vip-gate').hidden=false;$('vip-error').textContent=message;
+      $('assessment-app').hidden=true;$('assessment-list').replaceChildren();$('v4-app').hidden=true;$('vip-gate').hidden=false;$('vip-error').textContent=message;
     }
     async function loadDays(){
       const data=await getJson(DATA_BASE+'sales/index.json');
@@ -435,6 +427,7 @@
         window.scrollTo({left:0,top:0,behavior:'instant'});
       }
       $('v4-account').title=me.email+' · 有效期至 '+new Date(me.expires_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'});
+      if(location.hash==='#match-assessment'&&radarAdmin())openMatchAssessment();
       await loadDays().catch(error=>console.warn('历史日期加载失败，保留页面已有日期',error));
       load();
     }
@@ -533,6 +526,10 @@
       const root=$('models');root.replaceChildren();
       for(const [key,name] of modules){
         const button=el('button','model'+(key===active?' active':''),name);button.type='button';button.setAttribute('aria-current',key===active?'page':'false');button.onclick=()=>{active=key;navigation();render()};root.append(button)}
+      if(radarAdmin()){
+        const button=el('button','model','赛事综合研判中心');
+        button.type='button';button.onclick=openMatchAssessment;root.append(button);
+      }
     }
 
     function greenPrediction(match){
@@ -1625,14 +1622,20 @@
       }
       load({silent:true});
     });
-    if(location.hash==='#match-assessment'){
-      $('vip-gate').hidden=true;
-      const script=document.createElement('script');
-      script.src='./assets/match-assessment-v1.js';
-      script.onerror=()=>{$('assessment-app').hidden=false;$('assessment-login').hidden=true;$('assessment-notice').textContent='页面加载失败，请刷新重试。';};
-      document.head.append(script);
+    let assessmentLoading;
+    function openMatchAssessment(){
+      if(!radarAdmin())return;
+      if(!assessmentLoading)assessmentLoading=new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        script.src='./assets/match-assessment-v2.js';
+        script.onload=resolve;script.onerror=reject;document.head.append(script);
+      });
+      assessmentLoading.then(()=>{if(radarAdmin())startMatchAssessment();}).catch(()=>{
+        assessmentLoading=null;
+        window.alert('综合研判中心加载失败，请重试。');
+      });
     }
-    else{navigation();initAuth();}
+    navigation();initAuth();
   </script>
 </body>
 </html>
