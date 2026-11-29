@@ -130,6 +130,11 @@ def publish(raw_root, site_root, expected, run, repair):
     }
     out = site_root / "diagnostics/engine4-build/latest.json"
     out.parent.mkdir(parents=True, exist_ok=True)
+    if repair:
+        previous_receipt = sync_engine4.read(out) or {}
+        forecast = previous_receipt.get("forecast") if previous_receipt.get("mode") == "betfair" else previous_receipt
+        if forecast and forecast.get("sale_day") == day:
+            receipt["forecast"] = {key: forecast[key] for key in ("run_id", "sale_day", "generated_at", "event")}
     out.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     history = site / "history" / (local(newest["generated_at"]).astimezone(timezone.utc).strftime(
         "%Y%m%dT%H%M%SZ") + ".json")

@@ -247,17 +247,18 @@ def run_audit():
     cycles = {key: value for key, value in old.get("cycles", {}).items()
               if slot and 0 <= (slot - local(key)).total_seconds() <= 3 * 86400}
     if slot and live and publication_status == "verified":
+        forecast = (source_run.get("forecast") if source_run.get("mode") == "betfair" else source_run) or {}
         recovered_run = any(item["kind"] == "forecast" and item.get("accepted") is True
                             and item.get("source_event") in {"schedule", "workflow_run", "external_tick"}
-                            and f"/actions/runs/{source_run.get('run_id')}" in item.get("receipt", "")
+                            and f"/actions/runs/{forecast.get('run_id')}" in item.get("receipt", "")
                             for item in slots)
-        automatic = source_run.get("event") == "schedule" or recovered_run
-        if source_run.get("mode") == "betfair":
-            automatic = (cycles.get(slot_id) or {}).get("automatic", False)
-        if source_run and source_run.get("generated_at") == main["latest"]["generated_at"]:
+        if (forecast and local(forecast["generated_at"]) >= slot
+                and source_run.get("generated_at") == main["latest"]["generated_at"]):
+            automatic = forecast.get("event") == "schedule" or recovered_run
             modules, withheld = module_evidence(main["latest"], latest_fresh)
             cycles[slot_id] = {
-                "automatic": automatic, "run_id": source_run["run_id"], "audit_run_id": run,
+                "automatic": automatic, "run_id": forecast["run_id"], "audit_run_id": run,
+                "snapshot_run_id": source_run["run_id"],
                 "checked_at": now.isoformat(), "generated_at": main["latest"]["generated_at"],
                 "numbers": sorted(latest_fresh), "official_confirmed": source.get("official_confirmed") is True,
                 "betfair_verified": sorted(set(inventories["main/latest"]["numbers"]) -
