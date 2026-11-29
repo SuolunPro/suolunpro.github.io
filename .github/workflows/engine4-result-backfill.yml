@@ -35,6 +35,7 @@ jobs:
           VERIFICATION_RECEIPT: ${{ runner.temp }}/github-verified-results.json
           SETTLEMENT_RECEIPT: ${{ runner.temp }}/github-settlement-receipt.json
         run: |
+          node --test scripts/publish-supabase-settlement.test.cjs
           python -m engine4.github_result_recovery "$SALE_DAY" "$MATCHES" "$VERIFICATION_RECEIPT"
           node scripts/replay-github-settlement.cjs "$VERIFICATION_RECEIPT"
           git diff --exit-code -- data/engine4
