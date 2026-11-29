@@ -589,7 +589,8 @@
       const picks=[];
       const formalWarning=warning?.status==='TRIGGERED'&&warning.triggered===true;
       const formalA=formalWarning&&warning.channels?.includes('A');
-      if(['WATCH','TRIGGERED'].includes(warning?.status)&&homeMarketConsensus(match)){
+      const marketWatch=warning?.status==='WATCH'&&warning.h1_only_watch!==true;
+      if((marketWatch||formalWarning)&&homeMarketConsensus(match)){
         const conflicts=saleDay>=HIGH_ODDS_WARNING_GUARD_START&&formalWarning&&warning.direction==='主队不胜';
         if(!conflicts){
           picks.push({play:'胜平负',label:'胜平负',directions:['胜','平'],sp:match.spf.slice(0,2)});
