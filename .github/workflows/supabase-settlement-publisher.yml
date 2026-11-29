@@ -4,6 +4,7 @@ name: Supabase verified settlement publisher (public)
 # must never cause a verified settlement to be dropped.
 on:
   push:
+    branches: [main]
     paths:
       - 'scripts/publish-supabase-settlement.cjs'
       - '.github/workflows/supabase-settlement-publisher.yml'
@@ -14,6 +15,7 @@ on:
     - cron: '*/10 * * * *'
 permissions:
   contents: write
+  pages: write
 concurrency:
   group: engine4-site-data-writer
   cancel-in-progress: false
@@ -29,6 +31,9 @@ jobs:
         with:
           node-version: '22'
       - name: Replay, validate and publish verified settlements
+        id: publish
+        env:
+          SETTLEMENT_RECEIPT: ${{ runner.temp }}/settlement-receipt.json
         run: |
           set -euo pipefail
           git config user.name '90scale-settlement[bot]'
@@ -56,6 +61,7 @@ jobs:
             git commit -m 'data: publish Supabase verified settlement'
             if git push origin HEAD:main; then
               echo 'Supabase settlements published'
+              echo published=true >> "$GITHUB_OUTPUT"
               exit "$publish_status"
             fi
             echo "::warning::Concurrent site update; replaying verified results ($attempt/5)"
@@ -63,5 +69,19 @@ jobs:
           done
           echo '::error::Verified settlement publication failed after five replays'
           exit 1
+
+      - name: Rebuild GitHub Pages with verified settlements
+        if: always() && steps.publish.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --jq .status
+      - name: Record settlement evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: settlement-receipt
+          path: ${{ runner.temp }}/settlement-receipt.json
+          retention-days: 7
+          if-no-files-found: ignore
 
 # Authorized publication replay 2026-11-18 11:33 CST: verified 2026-11-17 010 pending.

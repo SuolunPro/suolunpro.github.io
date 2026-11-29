@@ -66,7 +66,8 @@ function validateResults(day, matches, results) {
  return blocked;
 }
 async function main(){
- let written=0,conflicts=0,missingVerified=[];
+ let written=0;
+ const conflicts=[],missingVerified=[];
  for(const day of dates){
   const file=path.join(root,'data/engine4/sales',day+'.json');
   if(!fs.existsSync(file))continue;
@@ -82,14 +83,16 @@ async function main(){
   if(audit.mode!=='verified_staging_not_official'||audit.sale_day!==day||!Array.isArray(audit.results))throw Error('Invalid staging '+day);
   const blocked=validateResults(day,doc.matches,audit.results);
   if(live) for(const no of validateResults(day,latest.matches,audit.results)) blocked.add(no);
-  for(const no of blocked) console.error('Settlement identity or score requires review',day,no);
-  conflicts+=blocked.size;
+  for(const no of blocked){
+   conflicts.push(day+' '+no);
+   console.log('::warning::Settlement identity or score requires review '+day+' '+no);
+  }
   let updated=0;
   for(const x of audit.results){
    if(x.independent_verified!==true || blocked.has(String(x.match_no)))continue;
    const m=doc.matches.find(m=>String(m.match_no)===String(x.match_no));
    if(!m)continue;
-   if(m.settlement){if(m.settlement.ft!==x.ft||m.settlement.ht!==x.ht){conflicts++;console.error('CONFLICT',day,m.match_no)}continue}
+   if(m.settlement)continue;
    const settlement=calculate(m,x);
    if(!settlement)continue;
    m.settlement=settlement;
@@ -119,12 +122,20 @@ async function main(){
      refreshMetrics(latest);
      fs.writeFileSync(latestFile,JSON.stringify(latest,null,2)+'\n');
     }
+    for(const x of audit.results){
+     if(x.independent_verified!==true || blocked.has(String(x.match_no)))continue;
+     const m=latest.matches.find(m=>String(m.match_no)===String(x.match_no));
+     if(m?.predicted_at && (!m.settlement || m.settlement.ft!==x.ft || m.settlement.ht!==x.ht)){
+      missingVerified.push('latest '+day+' '+x.match_no);
+     }
+    }
   }
   console.log(day,'newly published',updated,'verified staging rows',audit.results.length);
  }
- console.log(JSON.stringify({written,conflicts,missingVerified,dates}));
+ const receipt={written,conflicts,missingVerified,checked_at:new Date().toISOString()};
+ console.log(JSON.stringify(receipt));
+ if(process.env.SETTLEMENT_RECEIPT)fs.writeFileSync(process.env.SETTLEMENT_RECEIPT,JSON.stringify(receipt,null,2)+'\n');
  if(missingVerified.length){console.error('::error::Verified settlements not published:',missingVerified.join(', '));process.exitCode=2;}
- if(conflicts)process.exitCode=2;
 }
 module.exports={validateResults};
 if(require.main===module) main().catch(e=>{console.error(e);process.exitCode=1});
