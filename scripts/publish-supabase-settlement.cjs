@@ -49,6 +49,23 @@ function uniqueNumbers(rows, day) {
   seen.add(key);
  }
 }
+// The lottery board used a synthetic source ID for this fixture. The
+// FotMob match details confirm both teams and 2026-11-28 01:00 UTC.
+// Scores and verification status still come exclusively from Supabase.
+const verifiedFixtureAliases = {
+ '2026-11-27:011': {
+  source_id:'sale-board:2026-11-27:011',home:'哥伦布',away:'迈阿密国际',
+  kickoff:'2026-11-28 09:00',fotmob_match_id:'6580842'
+ }
+};
+function verifiedFotmobId(day, match) {
+ if (match.fotmob_match_id != null) return match.fotmob_match_id;
+ const known = verifiedFixtureAliases[day+':'+match.match_no];
+ if (known && ['source_id','home','away','kickoff'].every(key=>match[key]===known[key])) {
+  return known.fotmob_match_id;
+ }
+ return null;
+}
 function validateResults(day, matches, results) {
  uniqueNumbers(matches, day);
  uniqueNumbers(results, day);
@@ -56,7 +73,7 @@ function validateResults(day, matches, results) {
  for (const row of results.filter(x=>x.independent_verified === true)) {
   const m = matches.find(x=>String(x.match_no) === String(row.match_no));
   if (!m) continue;
-  const pairs = [[m.source_id,row.qiulaile_id],[m.fotmob_match_id,row.fotmob_match_id]]
+  const pairs = [[m.source_id,row.qiulaile_id],[verifiedFotmobId(day,m),row.fotmob_match_id]]
     .filter(([a,b])=>a != null && b != null);
   if (!pairs.length || pairs.some(([a,b])=>String(a)!==String(b)))
    if (!m.settlement || pairs.length) blocked.add(String(row.match_no));
