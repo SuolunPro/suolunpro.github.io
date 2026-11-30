@@ -364,6 +364,7 @@
     function vipShowGate(message='',preserveRemembered=false){
       clearTimeout(vipExpiryTimer);vipExpiryTimer=null;
       document.getElementById('tricoreAdminPanel')?.remove();vipCode='';vipMember=null;if(!preserveRemembered)forgetVipCode();
+      $('matches').replaceChildren();navigation();
       $('v4-app').hidden=true;$('vip-gate').hidden=false;$('vip-error').textContent=message;
     }
     async function loadDays(){
@@ -488,7 +489,7 @@
     const modules=[
       ['胜平负','胜平负'],['让球','全场让球'],['半全场','半全场'],
       ['比分','全场比分'],['总进球','泊松进球'],
-      ['大小球研判','大小球研判'],
+      ['大小球研判','大小球研判'],['分差研判','分差研判'],
       ['冷门预警','冷门预警'],['绿色场次','绿色场次'],['高赔挑战','高赔挑战']
     ];
     let report=null,active='胜平负',selectedDay='';
@@ -500,7 +501,10 @@
     const visibleName=name=>modules.find(([key])=>key===name)?.[1]||name;
     function navigation(){
       const root=$('models');root.replaceChildren();
+      const admin=canSeeAdminModules();
+      if(!admin&&active==='分差研判')active='胜平负';
       for(const [key,name] of modules){
+        if(key==='分差研判'&&!admin)continue;
         const button=el('button','model'+(key===active?' active':''),name);button.type='button';button.setAttribute('aria-current',key===active?'page':'false');button.onclick=()=>{active=key;navigation();render()};root.append(button)}
     }
 
@@ -694,6 +698,74 @@
       else box.textContent='等待赛果';
       card.append(box);
     }
+    function marginTime(value){
+      if(typeof value!=='string')return NaN;
+      const normalized=value.replace(' ','T');
+      return Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized)?normalized:normalized+'+08:00');
+    }
+    function marginPrediction(match){
+      const prediction=match.prediction;
+      const score=prediction?.modules?.['比分'];
+      if(prediction?.status!=='PREDICTED'||!score)return [];
+      const predicted=marginTime(match.predicted_at),kickoff=marginTime(match.kickoff);
+      if(!(predicted<kickoff)||(match.sale_end&&!(predicted<=marginTime(match.sale_end))))return [];
+      if(score.source==='FotMob历史完赛xG'&&
+         !(match.fotmob_xg?.status==='AVAILABLE'&&marginTime(match.fotmob_xg.captured_at)<=predicted))return [];
+      if(score.source==='William Hill'&&!(marginTime(match.market?.captured_at)<=predicted))return [];
+      const rates=[score.home_expected_goals,score.away_expected_goals];
+      if(!rates.every(rate=>Number.isFinite(rate)&&rate>=0&&rate<=20))return [];
+
+      // Same normalized 0–12 grid and unrounded cutoff as the frozen-archive replay.
+      const [home,away]=rates.map(rate=>{
+        const goals=[Math.exp(-rate)];
+        for(let n=1;n<=12;n++)goals.push(goals[n-1]*rate/n);
+        return goals;
+      });
+      let total=0,homeCovered=0,awayCovered=0;
+      for(let h=0;h<home.length;h++)for(let a=0;a<away.length;a++){
+        const probability=home[h]*away[a];
+        total+=probability;
+        if(h-a>=-1)homeCovered+=probability;
+        if(a-h>=-1)awayCovered+=probability;
+      }
+      return [
+        {homeSide:true,label:'主队最多输 1 球',probability:homeCovered/total},
+        {homeSide:false,label:'客队最多输 1 球',probability:awayCovered/total}
+      ].filter(pick=>pick.probability>=0.85);
+    }
+    function marginScore(match){
+      const settlement=match.settlement;
+      if(match.result_verification?.status!=='VERIFIED'||settlement?.scope!=='90min_regular_ft'||
+         !(marginTime(settlement.verified_at)>marginTime(match.kickoff)))return null;
+      if(match.fotmob_match_id&&settlement.fotmob_match_id&&
+         String(match.fotmob_match_id)!==String(settlement.fotmob_match_id))return null;
+      const score=/^(\d+)\s*:\s*(\d+)$/.exec(settlement.ft||'');
+      return score?{label:score[1]+':'+score[2],difference:Number(score[1])-Number(score[2])}:null;
+    }
+    const marginHit=(pick,score)=>(pick.homeSide?score.difference:-score.difference)>=-1;
+    function marginCard(card,match,picks){
+      const score=marginScore(match),analysis=el('div','analysis'),grid=el('div','triplet'+(picks.length>1?' pair':''));
+      if(picks.length===1)grid.style.gridTemplateColumns='1fr';
+      for(const pick of picks){
+        const hit=score&&marginHit(pick,score);
+        const cell=el('div','datum'+(hit?' hit':' primary'));
+        cell.append(el('b','',pick.label),el('span','',score?(hit?'评测成功':'评测失败'):'等待赛果'));
+        grid.append(cell);
+      }
+      analysis.append(grid);
+      if(score)analysis.append(el('div','v4-note','90 分钟比分 '+score.label));
+      card.append(analysis);
+    }
+    function marginHandicapHint(match){
+      const handicap=match.handicap,market=match.prediction?.modules?.['让球'];
+      if((handicap!==1&&handicap!==-1)||match.handicap_conflict||match.data_quality?.rqspf===false||
+         (market?.handicap!=null&&market.handicap!==handicap)||
+         !Array.isArray(match.rqspf)||match.rqspf.length!==3||
+         !match.rqspf.every(odds=>Number.isFinite(odds)&&odds>1))return null;
+      const pick=marginPrediction(match).find(pick=>pick.homeSide===(handicap===1));
+      if(!pick)return null;
+      return '分差参考｜'+pick.label+' · 对应竞彩 '+(pick.homeSide?'让胜、让平':'让平、让负');
+    }
     // Pre-kickoff manual publication withdrawal; raw prediction and settlement records remain unchanged.
     function isPublishedSinglePick(m){
       const coldStatus=m.prediction?.modules?.['冷门预警']?.status;
@@ -716,7 +788,7 @@
       const blockedRegular=report.sale_day>='2026-11-21'&&m.single_pick?.play==='胜平负'&&gate?.status==='BLOCKED';
       return !withdrawn&&!blockedRegular&&['SELECTED','HISTORICAL_COHORT'].includes(m.single_pick?.status);
     }
-    function stats(){
+    function stats(marginPicks){
       const updateNotice=$('review-update-notice');if(updateNotice)updateNotice.style.display=active==='独立研判'?'block':'none';
       $('hit-rate-label').textContent=active==='独立研判'?'当天精选场次命中率':'当日评测命中率';
       if(active==='单选精选'){
@@ -747,6 +819,21 @@
         $('hit-rate').textContent=settled.length?(100*hit/settled.length).toFixed(1)+'%':'—';
         $('hit-count').textContent=hit+'/'+settled.length;
         $('pending').textContent=picks.length-settled.length;
+        return;
+      }
+      if(active==='分差研判'){
+        let total=0,hit=0,pending=0;
+        for(const [match,picks] of marginPicks){
+          if(!picks.length)continue;
+          const result=marginScore(match);
+          if(!result){pending++;continue;}
+          total++;
+          if(picks.every(pick=>marginHit(pick,result)))hit++;
+        }
+        $('hit-rate-label').textContent='当日分差赛事命中率';
+        $('hit-rate').textContent=total?(100*hit/total).toFixed(1)+'%':'—';
+        $('hit-count').textContent=hit+'/'+total;
+        $('pending').textContent=pending;
         return;
       }
       if(active==='大小球研判'){
@@ -1200,12 +1287,12 @@
       card.append(box);
       /* Technical timestamps are not shown to customers. */
     }
-    const radarAdmin=()=>vipMember?.email?.toLowerCase()==='877229723@qq.com' && parseExpiry(vipMember.expires_at).getTime()>Date.now();
+    const canSeeAdminModules=()=>vipMember?.email?.toLowerCase()==='877229723@qq.com' && parseExpiry(vipMember.expires_at).getTime()>Date.now();
     let radarArchive,radarRequest=0;
     async function renderRadar(){
-      if(!radarAdmin())return;
+      if(!canSeeAdminModules())return;
       const source=report, day=source.sale_day, seq=++radarRequest, root=$('matches');
-      const current=()=>seq===radarRequest && report===source && active==='双平预警' && radarAdmin();
+      const current=()=>seq===radarRequest && report===source && active==='双平预警' && canSeeAdminModules();
       $('section-title').textContent='🎯 双平预警';
       root.replaceChildren();
       for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
@@ -1261,16 +1348,20 @@
     }
     function render(){
       if(!report)return;
+      const admin=canSeeAdminModules();
+      if(!admin&&active==='分差研判'){active='胜平负';navigation();}
       $('fixture-explanation').textContent=active==='绿色场次'
         ?'绿色场次：是指通过模型冷门评估和市场支持的比赛'
         :active==='高赔挑战'?'高赔挑战：由模型和市场共同筛选非绿色场次，提供含高赔选项的双选，仅供参考，不保证命中。'
+        :active==='分差研判'?'所选球队赢球、打平或只输 1 球均算命中。双向入选时，两边均命中才算赛事命中。'
         :'预测赛前动态更新，停售前锁定最终推荐，赛果核验后自动更新命中率。';
-      stats();$('sale-day').textContent='赛事日期 '+label(report.sale_day);
+      const marginPicks=active==='分差研判'?new Map(report.matches.map(m=>[m,marginPrediction(m)])):null;
+      stats(marginPicks);$('sale-day').textContent='赛事日期 '+label(report.sale_day);
       $('pool-count').textContent=`所选日期赛事 ${report.matches.length} 场`;
       if(active==='双平预警')active='胜平负';
       if(active==='双平预警'){renderRadar();return;}
       const isReviewSelected=isIndependentFeatured;
-      const focus=active==='高赔挑战'?report.matches.filter(m=>highOddsPicks(m,report.sale_day).length):active==='绿色场次'?report.matches.filter(visibleGreenPrediction):active==='单选精选'?report.matches.filter(isPublishedSinglePick):
+      const focus=marginPicks?report.matches.filter(m=>marginPicks.get(m).length):active==='高赔挑战'?report.matches.filter(m=>highOddsPicks(m,report.sale_day).length):active==='绿色场次'?report.matches.filter(visibleGreenPrediction):active==='单选精选'?report.matches.filter(isPublishedSinglePick):
         active==='独立研判'?report.matches:active==='冷门预警'?report.matches.filter(match=>{const warning=match.prediction?.modules?.[active];return !!match.manual_cold_warning||(warning?.status==='TRIGGERED'&&warning.triggered===true&&['主队不败','主队不胜'].includes(warning.direction))}):
         active==='今日优选'?report.matches.filter(match=>match.prediction?.modules?.[active]?.status==='SELECTED'):report.matches;
       $('section-title').textContent=`${visibleName(active)}赛事 · ${focus.length}场`;
@@ -1282,7 +1373,7 @@
         const selected=focus.filter(m=>isIndependentFeatured(m)).length;
         cards.append(el('div','intel-summary',`全池 ${focus.length} 场 · 已完成 ${completed} 场 · 最终精选 ${selected} 场 · 其余待复核或未入选`));
       }
-      if(!focus.length){cards.append(el('div','empty',active==='单选精选'?'今日暂无单选参考':active==='独立研判'?'当前日期暂无赛事':active==='今日优选'?'今日暂无优选场次':active==='冷门预警'?'今日暂无正式冷门预警':active==='绿色场次'?'当日暂无绿色场次':'暂无赛事数据'));root.append(cards);return}
+      if(!focus.length){cards.append(el('div','empty',active==='单选精选'?'今日暂无单选参考':active==='独立研判'?'当前日期暂无赛事':active==='今日优选'?'今日暂无优选场次':active==='冷门预警'?'今日暂无正式冷门预警':active==='绿色场次'?'当日暂无绿色场次':active==='分差研判'?'当日暂无分差参考场次':'暂无赛事数据'));root.append(cards);return}
       for(const match of matchesByNumber(focus)){
         const card=el('article','card');fixture(card,match);
         if(active==='单选精选'){
@@ -1308,7 +1399,13 @@
         if(active==='高赔挑战'){highOddsCard(card,match,report.sale_day);cards.append(card);continue;}
         if(active==='绿色场次'){greenCard(card,match);cards.append(card);continue;}
         if(active==='大小球研判'){ouCard(card,match);cards.append(card);continue;}
-        renderStandardModule(card,match);cards.append(card)
+        if(marginPicks){marginCard(card,match,marginPicks.get(match));cards.append(card);continue;}
+        renderStandardModule(card,match);
+        if(admin&&active==='让球'){
+          const hint=marginHandicapHint(match);
+          if(hint)card.append(el('div','v4-note',hint));
+        }
+        cards.append(card)
       }
       root.append(cards);
     }
