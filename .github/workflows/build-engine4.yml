@@ -79,7 +79,7 @@ jobs:
       - name: Restore Playwright Chromium
         if: inputs.sp_repair == ''
         id: chromium-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-v1.65.2
@@ -108,6 +108,9 @@ jobs:
             seconds = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
             puts "ENGINE4_TIMING stage=#{prefix.inspect} elapsed_seconds=#{format('%.3f', seconds)} success=#{success == true}"
             abort "Failed: #{prefix}" unless success
+            if prefix == 'Install browser fallback' && ENV.fetch('CHROMIUM_CACHE_HIT') != 'true'
+              File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') { |file| file.puts 'chromium_installed=true' }
+            end
           end
           repair = !ENV.fetch('ENGINE4_BETFAIR_REPAIR').empty?
           sp = ENV.fetch('ENGINE4_SP_REPAIR')
@@ -226,3 +229,9 @@ jobs:
             /tmp/engine4-betfair-requested.json
           retention-days: 7
           if-no-files-found: ignore
+      - name: Save installed Chromium
+        if: always() && steps.calculate.outputs.chromium_installed == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.chromium-cache.outputs.cache-primary-key }}
