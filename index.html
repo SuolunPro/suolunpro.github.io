@@ -254,7 +254,7 @@
     </header>
     <main class="main">
       <section class="toolbar">
-        <div class="toolbar-top"><span class="count" id="pool-count">正在读取赛事数据</span></div>
+        <div class="toolbar-top"><span class="count" id="pool-count">正在读取赛事数据</span><span class="count" id="prediction-updated" style="margin-left:auto;white-space:nowrap;font-size:12px" aria-live="polite"></span></div>
         <div class="metrics">
           <div class="metric"><b id="hit-rate">—</b><span id="hit-rate-label">当日评测命中率</span></div>
           <div class="metric"><b id="hit-count">—</b><span>命中 / 有效评测</span></div>
@@ -1367,6 +1367,12 @@
       const marginPicks=active==='分差研判'?new Map(report.matches.map(m=>[m,marginPrediction(m)])):null;
       stats(marginPicks);$('sale-day').textContent='赛事日期 '+label(report.sale_day);
       $('pool-count').textContent=`所选日期赛事 ${report.matches.length} 场`;
+      const latestPredictionTime=report.matches.reduce((latest,m)=>{
+        if(m.prediction?.status!=='PREDICTED'||!m.predicted_at)return latest;
+        const t=Date.parse(m.predicted_at);
+        return Number.isFinite(t)?Math.max(latest,t):latest;
+      },-Infinity);
+      $('prediction-updated').textContent=Number.isFinite(latestPredictionTime)?'研判更新于 '+new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(latestPredictionTime):'';
       if(active==='双平预警')active='胜平负';
       if(active==='双平预警'){renderRadar();return;}
       const isReviewSelected=isIndependentFeatured;
@@ -1663,6 +1669,7 @@
         if(sequence!==loadSequence)return;
         if(!options.silent){
           $('pool-count').textContent='所选日期数据暂时无法加载';
+          $('prediction-updated').textContent='';
           $('matches').replaceChildren(el('div','error','赛事数据暂时无法加载，请稍后刷新'));
         }else console.warn('自动更新失败，保留已显示数据',error);
       }finally{
