@@ -82,7 +82,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-v1.65.2
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-${{ hashFiles('source/.github/workflows/engine4.yml') }}
       - name: Check live sale and run production calculation in isolated checkout
         id: calculate
         working-directory: source
