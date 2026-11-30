@@ -31,7 +31,7 @@ function normalizeTeam(label: string) {
   return TEAM_ALIASES[normalized] ?? normalized;
 }
 
-export function findQiulaileFixture(day: string, match: FrozenMatch, rows: QiulaileFixture[]) {
+export function findQiulaileFixture(day: string, match: FrozenMatch, rows: QiulaileFixture[], mirrorRows: QiulaileFixture[] = []) {
   const no = String(match.match_no);
   if (!/^20\d{2}-\d{2}-\d{2}$/.test(day) || !/^\d{3}$/.test(no)) return null;
   const start = Date.parse(day + "T00:00:00Z");
@@ -48,13 +48,15 @@ export function findQiulaileFixture(day: string, match: FrozenMatch, rows: Qiula
   if (!exactId && kickoff[1] !== day && kickoff[1] !== nextDay) return null;
 
   const displayNo = "周" + "日一二三四五六"[new Date(start).getUTCDay()] + no;
-  const candidates = rows.filter(row => {
+  const inSlot = (row: QiulaileFixture) => {
     if ((row.matchTypeValue !== 0 && row.matchTypeValue !== "0") || !/^[1-9]\d*$/.test(String(row.id))) return false;
     const date = String(row.dayLabel).replace(/\s/g, "").slice(0, 10);
     if (date + " " + row.kickoff !== match.kickoff) return false;
     const sameNumber = normalizeLabel(row.displayNo ?? "").replace(/\s/g, "") === displayNo;
     return exactId ? String(row.id) === sourceId && (match.source_url === QIULAILE_URL || sameNumber) : sameNumber;
-  });
+  };
+  const direct = rows.filter(inSlot);
+  const candidates = direct.length ? direct : mirrorRows.filter(inSlot);
   if (candidates.length !== 1) return null;
   const fixture = candidates[0];
   const home = normalizeTeam(match.home), away = normalizeTeam(match.away), league = normalizeLabel(match.league);
@@ -72,5 +74,5 @@ export function findQiulaileFixture(day: string, match: FrozenMatch, rows: Qiula
     league: match.league,
     kickoff: match.kickoff,
   };
-  return { fixture, identity };
+  return { fixture, identity, fromMirror: direct.length === 0 };
 }

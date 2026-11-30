@@ -93,3 +93,9 @@ test('publisher requires number verification proof bound to the frozen fixture',
  assert.ok(validateResults(crossedDay,[frozen],[{...verified,fixture_identity:null}]).has('004'));
  assert.ok(validateResults(crossedDay,[{...frozen,settlement:{ft:'1:0',ht:'0:0'}}],[verified]).has('004'));
 });
+
+test('mirror can fill a missing slot but cannot settle a conflicting direct slot',()=>{
+ assert.equal(findQiulaileFixture(crossedDay,frozen004,[],[source004]).fromMirror,true);
+ assert.equal(findQiulaileFixture(crossedDay,frozen004,[{...source004,away:'莱切'}],[source004]),null);
+ assert.equal(findQiulaileFixture(crossedDay,frozen004,[source004,source004],[source004]),null);
+});

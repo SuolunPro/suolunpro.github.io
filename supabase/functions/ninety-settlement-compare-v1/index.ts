@@ -31,8 +31,8 @@ Deno.serve(async(req:Request)=>{
   if(pending.length){
    try{
    const url=QIULAILE_URL;
-   const mirror="https://raw.githubusercontent.com/SuolunPro/suolunpro.github.io/main/data/engine4/qiulaile-finished.json";
-   let rows:any[],transport="direct";
+   const mirror="https://raw.githubusercontent.com/SuolunPro/suolunpro.github.io/main/data/engine4/qiulaile-finished.json?v="+Math.floor(Date.now()/60000);
+   let mirrored:Promise<any[]>|undefined;
    async function read(endpoint:string,timeout:number){
     const feed=await fetch(endpoint,{headers:{'User-Agent':'Mozilla/5.0','accept':'application/json'},signal:AbortSignal.timeout(timeout)});
     if(!feed.ok)throw Error("QIULAILE_HTTP_"+feed.status);
@@ -40,9 +40,15 @@ Deno.serve(async(req:Request)=>{
     if(!Array.isArray(data.matches))throw Error("QIULAILE_BAD_FEED");
     return data.matches;
    }
-   try{rows=await read(url,5000)}catch{rows=await read(mirror,8000);transport="github_mirror"}
+   let directUnavailable=false;
+   const rows=await read(url,5000).catch(()=>{directUnavailable=true;return []});
+   const readMirror=()=>mirrored??=read(mirror,8000).catch(error=>{
+    if(directUnavailable)throw error;
+    return [];
+   });
+
    for(const m of pending){
-    const matched=findQiulaileFixture(day,m,rows);
+    const matched=findQiulaileFixture(day,m,rows)??findQiulaileFixture(day,m,rows,await readMirror());
     const f=matched?.fixture as any;
     const score=/^(\d+):(\d+) \((\d+):(\d+)\)$/.exec(f?.scoreText||"");
     if(!f||f.state!=="finished"||f.statusText!=="完"||!score ||
@@ -53,7 +59,7 @@ Deno.serve(async(req:Request)=>{
      !/联|甲|乙|超|英冠|德丙/.test(m.league)){
      results.push({match_no:m.match_no,status:"QIULAILE_UNCONFIRMED"});continue;
     }
-    if(probe){results.push({match_no:m.match_no,status:'QIULAILE_VERIFIED',transport,identity_method:matched?.identity?'sale_day_number':'source_id',id:f.id,ft:score[1]+':'+score[2],ht:score[3]+':'+score[4]});continue}
+    if(probe){results.push({match_no:m.match_no,status:'QIULAILE_VERIFIED',transport:matched?.fromMirror?'github_mirror':'direct',identity_method:matched?.identity?'sale_day_number':'source_id',id:f.id,ft:score[1]+':'+score[2],ht:score[3]+':'+score[4]});continue}
     evidence.push({match_no:m.match_no,qiulaile_id:String(f.id),fixture_identity:matched?.identity??null,identity_verified:true,
      audit_status:"VERIFIED_UNPUBLISHED",fotmob_ft:score[1]+":"+score[2],fotmob_ht:score[3]+":"+score[4]});
    }
