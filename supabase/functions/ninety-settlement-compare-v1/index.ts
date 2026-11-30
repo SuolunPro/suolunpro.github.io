@@ -31,7 +31,7 @@ Deno.serve(async(req:Request)=>{
   if(pending.length){
    try{
    const url=QIULAILE_URL;
-   const mirror="https://raw.githubusercontent.com/SuolunPro/suolunpro.github.io/main/data/engine4/qiulaile-finished.json?v="+Math.floor(Date.now()/60000);
+   const mirror="https://suolunpro.github.io/data/engine4/qiulaile-finished.json?v="+Math.floor(Date.now()/60000);
    let mirrored:Promise<any[]>|undefined;
    async function read(endpoint:string,timeout:number){
     const feed=await fetch(endpoint,{headers:{'User-Agent':'Mozilla/5.0','accept':'application/json'},signal:AbortSignal.timeout(timeout)});
