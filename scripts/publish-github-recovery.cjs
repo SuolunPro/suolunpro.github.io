@@ -22,7 +22,8 @@ async function confirmOutage(day, request = fetch, wait = delay) {
 async function publish(file) {
   const { sale_day: day, results } = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.match(day, /^\d{4}-\d{2}-\d{2}$/);
-  const verified = results.filter(row => row.status === 'VERIFIED' && row.independent_verified === true);
+  const verified = results.filter(row => row.status === 'VERIFIED' && row.independent_verified === true)
+    .map(row => ({...row, source: 'github_fotmob_independent'}));
   assert.ok(verified.length, 'No independently verified fixtures');
   const data = path.join(__dirname, '../data/engine4');
   const archive = JSON.parse(fs.readFileSync(path.join(data, 'sales', day + '.json'), 'utf8'));

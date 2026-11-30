@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 from engine4.fotmob import TEAM_IDS, team_name_matches, json_get, BASE
 
 BJT = timezone(timedelta(hours=8))
+RESULT_TEAM_IDS = {'莱切': 9888, '亚特兰大': 8524, '利勒斯特': 8476, '汉坎': 8448}
 
 
 def parse_time(value):
@@ -14,8 +15,8 @@ def parse_time(value):
 def result_for(match, get=json_get, current=None):
     current = current or datetime.now(timezone.utc)
     evidence = match.get("fotmob_xg") or {}
-    home = evidence.get("home_team_id") or match.get("fotmob_home_team_id") or TEAM_IDS.get(match.get("home"))
-    away = evidence.get("away_team_id") or match.get("fotmob_away_team_id") or TEAM_IDS.get(match.get("away"))
+    home = evidence.get("home_team_id") or match.get("fotmob_home_team_id") or RESULT_TEAM_IDS.get(match.get("home")) or TEAM_IDS.get(match.get("home"))
+    away = evidence.get("away_team_id") or match.get("fotmob_away_team_id") or RESULT_TEAM_IDS.get(match.get("away")) or TEAM_IDS.get(match.get("away"))
     try:
         kickoff = datetime.fromisoformat(match["kickoff"].replace(" ", "T")).replace(tzinfo=BJT).astimezone(timezone.utc)
     except (ValueError, KeyError):

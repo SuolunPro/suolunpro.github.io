@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Public-repository settlement publisher: no private Actions minutes or external PAT.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {execFileSync}=require('node:child_process');
+const os=require('node:os');
 const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const start=html.indexOf('function independentSettlement('),end=html.indexOf('const verifiedScoreCache',start);
 if(start<0||end<start)throw Error('Missing settlement function');
@@ -66,6 +68,12 @@ function verifiedFotmobId(day, match) {
  }
  return null;
 }
+function recoveryIdentity(match, row) {
+ return row.fixture && ['source_id','home','away','kickoff'].every(key=>row.fixture[key]===match[key]) &&
+  ['fotmob_match_id','fotmob_home_team_id','fotmob_away_team_id'].every(key=>
+   Number.isSafeInteger(row[key]) && row[key]>0 &&
+   (match[key]==null || Number(match[key])===row[key]));
+}
 function validateResults(day, matches, results) {
  uniqueNumbers(matches, day);
  uniqueNumbers(results, day);
@@ -75,16 +83,43 @@ function validateResults(day, matches, results) {
   if (!m) continue;
   const pairs = [[m.source_id,row.qiulaile_id],[verifiedFotmobId(day,m),row.fotmob_match_id]]
     .filter(([a,b])=>a != null && b != null);
-  if (!pairs.length || pairs.some(([a,b])=>String(a)!==String(b)))
-   if (!m.settlement || pairs.length) blocked.add(String(row.match_no));
+  const recovered=row.source==='github_fotmob_independent';
+  // The production audit resolves missing IDs from both teams and kickoff.
+  // The staging endpoint binds that evidence to this frozen sale day and number.
+  const audited=row.source==='supabase_verified_audit' && Number.isSafeInteger(row.fotmob_match_id) &&
+   row.fotmob_match_id>0 && row.published_settlement_present===false;
+  if ((recovered && !recoveryIdentity(m,row)) ||
+      (!recovered && !audited && !pairs.length) || pairs.some(([a,b])=>String(a)!==String(b)))
+   if (recovered || !m.settlement || pairs.length) blocked.add(String(row.match_no));
   if (m.settlement && (m.settlement.ft!==row.ft || m.settlement.ht!==row.ht))
    blocked.add(String(row.match_no));
  }
  return blocked;
 }
-async function main({saleDays=dates, fetchResults=fetch, source='supabase_independent'}={}){
+function recoverFixtures(day, numbers) {
+ if(!numbers.length)return [];
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'90scale-results-'));
+ const file=path.join(dir,'receipt.json');
+ try{
+  const results=[];
+  for(let offset=0;offset<numbers.length;offset+=8){
+   const batch=numbers.slice(offset,offset+8);
+   execFileSync('python3',['-m','engine4.github_result_recovery',day,batch.join(','),file],
+    {cwd:root,timeout:65000});
+   const receipt=JSON.parse(fs.readFileSync(file,'utf8'));
+   if(receipt.sale_day!==day || receipt.results.length!==batch.length ||
+      !batch.every((no,i)=>receipt.results[i].match_no===no))throw Error('Unexpected recovery receipt '+day);
+   results.push(...receipt.results);
+  }
+  return results;
+ }finally{
+  fs.rmSync(dir,{recursive:true,force:true});
+ }
+}
+async function main({saleDays=dates, fetchResults=fetch, source='supabase_independent',
+ recoverPending=false, recover=recoverFixtures, now=Date.now()}={}){
  let written=0;
- const conflicts=[],missingVerified=[];
+ const conflicts=[],missingVerified=[],pending=[],primaryErrors=[],recoveryErrors=[];
  for(const day of saleDays){
   const file=path.join(root,'data/engine4/sales',day+'.json');
   if(!fs.existsSync(file))continue;
@@ -94,10 +129,32 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
   const latest=JSON.parse(fs.readFileSync(latestFile,'utf8'));
   const live=latest.sale_day===day;
   if(![...doc.matches,...(live?latest.matches:[])].some(m=>m.predicted_at&&!m.settlement))continue;
-  const response=await fetchResults(url+'?sale_day='+day,{signal:AbortSignal.timeout(12000)});
-  if(!response.ok)throw Error('Supabase staging HTTP '+response.status+' for '+day);
-  const audit=await response.json();
-  if(audit.mode!=='verified_staging_not_official'||audit.sale_day!==day||!Array.isArray(audit.results))throw Error('Invalid staging '+day);
+  let audit;
+  try{
+   const response=await fetchResults(url+'?sale_day='+day,{signal:AbortSignal.timeout(12000)});
+   if(!response.ok)throw Error('Supabase staging HTTP '+response.status);
+   audit=await response.json();
+   if(audit.mode!=='verified_staging_not_official'||audit.sale_day!==day||!Array.isArray(audit.results))throw Error('Invalid staging');
+  }catch(error){
+   if(!recoverPending)throw error;
+   primaryErrors.push({sale_day:day,error:error.message});
+   audit={results:[]};
+  }
+  if(recoverPending){
+   const staged=new Set(audit.results.filter(row=>row.independent_verified===true).map(row=>row.match_no));
+   const overdue=doc.matches.filter(m=>m.predicted_at && m.prediction?.status==='PREDICTED' && !m.settlement &&
+    !staged.has(m.match_no) && !['OFFICIAL_VOID','OFFICIAL_CANCELLED'].includes(m.result_verification?.status) &&
+    now>=Date.parse(String(m.kickoff).replace(' ','T')+'+08:00')+3*3600000).map(m=>m.match_no);
+   try{
+    for(const row of recover(day,overdue)){
+     if(row.status==='VERIFIED' && row.independent_verified===true)
+      audit.results.push({...row,source:'github_fotmob_independent'});
+     else pending.push({sale_day:day,match_no:row.match_no,reason:row.reason});
+    }
+   }catch(error){
+    recoveryErrors.push({sale_day:day,matches:overdue,error:error.message});
+   }
+  }
   const blocked=validateResults(day,doc.matches,audit.results);
   if(live) for(const no of validateResults(day,latest.matches,audit.results)) blocked.add(no);
   for(const no of blocked){
@@ -113,7 +170,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
    const settlement=calculate(m,x);
    if(!settlement)continue;
    m.settlement=settlement;
-   m.result_verification={status:'VERIFIED',checked_at:x.calculated_at,source};
+   m.result_verification={status:'VERIFIED',checked_at:x.calculated_at,source:x.source==='github_fotmob_independent'?x.source:source};
    updated++;
   }
   for(const x of audit.results){
@@ -149,10 +206,13 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
   }
   console.log(day,'newly published',updated,'verified staging rows',audit.results.length);
  }
- const receipt={written,conflicts,missingVerified,checked_at:new Date().toISOString()};
+ const receipt={written,conflicts,missingVerified,pending,primaryErrors,recoveryErrors,checked_at:new Date().toISOString()};
  console.log(JSON.stringify(receipt));
  if(process.env.SETTLEMENT_RECEIPT)fs.writeFileSync(process.env.SETTLEMENT_RECEIPT,JSON.stringify(receipt,null,2)+'\n');
+ for(const row of pending)console.warn('::warning::Overdue settlement '+row.sale_day+' '+row.match_no+' '+row.reason);
+ for(const row of [...primaryErrors,...recoveryErrors])console.warn('::warning::Settlement source failure '+row.sale_day+' '+row.error);
+ if(recoveryErrors.length)process.exitCode=2;
  if(missingVerified.length){console.error('::error::Verified settlements not published:',missingVerified.join(', '));process.exitCode=2;}
 }
 module.exports={validateResults,main};
-if(require.main===module) main().catch(e=>{console.error(e);process.exitCode=1});
+if(require.main===module) main({recoverPending:true}).catch(e=>{console.error(e);process.exitCode=1});

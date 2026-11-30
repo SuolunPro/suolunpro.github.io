@@ -12,22 +12,68 @@ Deno.serve(async(req:Request)=>{
  const urls=["https://suolunpro.github.io/data/engine4/latest.json?v="+Math.floor(now/60000)];
  const today=new Date(now+8*3600000).toISOString().slice(0,10);
  for(let offset=0;offset<4;offset++){const day=new Date(Date.parse(today+"T00:00:00Z")-offset*86400000).toISOString().slice(0,10);urls.push("https://suolunpro.github.io/data/engine4/sales/"+day+".json?v="+Math.floor(now/60000))}
+ const holds=await sb.schema("ninety_core").from("engine4_result_attempts").select("sale_day,match_no,status,last_checked_at,fotmob_match_id").order("last_checked_at",{ascending:true});
+ if(holds.error)throw holds.error;
+ const held=new Map<string,any>();for(const row of holds.data||[]){held.set(row.sale_day+"/"+row.match_no,row);}
+ // Revisit older failed attempts in rotation. Current sale days are still checked every run.
+ const older=new Set<string>();
+ for(const row of holds.data||[]){
+  if(older.size>=2)break;
+  if(["OFFICIAL_VOID","OFFICIAL_CANCELLED","VERIFIED_UNPUBLISHED","MATCHES_PUBLISHED"].includes(row.status)||
+     now-Date.parse(row.last_checked_at)<21600000||urls.some(u=>u.includes("/"+row.sale_day+".json")))continue;
+  older.add(row.sale_day);
+ }
+ for(const day of older)urls.push("https://suolunpro.github.io/data/engine4/sales/"+day+".json?v="+Math.floor(now/60000));
  const docs:any[]=[];const seen=new Set<string>();const sourceErrors:any[]=[];
- for(const url of urls){try{const resp=await fetch(url,{signal:AbortSignal.timeout(8000)});if(!resp.ok){sourceErrors.push({url:url.split("/").pop(),status:resp.status});continue}const doc=await resp.json();if(!Array.isArray(doc.matches)||!/^2026-[0-9]{2}-[0-9]{2}$/.test(String(doc.sale_day||""))||seen.has(doc.sale_day))continue;seen.add(doc.sale_day);docs.push(doc)}catch(e){sourceErrors.push({url:url.split("/").pop(),error:String(e).slice(0,80)})}}
+ for(const url of urls){try{const resp=await fetch(url,{signal:AbortSignal.timeout(8000)});if(!resp.ok){sourceErrors.push({url:url.split("/").pop(),status:resp.status});continue}const doc=await resp.json();if(!Array.isArray(doc.matches)||!/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(String(doc.sale_day||""))||seen.has(doc.sale_day))continue;if(url.includes("/sales/"))seen.add(doc.sale_day);const previous=docs.findIndex((d:any)=>d.sale_day===doc.sale_day);if(previous>=0)docs[previous]=doc;else docs.push(doc)}catch(e){sourceErrors.push({url:url.split("/").pop(),error:String(e).slice(0,80)})}}
  if(!docs.length)return Response.json({ok:false,error:"NO_VALID_SNAPSHOTS",source_errors:sourceErrors},{status:502});
  const work:any[]=[];
  for(const doc of docs){const due=doc.matches.filter((m:any)=>{const t=Date.parse(String(m.kickoff||"").replace(" ","T")+"+08:00");return Number.isFinite(t)&&t<now-7200000});
  const pending=due.filter((m:any)=>m.result_verification?.status!=="VERIFIED" && !m.settlement);
  const sample=pending;
- for(const m of sample)work.push({m,doc});
+ for(const m of sample){const h=held.get(doc.sale_day+"/"+m.match_no);if(h&&(["OFFICIAL_VOID","OFFICIAL_CANCELLED"].includes(h.status)||h.status==="POSTPONED"&&now-Date.parse(h.last_checked_at)<21600000))continue;work.push({m,doc});}
  }
  const sample=work;
  const due=work;const pending=work.filter(({m}:any)=>m.result_verification?.status!=="VERIFIED");
  const doc=docs[0];
- const results=[]; const auditErrors=[]; let auditWritten=0;
- for(const {m,doc} of sample){
-  const id=Number(m.fotmob_match_id);
-  if(!Number.isSafeInteger(id)||id<=0){results.push({match_no:m.match_no,status:"NO_FOTMOB_ID"});continue}
+ const results:any[]=[]; const auditErrors=[]; let auditWritten=0;
+ for(const item of sample){ let {m,doc}=item;
+  let id=Number(m.fotmob_match_id);
+  // Resolve missing fixture IDs only from a UNIQUE, verified team+kickoff match.
+  // Never alter the published prematch snapshot or guess a fixture from kickoff alone.
+  if(!Number.isSafeInteger(id)||id<=0){
+   try{
+    const kickoff=Date.parse(String(m.kickoff||"").replace(" ","T")+"+08:00");
+    const aliases:Record<string,string[]>={"磐田喜悦":["jubilo iwata"],"RB大宫松鼠":["rb omiya ardija","omiya ardija"],"哥伦布":["columbus","columbus crew"],"哥伦布机员":["columbus","columbus crew"],"迈阿密国际":["inter miami","inter miami cf"],"莱切":["lecce"]};
+    const norm=(s:any)=>String(s||'').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+    const homeNames=(aliases[String(m.home)]||[String(m.home||"")]).map(norm);
+    const awayNames=(aliases[String(m.away)]||[String(m.away||"")]).map(norm);
+    const candidates=new Map<number,{home:number,away:number}>(); const resolveDiagnostics:any[]=[];
+    if(Number.isFinite(kickoff)){
+     const day=new Date(kickoff);
+     for(const delta of [-1,0,1]){
+      const date=new Date(day.getTime()+delta*86400000).toISOString().slice(0,10).replace(/-/g,"");
+      let resp:Response|null=null;let endpoint=""; for(const path of ["/api/data/matches?date="]){try{const x=await fetch("https://www.fotmob.com"+path+date,{signal:AbortSignal.timeout(8000),headers:{"User-Agent":"Mozilla/5.0"}});resolveDiagnostics.push({date,path,http:x.status});if(x.ok){resp=x;endpoint=path;break}}catch(e){resolveDiagnostics.push({date,path,error:String(e).slice(0,100)})}} if(!resp)continue;
+      const payload=await resp.json();resolveDiagnostics.push({date,endpoint,leagues:Array.isArray(payload.leagues)?payload.leagues.length:0});
+      for(const league of payload.leagues||[])for(const f of league.matches||[]){
+       if(/omiya|iwata|大宮|磐田|columbus|miami/i.test(String(f.home?.name||"")+" "+String(f.away?.name||"")))resolveDiagnostics.push({fixture:f.id,home:f.home?.name,away:f.away?.name,home_id:f.home?.id,away_id:f.away?.id,utc:f.status?.utcTime,league:league.name,checks:{home:homeNames.includes(norm(f.home?.name)),away:awayNames.includes(norm(f.away?.name)),time_diff_ms:Date.parse(String(f.status?.utcTime||""))-kickoff,home_id_match:!m.fotmob_home_team_id||Number(m.fotmob_home_team_id)===Number(f.home?.id),away_id_match:!m.fotmob_away_team_id||Number(m.fotmob_away_team_id)===Number(f.away?.id)},expected:{homeNames,awayNames,kickoff}});
+       const h=f.home||{},a=f.away||{};
+       const hId=Number(h.id),aId=Number(a.id),fid=Number(f.id);
+       const t=Date.parse(String(f.status?.utcTime||""));
+       if(!Number.isSafeInteger(fid)||!Number.isSafeInteger(hId)||!Number.isSafeInteger(aId)||!Number.isFinite(t)||Math.abs(t-kickoff)>600000)continue;
+       if(m.fotmob_home_team_id&&Number(m.fotmob_home_team_id)!==hId)continue;
+       if(m.fotmob_away_team_id&&Number(m.fotmob_away_team_id)!==aId)continue;
+       if((!m.fotmob_home_team_id&&!homeNames.includes(norm(h.name)))||
+          (!m.fotmob_away_team_id&&!awayNames.includes(norm(a.name))))continue;
+       candidates.set(fid,{home:hId,away:aId});
+      }
+     }
+    }
+    if(candidates.size!==1){results.push({match_no:m.match_no,status:candidates.size>1?"FIXTURE_AMBIGUOUS":"NO_FOTMOB_ID",candidate_count:candidates.size,resolve_diagnostics:resolveDiagnostics});continue}
+    const found=[...candidates.entries()][0];id=found[0];
+    m={...m,fotmob_match_id:id,fotmob_home_team_id:found[1].home,fotmob_away_team_id:found[1].away};
+   }catch(e){results.push({match_no:m.match_no,status:"FIXTURE_RESOLVE_FAILED",detail:String(e).slice(0,140)});continue}
+  }
   try{
    const r=await fetch("https://www.fotmob.com/api/data/matchDetails?matchId="+id,{signal:AbortSignal.timeout(10000),headers:{"User-Agent":"Mozilla/5.0"}});
    if(!r.ok){results.push({match_no:m.match_no,status:"HTTP_"+r.status});continue}
@@ -35,7 +81,7 @@ Deno.serve(async(req:Request)=>{
    const home=teams.home||teams[0],away=teams.away||teams[1];
    const kickoff=Date.parse(String(m.kickoff||"").replace(" ","T")+"+08:00");
    const fotmobKickoff=Date.parse(String(d.general?.matchTimeUTCDate||""));
-   const valid=String(d.general?.matchId)===String(id)&&Number(d.general?.homeTeam?.id)===Number(m.fotmob_home_team_id)&&Number(d.general?.awayTeam?.id)===Number(m.fotmob_away_team_id)&&Number(home?.id)===Number(m.fotmob_home_team_id)&&Number(away?.id)===Number(m.fotmob_away_team_id)&&Number.isFinite(kickoff)&&Number.isFinite(fotmobKickoff)&&Math.abs(kickoff-fotmobKickoff)<=600000;
+   const valid=String(d.general?.matchId)===String(id)&&Number(d.general?.homeTeam?.id)===Number(m.fotmob_home_team_id)&&Number(d.general?.awayTeam?.id)===Number(m.fotmob_away_team_id)&&Number(home?.id)===Number(m.fotmob_home_team_id)&&Number(away?.id)===Number(m.fotmob_away_team_id)&&Number.isFinite(kickoff)&&Number.isFinite(fotmobKickoff)&&Math.abs(kickoff-fotmobKickoff)<=1800000;
    const score=String(status.scoreStr||"").match(/^\s*(\d+)\s*-\s*(\d+)\s*$/);
    const ft=score?score[1]+":"+score[2]:null;
    const halves=((((d.content||{}).matchFacts||{}).events||{}).events||[]).filter((e:any)=>e.type==="Half"&&e.halfStrShort==="HT");
@@ -43,9 +89,9 @@ Deno.serve(async(req:Request)=>{
    const ht=rawHt??(ft==="0:0"?"0:0":null);
    const htSafe=ht&&score&&Number(ht.split(":")[0])<=Number(score[1])&&Number(ht.split(":")[1])<=Number(score[2]);
    const eligible=valid&&status.finished===true&&!status.cancelled&&!status.awarded&&(status.reason?.short==="FT"&&!/extra time|penalt/i.test(String(status.reason?.long||""))||status.reason?.short==="Pen"&&String(m.league)==="美职业"&&ft!==null&&String(status.scoreStr||"").trim()===String(score?.[1])+" - "+String(score?.[2])&&!(((((d.content||{}).matchFacts||{}).events||{}).events||[]).some((e:any)=>e.type==="Half"&&/^(1ET|2ET|ET)$/i.test(String(e.halfStrShort||"")))))&&!!ft&&!!htSafe&&Number(home?.score)===Number(score?.[1])&&Number(away?.score)===Number(score?.[2]);
-   const auditStatus=!valid?"IDENTITY_MISMATCH":!eligible?"NOT_90MIN_FT":!m.settlement?"VERIFIED_UNPUBLISHED":m.settlement?.ft===ft&&m.settlement?.ht===ht?"MATCHES_PUBLISHED":"SCORE_DIFFERS";
+   const auditStatus=!valid?"IDENTITY_MISMATCH":!eligible?(status.reason?.short==="PP"?"POSTPONED":"NOT_90MIN_FT"):!m.settlement?"VERIFIED_UNPUBLISHED":m.settlement?.ft===ft&&m.settlement?.ht===ht?"MATCHES_PUBLISHED":"SCORE_DIFFERS";
    results.push({match_no:m.match_no,status:auditStatus,fotmob_ft:eligible?ft:null,fotmob_ht:eligible?ht:null,published_ft:m.settlement?.ft||null,diagnostics:eligible?undefined:{finished:status.finished,reason:status.reason?.short,score_string:status.scoreStr,header_scores:[home?.score,away?.score],ht_available:!!ht,identity_valid:valid}});
-   if(eligible&&/^2026-[0-9]{2}-[0-9]{2}$/.test(String(doc.sale_day||""))){
+   if(eligible&&/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(String(doc.sale_day||""))){
     const saved=await sb.schema("ninety_core").from("engine4_result_shadow_audit").upsert({sale_day:doc.sale_day,match_no:String(m.match_no),fotmob_match_id:id,home_team_id:Number(m.fotmob_home_team_id),away_team_id:Number(m.fotmob_away_team_id),fotmob_ft:ft,fotmob_ht:ht,identity_verified:true,published_ft:m.settlement?.ft||null,audit_status:auditStatus,checked_at:new Date().toISOString()},{onConflict:"sale_day,match_no"});
     if(saved.error)auditErrors.push({match_no:m.match_no,error:saved.error.message});else auditWritten++;
    }
@@ -60,7 +106,7 @@ Deno.serve(async(req:Request)=>{
   if(saved.error)auditErrors.push({match_no:m.match_no,error:"ATTEMPT_WRITE: "+saved.error.message});
  }
  let independentRun:any=[];
- if(auditWritten>0){
+ if(sample.length>0){
   for(const saleDay of [...new Set(sample.map(({doc}:any)=>doc.sale_day))]){
    try{
     const u=Deno.env.get("SUPABASE_URL")+"/functions/v1/ninety-settlement-compare-v1";

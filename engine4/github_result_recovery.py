@@ -19,6 +19,7 @@ def verify(match):
         "status": "VERIFIED",
         "independent_verified": True,
         "calculated_at": result["verified_at"],
+        "fixture": {key: match.get(key) for key in ("source_id", "home", "away", "kickoff")},
         **result,
     }
 

@@ -36,3 +36,21 @@ test('GitHub recovery needs three consecutive outage responses', async () => {
   await assert.rejects(confirmOutage(day,async()=>new Response('',{status:code}),wait));
  }
 });
+
+test('production audit can supply a missing frozen FotMob ID',()=>{
+ const frozen={...match,fotmob_match_id:null};
+ const staged={...row,source:'supabase_verified_audit',published_settlement_present:false};
+ assert.equal(validateResults(day,[frozen],[staged]).size,0);
+ assert.ok(validateResults(day,[frozen],[{...staged,source:'unknown'}]).has('001'));
+ assert.ok(validateResults(day,[match],[{...staged,fotmob_match_id:123}]).has('001'));
+});
+
+test('automatic backup accepts the same frozen fixture and rejects drift',()=>{
+ const fixture={source_id:'502993880',home:'莱切',away:'亚特兰大',kickoff:'2026-12-01 01:30'};
+ const frozen={match_no:'001',...fixture,fotmob_away_team_id:8524};
+ const verified={...row,source:'github_fotmob_independent',fixture,
+  fotmob_home_team_id:9888,fotmob_away_team_id:8524};
+ assert.equal(validateResults('2026-11-30',[frozen],[verified]).size,0);
+ assert.ok(validateResults('2026-11-30',[frozen],[{...verified,fotmob_away_team_id:7}]).has('001'));
+ assert.ok(validateResults('2026-11-30',[{...frozen,kickoff:'2026-11-30 01:30'}],[verified]).has('001'));
+});
