@@ -192,12 +192,17 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
         if forecast and forecast.get("sale_day") == day:
             receipt["forecast"] = {key: forecast[key] for key in ("run_id", "sale_day", "generated_at", "event")}
     out.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    history = site / "history" / (local(newest["generated_at"]).astimezone(timezone.utc).strftime(
-        "%Y%m%dT%H%M%SZ") + ".json")
-    if history.exists():
-        raise ValueError("History already contains this generation timestamp")
-    history.parent.mkdir(exist_ok=True)
-    shutil.copy2(site / "latest.json", history)
+    history = site / "history"
+    history.mkdir(exist_ok=True)
+    stamp = local(newest["generated_at"]).astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    archives = {"latest.json": history / f"{stamp}.json"}
+    if tomorrow in docs and fresh_predictions(docs[tomorrow], previous[tomorrow], now):
+        # Preserve the next sales day's first valid forecasts before it becomes today's latest.
+        archives[tomorrow] = history / f"{stamp}-sales-{Path(tomorrow).name}"
+    for name, archive in archives.items():
+        if archive.exists():
+            raise ValueError("History already contains this generation timestamp")
+        shutil.copy2(site / name, archive)
     research = f"okooo_research/{day}.json"
     if (report := sync_engine4.read(raw_root / research)) and report.get("sale_day") == day:
         # This is the same published collector cache loaded by the previous sync.

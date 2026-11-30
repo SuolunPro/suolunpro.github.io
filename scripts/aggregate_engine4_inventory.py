@@ -70,12 +70,23 @@ def checked_rows(doc, label):
     return {str(row["match_no"]): row for row in rows}
 
 
+def published_baseline_paths(website, sale_days):
+    root = website / "data/engine4"
+    # Public archives use UTC generation dates. The previous UTC date can
+    # contain the first forecasts for the current Beijing sales day.
+    earliest = (min(sale_days) - timedelta(days=1)).strftime("%Y%m%d")
+    history = sorted(path for path in (root / "history").glob("*.json")
+                     if path.stem.replace("-", "")[:8] >= earliest)
+    return [*history, *(root / "sales" / f"{day}.json" for day in sale_days), root / "latest.json"]
+
+
 def main(website, now=None):
     now = now or datetime.now(BJT)
     read = aggregate.read
     anchors = {}
     sources = {}
-    for day in (now.date(), now.date() + timedelta(days=1)):
+    sale_days = (now.date(), now.date() + timedelta(days=1))
+    for day in sale_days:
         name = f"{day}.json"
         local_path = aggregate.SALES / name
         published_path = website / "data/engine4/sales" / name
@@ -106,7 +117,8 @@ def main(website, now=None):
 
     try:
         aggregate.read = read_active
-        latest = aggregate.run(current=now.astimezone(timezone.utc))
+        latest = aggregate.run(current=now.astimezone(timezone.utc),
+                               reference_paths=published_baseline_paths(website, sale_days))
     finally:
         aggregate.read = read
     checked_rows(latest, "Aggregated latest.json")
