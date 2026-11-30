@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from audit_engine4_refresh import BJT, choose_action, failing_code_test_run
+from audit_engine4_refresh import BJT, choose_action, failing_code_test_run, sale_status
 
 
 class PublicRefreshAuditTests(unittest.TestCase):
@@ -30,6 +30,28 @@ class PublicRefreshAuditTests(unittest.TestCase):
     def test_no_dispatch_when_writer_busy_or_sales_closed(self):
         self.assertIsNone(choose_action(**(self.inputs | {"busy": True})))
         self.assertIsNone(choose_action(**(self.inputs | {"live": False})))
+
+    def test_open_new_sale_triggers_without_a_scheduled_slot(self):
+        now = datetime(2026, 12, 1, 8, 0, tzinfo=BJT)
+        options = self.inputs | {"slot": None, "now": now, "new_sale_missing": True}
+        self.assertEqual(choose_action(**options), "forecast")
+        reservation = {"kind": "forecast", "checked_at": now.isoformat(), "accepted": None}
+        self.assertIsNone(choose_action(**(options | {"day_actions": [reservation], "slot": now})))
+        self.assertEqual(choose_action(**(options | {"day_actions": [reservation],
+                                                     "now": now + timedelta(minutes=20)})), "forecast")
+        self.assertIsNone(choose_action(**(options | {"busy": True})))
+        self.assertIsNone(choose_action(**(options | {"new_sale_missing": False})))
+
+    def test_sale_evidence_distinguishes_preopen_outage_and_conflict(self):
+        early = datetime(2026, 12, 1, 7, 49, tzinfo=BJT)
+        opening = early.replace(hour=11, minute=0)
+        listed = {"mirror_available": True, "mirror_listed": ["001", "007"]}
+        self.assertEqual(sale_status(early, {}, listed), "waiting_for_sale")
+        self.assertEqual(sale_status(early, {}, {}), "sale_sources_unavailable")
+        self.assertEqual(sale_status(opening, {}, listed), "sale_unconfirmed")
+        self.assertEqual(sale_status(opening, {}, {"board_open": ["001"]}), "sale_evidence_conflict")
+        self.assertEqual(sale_status(opening, {"sale-board:2026-12-01:001": []}, {}), "sale_open")
+        self.assertEqual(sale_status(opening.replace(hour=22), {}, {}), "sale_closed")
 
     def test_one_pages_recovery_when_forecast_is_current(self):
         options = self.inputs | {"prediction_covered": True, "pages_pending": True}
