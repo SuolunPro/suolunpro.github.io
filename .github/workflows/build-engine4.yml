@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/publish_engine4_forecast.py'
       - 'scripts/aggregate_engine4_inventory.py'
+      - '.github/workflows/build-engine4.yml'
   repository_dispatch:
     types: [engine4_prediction_requested]
   schedule:
@@ -74,6 +75,7 @@ jobs:
           abort 'Unresolved runner expression' if script.include?(36.chr + '{{')
           abort 'Failed: Check code and tests' unless system('bash', '-eo', 'pipefail', '-c', script, out: File::NULL)
           RUBY
+          python -m unittest discover -s ../website/scripts -p 'test_*.py'
       - name: Restore Playwright Chromium
         if: inputs.sp_repair == ''
         id: chromium-cache
