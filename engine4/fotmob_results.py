@@ -5,7 +5,13 @@ from urllib.parse import urlencode
 from engine4.fotmob import TEAM_IDS, team_name_matches, json_get, BASE
 
 BJT = timezone(timedelta(hours=8))
-RESULT_TEAM_IDS = {'莱切': 9888, '亚特兰大': 8524, '利勒斯特': 8476, '汉坎': 8448}
+RESULT_TEAM_IDS = {
+    '莱切': 9888,
+    '亚特兰大': 8524,
+    '利勒斯特': 8476,
+    '汉坎': 8448,
+    '赫塔费': 8305,
+}
 
 
 def parse_time(value):

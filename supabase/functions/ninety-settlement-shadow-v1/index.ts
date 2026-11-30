@@ -44,7 +44,7 @@ Deno.serve(async(req:Request)=>{
   if(!Number.isSafeInteger(id)||id<=0){
    try{
     const kickoff=Date.parse(String(m.kickoff||"").replace(" ","T")+"+08:00");
-    const aliases:Record<string,string[]>={"磐田喜悦":["jubilo iwata"],"RB大宫松鼠":["rb omiya ardija","omiya ardija"],"哥伦布":["columbus","columbus crew"],"哥伦布机员":["columbus","columbus crew"],"迈阿密国际":["inter miami","inter miami cf"],"莱切":["lecce"]};
+    const aliases:Record<string,string[]>={"磐田喜悦":["jubilo iwata"],"RB大宫松鼠":["rb omiya ardija","omiya ardija"],"哥伦布":["columbus","columbus crew"],"哥伦布机员":["columbus","columbus crew"],"迈阿密国际":["inter miami","inter miami cf"],"莱切":["lecce"],"赫塔费":["getafe","getafe cf"],"赫塔菲":["getafe","getafe cf"]};
     const norm=(s:any)=>String(s||'').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
     const homeNames=(aliases[String(m.home)]||[String(m.home||"")]).map(norm);
     const awayNames=(aliases[String(m.away)]||[String(m.away||"")]).map(norm);

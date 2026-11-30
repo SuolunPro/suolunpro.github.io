@@ -24,6 +24,10 @@ on:
         type: string
   repository_dispatch:
     types: [engine4_data_updated]
+  workflow_run:
+    workflows: ['Prediction schedule watchdog (public)']
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '*/10 * * * *'
 permissions:
@@ -34,6 +38,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
