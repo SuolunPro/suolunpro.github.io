@@ -1065,14 +1065,8 @@
       }
       // Preserve existing cold-warning handicap Top2 presentation.
       if(!cold)return;
-      const channels=Array.isArray(warning.channels)?warning.channels:[];
-      const labels={A:'必发资金反向',B:'必发平局资金集中',C:'威廉热门概率下降',D:'威廉升赔与亚洲退盘',E2:'平局市场信号增强'};
-      const reason=channels.map(c=>labels[c]).filter(Boolean).slice(0,2).join('、');
       const box=el('div','v4-ft-handicap');
       box.style.cssText='margin-top:10px;padding:11px 12px;border:1px solid #f1dfbd;border-radius:9px;background:#fffaf0';
-      const summary=el('div','','⚠️ 风险提醒：'+warning.direction+(reason?'（'+reason+'）':'')+'。');
-      summary.style.cssText='font-size:12px;color:#805e2b;line-height:1.6;margin-bottom:8px';
-      box.append(summary);
       const picks=Array.isArray(handicap.top2)?handicap.top2.filter(x=>['让胜','让平','让负'].includes(x)).slice(0,2):[];
       if(picks.length!==2||!Number.isInteger(handicap.handicap)){
         box.append(el('div','v4-note','让球Top2暂无有效赛前预测'));
@@ -1101,7 +1095,7 @@
       const data=match.prediction?.modules?.[active]||{},analysis=el('div','analysis');
       if(active==='冷门预警'&&match.manual_cold_warning){
         const manual=match.manual_cold_warning;
-        analysis.append(el('div','v4-note','🔴 冷门预警：'+manual.direction+'（'+manual.focus+'）'));
+        analysis.append(el('div','v4-note','🔴 冷门预警：'+manual.direction+'。'));
       }
       if(active==='今日优选'){
         const top2=Array.isArray(data.selection)&&data.selection.length>=2?data.selection.slice(0,2):
