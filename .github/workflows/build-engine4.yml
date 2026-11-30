@@ -51,16 +51,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Check live sale and run production calculation in isolated checkout
-        id: calculate
+      - name: Check code and tests
         working-directory: source
-        env:
-          ENGINE4_SKIP_RESULT_LOOKUP: '1'
-          ENGINE4_BETFAIR_REPAIR: ${{ inputs.betfair_repair || '' }}
-          ENGINE4_SP_REPAIR: ${{ inputs.sp_repair || '' }}
-          MANUAL_REFRESH: ${{ inputs.refresh_prediction || github.event.client_payload.manual || 'false' }}
-          EVENT_NAME: ${{ (inputs.refresh_prediction && 'workflow_dispatch') || github.event.client_payload.event || 'schedule' }}
-          HEAD_MESSAGE: ${{ github.event.client_payload.message || '' }}
         run: |
           set -euo pipefail
           test -s ../website/data/engine4/latest.json
@@ -74,16 +66,47 @@ jobs:
             fi
           done
           test -s .github/workflows/engine4.yml
+          ruby -ryaml - <<'RUBY'
+          steps = YAML.load_file('.github/workflows/engine4.yml').fetch('jobs').fetch('update').fetch('steps')
+          checks = steps.select { |step| step['name'] == 'Check code and tests' }
+          abort 'Unexpected code test step count' unless checks.size == 1
+          script = checks.first.fetch('run')
+          abort 'Unresolved runner expression' if script.include?(36.chr + '{{')
+          abort 'Failed: Check code and tests' unless system('bash', '-eo', 'pipefail', '-c', script, out: File::NULL)
+          RUBY
+      - name: Restore Playwright Chromium
+        if: inputs.sp_repair == ''
+        id: chromium-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-v1.65.2
+      - name: Check live sale and run production calculation in isolated checkout
+        id: calculate
+        working-directory: source
+        env:
+          ENGINE4_SKIP_RESULT_LOOKUP: '1'
+          ENGINE4_BETFAIR_REPAIR: ${{ inputs.betfair_repair || '' }}
+          ENGINE4_SP_REPAIR: ${{ inputs.sp_repair || '' }}
+          MANUAL_REFRESH: ${{ inputs.refresh_prediction || github.event.client_payload.manual || 'false' }}
+          EVENT_NAME: ${{ (inputs.refresh_prediction && 'workflow_dispatch') || github.event.client_payload.event || 'schedule' }}
+          HEAD_MESSAGE: ${{ github.event.client_payload.message || '' }}
+          CHROMIUM_CACHE_HIT: ${{ steps.chromium-cache.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
           ruby -ryaml -rjson - <<'RUBY'
           steps = YAML.load_file('.github/workflows/engine4.yml').fetch('jobs').fetch('update').fetch('steps')
           run = lambda do |prefix|
             hits = steps.select { |s| s.fetch('name', '').start_with?(prefix) }
             abort "Unexpected step count" unless hits.size == 1
-            script = hits.first.fetch('run').gsub(36.chr + '{{ steps.chromium-cache.outputs.cache-hit }}', 'false')
+            script = hits.first.fetch('run').gsub(36.chr + '{{ steps.chromium-cache.outputs.cache-hit }}', ENV.fetch('CHROMIUM_CACHE_HIT') == 'true' ? 'true' : 'false')
             abort "Unresolved runner expression" if script.include?(36.chr + '{{')
-            abort "Failed: #{prefix}" unless system('bash', '-eo', 'pipefail', '-c', script, out: File::NULL)
+            started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+            success = system('bash', '-eo', 'pipefail', '-c', script, out: File::NULL)
+            seconds = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+            puts "ENGINE4_TIMING stage=#{prefix.inspect} elapsed_seconds=#{format('%.3f', seconds)} success=#{success == true}"
+            abort "Failed: #{prefix}" unless success
           end
-          run.call('Check code and tests')
           repair = !ENV.fetch('ENGINE4_BETFAIR_REPAIR').empty?
           sp = ENV.fetch('ENGINE4_SP_REPAIR')
           abort 'Only one repair may be requested' if repair && !sp.empty?

@@ -189,14 +189,41 @@ def sp_health(doc, day, live, quotes, now):
 def choose_action(*, slot, now, live, busy, prediction_covered, candidates, pages_pending, actions, sp_candidates=()):
     if not live or busy or slot is None or not timedelta(minutes=10) <= now - slot <= timedelta(minutes=90):
         return None
-    if not prediction_covered and sum(item["kind"] == "forecast" for item in actions) < 2:
+    if not prediction_covered and not any(item["kind"] == "forecast" for item in actions):
         return "forecast"
     if sp_candidates and not any(item["kind"] == "sp" for item in actions):
         return "sp"
     if prediction_covered and candidates and not any(item["kind"] == "betfair" for item in actions):
         return "betfair"
-    if prediction_covered and pages_pending and sum(item["kind"] == "pages" for item in actions) < 2:
+    if prediction_covered and pages_pending and not any(item["kind"] == "pages" for item in actions):
         return "pages"
+    return None
+
+
+def active_build_runs():
+    endpoint = f"repos/{REPO}/actions/workflows/build-engine4.yml/runs"
+    active = []
+    for status in ("queued", "in_progress", "requested", "waiting", "pending"):
+        active.extend(json.loads(gh(
+            "api", f"{endpoint}?branch=main&per_page=30&status={status}",
+        ))["workflow_runs"])
+    return active
+
+
+def failing_code_test_run():
+    endpoint = f"repos/{REPO}/actions/workflows/build-engine4.yml/runs"
+    runs = json.loads(gh("api", f"{endpoint}?branch=main&per_page=10&status=completed"))["workflow_runs"]
+    for run in runs:
+        if run["conclusion"] not in {"success", "failure"}:
+            continue
+        jobs = json.loads(gh("api", f"repos/{REPO}/actions/runs/{run['id']}/jobs"))["jobs"]
+        for job in jobs:
+            for step in job.get("steps", []):
+                if step["name"] == "Check code and tests":
+                    if step["conclusion"] == "success":
+                        return None
+                    if step["conclusion"] == "failure":
+                        return run["id"]
     return None
 
 
@@ -220,11 +247,7 @@ def run_audit():
     names = ("latest", f"sales/{day}")
     main = {name: read(DATA / (name + ".json")) for name in names}
     source_run = read(Path("diagnostics/engine4-build/latest.json")) or {}
-    active = []
-    for status in ("queued", "in_progress", "requested", "waiting", "pending"):
-        active.extend(json.loads(gh(
-            "api", f"repos/{REPO}/actions/workflows/build-engine4.yml/runs?branch=main&per_page=30&status={status}",
-        ))["workflow_runs"])
+    active = active_build_runs()
     slots = [a for a in actions if a["slot"] == slot_id]
     latest_fresh = fresh_numbers(main["latest"] or {}, slot, now)
     pending = {str(row["match_no"]) for row in (main["latest"] or {}).get("matches", [])
@@ -278,6 +301,9 @@ def run_audit():
     kind = choose_action(slot=slot, now=now, live=live, busy=bool(active),
                          prediction_covered=prediction_covered, candidates=candidates,
                          pages_pending=bool(divergent), actions=slots, sp_candidates=sp["repair_candidates"])
+    blocked_test_run = failing_code_test_run() if kind in {"forecast", "sp", "betfair"} else None
+    if blocked_test_run:
+        kind = None
     recovery_evidence(actions, main[names[1]], pages.get(names[1]), day)
     cycles = {key: value for key, value in old.get("cycles", {}).items()
               if slot and 0 <= (slot - local(key)).total_seconds() <= 3 * 86400}
@@ -311,9 +337,15 @@ def run_audit():
         "pages": {n: d["generated_at"] for n, d in pages.items()}, "pages_errors": errors,
         "fresh_forecasts": sorted(latest_fresh), "build": source_run,
         "actions": actions, "cycles": cycles, "decision": "held",
+        "blocked_code_test_run": blocked_test_run,
     }
     if Path(AUDIT).exists():
         receipt["file_sha"] = subprocess.check_output(["git", "hash-object", AUDIT], text=True).strip()
+    if kind in {"forecast", "sp", "betfair"}:
+        active = active_build_runs()
+        if active:
+            receipt.update(busy=True, active_runs=[item["id"] for item in active])
+            kind = None
     if kind:
         action = {"kind": kind, "slot": slot_id, "checked_at": receipt["checked_at"],
                   "run_id": run, "accepted": None, "source_event": receipt["source_event"]}
