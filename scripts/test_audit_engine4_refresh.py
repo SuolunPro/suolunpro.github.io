@@ -19,6 +19,14 @@ class PublicRefreshAuditTests(unittest.TestCase):
                 inputs = self.inputs | {"actions": [{"kind": "forecast", "accepted": accepted}]}
                 self.assertIsNone(choose_action(**inputs))
 
+    def test_prior_main_runner_recovery_blocks_other_main_runner_repairs(self):
+        for kind in ("forecast", "sp", "betfair"):
+            with self.subTest(kind=kind):
+                actions = [{"kind": kind, "accepted": None}]
+                options = self.inputs | {"prediction_covered": True, "sp_candidates": ["005"],
+                                         "candidates": ["004"], "actions": actions}
+                self.assertIsNone(choose_action(**options))
+
     def test_no_dispatch_when_writer_busy_or_sales_closed(self):
         self.assertIsNone(choose_action(**(self.inputs | {"busy": True})))
         self.assertIsNone(choose_action(**(self.inputs | {"live": False})))

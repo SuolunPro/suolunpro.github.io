@@ -189,12 +189,14 @@ def sp_health(doc, day, live, quotes, now):
 def choose_action(*, slot, now, live, busy, prediction_covered, candidates, pages_pending, actions, sp_candidates=()):
     if not live or busy or slot is None or not timedelta(minutes=10) <= now - slot <= timedelta(minutes=90):
         return None
-    if not prediction_covered and not any(item["kind"] == "forecast" for item in actions):
-        return "forecast"
-    if sp_candidates and not any(item["kind"] == "sp" for item in actions):
-        return "sp"
-    if prediction_covered and candidates and not any(item["kind"] == "betfair" for item in actions):
-        return "betfair"
+    engine_recovery_requested = any(item["kind"] in {"forecast", "sp", "betfair"} for item in actions)
+    if not engine_recovery_requested:
+        if not prediction_covered:
+            return "forecast"
+        if sp_candidates:
+            return "sp"
+        if candidates:
+            return "betfair"
     if prediction_covered and pages_pending and not any(item["kind"] == "pages" for item in actions):
         return "pages"
     return None
