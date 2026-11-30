@@ -72,9 +72,9 @@ def checked_rows(doc, label):
 
 def published_baseline_paths(website, sale_days):
     root = website / "data/engine4"
-    # Public archives use UTC generation dates. The previous UTC date can
-    # contain the first forecasts for the current Beijing sales day.
-    earliest = (min(sale_days) - timedelta(days=1)).strftime("%Y%m%d")
+    # A sales day can first appear in the previous Beijing day's run.
+    # That run's UTC date can be two dates before the sales day.
+    earliest = (min(sale_days) - timedelta(days=2)).strftime("%Y%m%d")
     history = sorted(path for path in (root / "history").glob("*.json")
                      if path.stem.replace("-", "")[:8] >= earliest)
     return [*history, *(root / "sales" / f"{day}.json" for day in sale_days), root / "latest.json"]
