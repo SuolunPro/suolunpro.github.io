@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.95.0";
+import { findQiulaileFixture, QIULAILE_URL } from "./qiulaile-fixture.ts";
 const out=(a:number,b:number)=>a>b?"胜":a===b?"平":"负";
 Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return Response.json({ok:false,error:"POST_REQUIRED"},{status:405});
@@ -14,7 +15,11 @@ Deno.serve(async(req:Request)=>{
  const url="https://raw.githubusercontent.com/SuolunPro/suolunpro.github.io/main/data/engine4/sales/"+day+".json";
  const f=await fetch(url,{signal:AbortSignal.timeout(12000)});
  if(!f.ok)return Response.json({ok:false,error:"FROZEN_SALES_NOT_FOUND",status:f.status},{status:502});
- const doc=await f.json(),ms=Array.isArray(doc.matches)?doc.matches:[];
+ const doc=await f.json();
+ if(doc.sale_day!==day||!Array.isArray(doc.matches))return Response.json({ok:false,error:"FROZEN_SALES_MISMATCH"},{status:502});
+ const ms=doc.matches;
+ const numbers=ms.map((m:any)=>String(m.match_no));
+ if(new Set(numbers).size!==numbers.length)return Response.json({ok:false,error:"DUPLICATE_FROZEN_NUMBERS"},{status:502});
  const results:any[]=[];
  const evidence=regression?ms.filter((m:any)=>m.settlement?.scope==="90min_regular_ft"&&m.settlement?.ht&&m.settlement?.ft).map((m:any)=>({match_no:m.match_no,fotmob_match_id:m.fotmob_match_id,fotmob_ht:m.settlement.ht,fotmob_ft:m.settlement.ft,identity_verified:true})):a.data||[];
 
@@ -25,7 +30,7 @@ Deno.serve(async(req:Request)=>{
    (probe||!evidence.some((e:any)=>String(e.match_no)===String(m.match_no))));
   if(pending.length){
    try{
-   const url="https://qiulaile.vip/api/matches?matchType=0&mode=full";
+   const url=QIULAILE_URL;
    const mirror="https://raw.githubusercontent.com/SuolunPro/suolunpro.github.io/main/data/engine4/qiulaile-finished.json";
    let rows:any[],transport="direct";
    async function read(endpoint:string,timeout:number){
@@ -37,13 +42,8 @@ Deno.serve(async(req:Request)=>{
    }
    try{rows=await read(url,5000)}catch{rows=await read(mirror,8000);transport="github_mirror"}
    for(const m of pending){
-    const fixtures=rows.filter((f:any)=>Number(f.matchTypeValue)===0 &&
-     (m.source_url===url || (m.source_url==="https://trade.500.com/jczq/" &&
-      String(f.displayNo||"").replace(/\s/g,"") === "周"+"日一二三四五六"[new Date(day+"T00:00:00Z").getUTCDay()]+String(m.match_no))) &&
-     /^\d+$/.test(String(m.source_id)) && String(f.id)===String(m.source_id) &&
-     f.home===m.home && f.away===m.away && f.league===m.league &&
-     String(f.dayLabel).replace(/\s/g,"").slice(0,10)+" "+f.kickoff===m.kickoff);
-    const f=fixtures.length===1?fixtures[0]:null;
+    const matched=findQiulaileFixture(day,m,rows);
+    const f=matched?.fixture as any;
     const score=/^(\d+):(\d+) \((\d+):(\d+)\)$/.exec(f?.scoreText||"");
     if(!f||f.state!=="finished"||f.statusText!=="完"||!score ||
      Number(score[1])!==f.homeScore||Number(score[2])!==f.awayScore||
@@ -53,8 +53,8 @@ Deno.serve(async(req:Request)=>{
      !/联|甲|乙|超|英冠|德丙/.test(m.league)){
      results.push({match_no:m.match_no,status:"QIULAILE_UNCONFIRMED"});continue;
     }
-    if(probe){results.push({match_no:m.match_no,status:'QIULAILE_VERIFIED',transport,id:f.id,ft:score[1]+':'+score[2],ht:score[3]+':'+score[4]});continue}
-    evidence.push({match_no:m.match_no,qiulaile_id:String(f.id),identity_verified:true,
+    if(probe){results.push({match_no:m.match_no,status:'QIULAILE_VERIFIED',transport,identity_method:matched?.identity?'sale_day_number':'source_id',id:f.id,ft:score[1]+':'+score[2],ht:score[3]+':'+score[4]});continue}
+    evidence.push({match_no:m.match_no,qiulaile_id:String(f.id),fixture_identity:matched?.identity??null,identity_verified:true,
      audit_status:"VERIFIED_UNPUBLISHED",fotmob_ft:score[1]+":"+score[2],fotmob_ht:score[3]+":"+score[4]});
    }
    }catch(err){results.push({status:'QIULAILE_FETCH_FAILED',error:String(err)})}
@@ -100,7 +100,7 @@ Deno.serve(async(req:Request)=>{
    const safe=Number.isFinite(ko)&&Number.isFinite(pred)&&pred<ko&&Date.now()>=ko+7200000&&
     (e.audit_status==="VERIFIED_UNPUBLISHED"&&!m.settlement||e.audit_status==="MATCHES_PUBLISHED"&&!!m.settlement&&m.settlement.ht===e.fotmob_ht&&m.settlement.ft===e.fotmob_ft&&diff.length===0&&!moduleDiff);
    if(safe){
-    const write=await sb.schema("ninety_core").from("engine4_settlement_staging").upsert({sale_day:day,match_no:String(e.match_no),fotmob_match_id:e.qiulaile_id?null:Number(e.fotmob_match_id),qiulaile_id:e.qiulaile_id||null,source:e.qiulaile_id?'qiulaile_frozen_fixture':'supabase_verified_audit',ht:e.fotmob_ht,ft:e.fotmob_ft,hits,module_results,independent_verified:true,published_settlement_present:!!m.settlement,compared_to_published:!!m.settlement,discrepancies:[]},{onConflict:"sale_day,match_no",ignoreDuplicates:true});
+    const write=await sb.schema("ninety_core").from("engine4_settlement_staging").upsert({sale_day:day,match_no:String(e.match_no),fotmob_match_id:e.qiulaile_id?null:Number(e.fotmob_match_id),qiulaile_id:e.qiulaile_id||null,source:e.fixture_identity?'qiulaile_lottery_identity':e.qiulaile_id?'qiulaile_frozen_fixture':'supabase_verified_audit',fixture_identity:e.fixture_identity??null,ht:e.fotmob_ht,ft:e.fotmob_ft,hits,module_results,independent_verified:true,published_settlement_present:!!m.settlement,compared_to_published:!!m.settlement,discrepancies:[]},{onConflict:"sale_day,match_no",ignoreDuplicates:true});
     if(write.error){results.push({match_no:e.match_no,status:"INDEPENDENT_WRITE_FAILED",error:write.error.code});continue;}
     results.push({match_no:e.match_no,status:"INDEPENDENT_STAGED",ht:e.fotmob_ht,ft:e.fotmob_ft,published:!!m.settlement,hit_fields:Object.keys(hits).length,module_fields:Object.keys(module_results).length,module_parity:!moduleDiff});continue;
    }

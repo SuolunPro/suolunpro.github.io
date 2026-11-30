@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/publish-supabase-settlement.cjs'
+      - 'scripts/publish-supabase-settlement.test.cjs'
       - 'scripts/publish-github-recovery.cjs'
       - 'engine4/fotmob_results.py'
       - 'engine4/github_result_recovery.py'
@@ -56,6 +57,7 @@ jobs:
           RECOVERY_MATCHES: ${{ inputs.recovery_matches }}
         run: |
           set -euo pipefail
+          node --test scripts/publish-supabase-settlement.test.cjs
           git config user.name '90scale-settlement[bot]'
           git config user.email 'actions@users.noreply.github.com'
           if [[ -n "$RECOVERY_DAY$RECOVERY_MATCHES" ]]; then

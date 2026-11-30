@@ -54,3 +54,42 @@ test('automatic backup accepts the same frozen fixture and rejects drift',()=>{
  assert.ok(validateResults('2026-11-30',[frozen],[{...verified,fotmob_away_team_id:7}]).has('001'));
  assert.ok(validateResults('2026-11-30',[{...frozen,kickoff:'2026-11-30 01:30'}],[verified]).has('001'));
 });
+
+const {findQiulaileFixture}=require('../supabase/functions/ninety-settlement-compare-v1/qiulaile-fixture.ts');
+const crossedDay='2026-11-30';
+const frozen004={match_no:'004',source_id:'sale-board:2026-11-30:004',source_url:'https://trade.500.com/jczq/',
+ home:'西班牙人',away:'赫塔费',league:'西甲',kickoff:'2026-12-01 04:00'};
+const source004={id:'503013776',matchTypeValue:0,displayNo:'周一 004',home:'西班牙人',away:'赫塔菲',
+ league:'西甲',dayLabel:'2026 - 12 - 01 周二',kickoff:'04:00'};
+
+test('number fallback verifies a missing ID, verified alias and midnight rollover',()=>{
+ const match=findQiulaileFixture(crossedDay,frozen004,[source004]);
+ assert.equal(match.fixture.id,'503013776');
+ assert.equal(match.identity.sale_day,crossedDay);
+ assert.equal(match.identity.away,'赫塔费');
+ assert.equal(findQiulaileFixture(crossedDay,{...frozen004,source_id:null},[source004]).fixture.id,source004.id);
+});
+
+test('number fallback rejects conflicts and duplicate fixture candidates',()=>{
+ for(const edit of [
+  {displayNo:'周二 004'}, {displayNo:'周一 005'}, {dayLabel:'2026 - 12 - 08 周二'},
+  {kickoff:'04:01'}, {league:'西乙'}, {home:'赫塔菲',away:'西班牙人'}, {away:'赫塔'},
+  {matchTypeValue:null},
+ ]){
+  assert.equal(findQiulaileFixture(crossedDay,frozen004,[{...source004,...edit}]),null);
+ }
+ assert.equal(findQiulaileFixture(crossedDay,frozen004,[source004,{...source004,id:'987654'}]),null);
+ assert.equal(findQiulaileFixture(crossedDay,{...frozen004,source_id:'987654'},[source004]),null);
+ assert.equal(findQiulaileFixture(crossedDay,{...frozen004,source_id:'503013776'},[source004]).identity,null);
+});
+
+test('publisher requires number verification proof bound to the frozen fixture',()=>{
+ const frozen={...frozen004,predicted_at:'2026-11-30T13:34:00Z',prediction:{status:'PREDICTED'}};
+ const verified={match_no:'004',source:'qiulaile_lottery_identity',qiulaile_id:source004.id,
+  independent_verified:true,ft:'0:0',ht:'0:0',fixture_identity:findQiulaileFixture(crossedDay,frozen,[source004]).identity};
+ assert.equal(validateResults(crossedDay,[frozen],[verified]).size,0);
+ assert.ok(validateResults('2026-12-01',[frozen],[verified]).has('004'));
+ assert.ok(validateResults(crossedDay,[{...frozen,away:'莱切'}],[verified]).has('004'));
+ assert.ok(validateResults(crossedDay,[frozen],[{...verified,fixture_identity:null}]).has('004'));
+ assert.ok(validateResults(crossedDay,[{...frozen,settlement:{ft:'1:0',ht:'0:0'}}],[verified]).has('004'));
+});

@@ -86,6 +86,11 @@ function validateResults(day, matches, results) {
  for (const row of results.filter(x=>x.independent_verified === true)) {
   const m = matches.find(x=>String(x.match_no) === String(row.match_no));
   if (!m) continue;
+  if (row.source==='qiulaile_lottery_identity') {
+   if (!calculate(m,row,day) || (m.settlement && (m.settlement.ft!==row.ft || m.settlement.ht!==row.ht)))
+    blocked.add(String(row.match_no));
+   continue;
+  }
   const pairs = [[m.source_id,row.qiulaile_id],[verifiedFotmobId(day,m),row.fotmob_match_id]]
     .filter(([a,b])=>a != null && b != null);
   const recovered=row.source==='github_fotmob_independent';
@@ -172,7 +177,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
    const m=doc.matches.find(m=>String(m.match_no)===String(x.match_no));
    if(!m)continue;
    if(m.settlement)continue;
-   const settlement=calculate(m,x);
+   const settlement=calculate(m,x,day);
    if(!settlement)continue;
    m.settlement=settlement;
    m.result_verification={status:'VERIFIED',checked_at:x.calculated_at,source:x.source==='github_fotmob_independent'?x.source:source};
