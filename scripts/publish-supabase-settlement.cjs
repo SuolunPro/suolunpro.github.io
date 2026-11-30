@@ -15,6 +15,11 @@ const dates=fs.readdirSync(path.join(root,'data/engine4/sales'))
  .filter(day=>day<=today)
  .sort().reverse();
 const url='https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-public-settlement-staging-v1';
+function writeSnapshot(file, doc){
+ // JSON.stringify normally converts frozen negative zero values to positive zero.
+ const json=JSON.stringify(doc,(_,value)=>Object.is(value,-0)?JSON.rawJSON('-0'):value,2);
+ fs.writeFileSync(file,json+'\n');
+}
 function refreshMetrics(doc){
  const metrics=doc.metrics;
  if(!metrics)return;
@@ -182,7 +187,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
   }
   if(updated){
    refreshMetrics(doc);
-   fs.writeFileSync(file,JSON.stringify(doc,null,2)+'\n');
+   writeSnapshot(file,doc);
    written+=updated;
   }
   if(live){
@@ -194,7 +199,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
      }
     if(changed){
      refreshMetrics(latest);
-     fs.writeFileSync(latestFile,JSON.stringify(latest,null,2)+'\n');
+     writeSnapshot(latestFile,latest);
     }
     for(const x of audit.results){
      if(x.independent_verified!==true || blocked.has(String(x.match_no)))continue;
