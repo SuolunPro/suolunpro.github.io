@@ -1,8 +1,58 @@
 {
-  "run_id": "46565312607",
-  "checked_at": "2026-12-01T11:00:36.476530+08:00",
-  "slot": "2026-12-01T09:12:00+08:00",
-  "verified_live": {},
+  "run_id": "46567149944",
+  "checked_at": "2026-12-01T11:15:27.624926+08:00",
+  "slot": "2026-12-01T11:12:00+08:00",
+  "verified_live": {
+    "503068897": [
+      "001",
+      "浦项制铁",
+      "上海海港",
+      "2026-12-01 18:00",
+      "2026-12-01T18:00:00+08:00"
+    ],
+    "503068900": [
+      "002",
+      "柔佛",
+      "大田市民",
+      "2026-12-01 20:15",
+      "2026-12-01T20:15:00+08:00"
+    ],
+    "503110182": [
+      "004",
+      "基尔",
+      "科隆",
+      "2026-12-02 01:00",
+      "2026-12-01T22:00:00+08:00"
+    ],
+    "503110162": [
+      "005",
+      "威廉二世",
+      "SBV精英",
+      "2026-12-02 03:00",
+      "2026-12-01T22:00:00+08:00"
+    ],
+    "503094531": [
+      "007",
+      "国际米兰",
+      "热那亚",
+      "2026-12-02 04:00",
+      "2026-12-01T22:00:00+08:00"
+    ],
+    "sale-board:2026-12-01:003": [
+      "003",
+      "北京国安",
+      "叻武里",
+      "2026-12-01 20:15",
+      "2026-12-01T20:15:00+08:00"
+    ],
+    "sale-board:2026-12-01:006": [
+      "006",
+      "考文垂",
+      "伊普斯",
+      "2026-12-02 04:00",
+      "2026-12-01T22:00:00+08:00"
+    ]
+  },
   "source_event": "external_tick",
   "integrity": {
     "sale_day": "2026-12-01",
@@ -20,10 +70,18 @@
         "007"
       ],
       "mirror_open": [],
+      "rejections": [
+        {
+          "number": "003",
+          "reason": "IDENTITY_CONFLICT"
+        },
+        {
+          "number": "006",
+          "reason": "IDENTITY_CONFLICT"
+        }
+      ],
       "board_available": true,
-      "board_open": [],
-      "board_listed": [],
-      "early_numbers": [
+      "board_open": [
         "001",
         "002",
         "003",
@@ -31,7 +89,17 @@
         "005",
         "006",
         "007"
-      ]
+      ],
+      "board_listed": [
+        "001",
+        "002",
+        "003",
+        "004",
+        "005",
+        "006",
+        "007"
+      ],
+      "early_numbers": []
     },
     "main/latest": {
       "numbers": [
@@ -94,16 +162,25 @@
       "pending": []
     }
   },
-  "sale_status": "sale_unconfirmed",
+  "sale_status": "sale_open",
   "new_sale_snapshot_missing": false,
-  "prediction_covered": true,
+  "prediction_covered": false,
   "covered": false,
-  "publication_status": "sale_unconfirmed",
+  "publication_status": "prediction_pending",
   "snapshot_issues": {},
   "busy": false,
   "active_runs": [],
   "sp": {
-    "gaps": {},
+    "gaps": {
+      "003": {
+        "spf": "IDENTITY_CONFLICT",
+        "rqspf": "IDENTITY_CONFLICT"
+      },
+      "006": {
+        "spf": "IDENTITY_CONFLICT",
+        "rqspf": "IDENTITY_CONFLICT"
+      }
+    },
     "repair_candidates": []
   },
   "betfair": {
@@ -117,7 +194,13 @@
         "006",
         "007"
       ],
-      "eligible_missing": []
+      "eligible_missing": [
+        "001",
+        "002",
+        "004",
+        "005",
+        "007"
+      ]
     },
     "pages/latest": {
       "missing": [
@@ -129,7 +212,13 @@
         "006",
         "007"
       ],
-      "eligible_missing": []
+      "eligible_missing": [
+        "001",
+        "002",
+        "004",
+        "005",
+        "007"
+      ]
     },
     "main/sales/2026-12-01": {
       "missing": [
@@ -141,7 +230,13 @@
         "006",
         "007"
       ],
-      "eligible_missing": []
+      "eligible_missing": [
+        "001",
+        "002",
+        "004",
+        "005",
+        "007"
+      ]
     },
     "pages/sales/2026-12-01": {
       "missing": [
@@ -153,7 +248,13 @@
         "006",
         "007"
       ],
-      "eligible_missing": []
+      "eligible_missing": [
+        "001",
+        "002",
+        "004",
+        "005",
+        "007"
+      ]
     }
   },
   "public_repository": {
@@ -165,15 +266,7 @@
     "sales/2026-12-01": "2026-12-01T02:46:56.708937+00:00"
   },
   "pages_errors": {},
-  "fresh_forecasts": [
-    "001",
-    "002",
-    "003",
-    "004",
-    "005",
-    "006",
-    "007"
-  ],
+  "fresh_forecasts": [],
   "build": {
     "run_id": "46563090138",
     "sale_day": "2026-12-01",
