@@ -924,6 +924,7 @@
       const head=el('div','card-head'),id=el('div','match-id');
       id.append(el('span','league',label(match.league)),document.createTextNode(label(match.kickoff)+' · '+label(match.match_no)));
       const early=match.early_sale_preview&&!match.settlement
+        && !report?.openedFixtures?.includes(saleFixtureKey(match))
         && Date.parse(String(match.kickoff).replace(' ','T')+'+08:00')>Date.now();
       const status=previewStatus||(early?'待开售 · 提前研判':match.settlement?'已核验':match.collection_status==='PENDING_DATA'?'待补采':'待核验');
       head.append(id,el('span','status'+(previewStatus||early?'':match.settlement?' verified':' pass'),status));card.append(head);
@@ -1500,9 +1501,10 @@
     let refreshInFlight=false,pendingRefresh=false,lastAutoDayCheck=0;
     let followLatestDay=true,reportFingerprint='',loadSequence=0;
     const dayCache=new Map();
+    const saleFixtureKey=match=>String(match.match_no)+'|'+String(match.kickoff||'').slice(0,16).replace('T',' ');
     function reportSignature(data){
       const changes=JSON.stringify(data.matches?.map(m=>m.pair_probability_change??null)??[]);
-      return String(data.sale_day)+'|'+String(data.generated_at||'')+'|'+String(data.matches?.length||0)+'|'+String(data.matches?.filter(m=>m.settlement).length||0)+'|'+changes+'|'+JSON.stringify(data.previewMatches||[]);
+      return String(data.sale_day)+'|'+String(data.generated_at||'')+'|'+String(data.matches?.length||0)+'|'+String(data.matches?.filter(m=>m.settlement).length||0)+'|'+changes+'|'+JSON.stringify([data.previewMatches||[],data.openedFixtures||[]]);
     }
     const saleDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
     let currentPreview=null;
@@ -1712,7 +1714,8 @@
         if(sequence!==loadSequence)return;
         if(preview?.sale_day===data.sale_day){
           const published=new Set(data.matches.map(match=>String(match.match_no)));
-          data={...data,previewMatches:preview.matches.filter(match=>!published.has(String(match.match_no)))};
+          data={...data,previewMatches:preview.matches.filter(match=>!published.has(String(match.match_no))),
+            openedFixtures:preview.matches.filter(match=>match.sale_open===true).map(saleFixtureKey).sort()};
         }
         const fingerprint=reportSignature(data);
         if(fingerprint!==reportFingerprint||!options.silent){
