@@ -54,7 +54,34 @@ export function sportteryResult(day: string, match: any, rows: any[]) {
       away: match.away, league: match.league, kickoff: match.kickoff }, transport: "direct" };
 }
 
-export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[] = [], currentFeed?: any[]) {
+export function result500(day: string, match: any, html: string) {
+  const date = new Date(day + "T00:00:00Z");
+  if (!/^20\d{2}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(+date) ||
+      date.toISOString().slice(0, 10) !== day || !/^\d{3}$/.test(match.match_no) ||
+      !/^20\d{2}-\d{2}-\d{2} \d{2}:\d{2}$/.test(match.kickoff || "") ||
+      ![day, new Date(+date + 86400000).toISOString().slice(0, 10)].includes(match.kickoff.slice(0, 10)) ||
+      !Array.from(html.matchAll(/<input\b[^>]*>/gi)).some(([tag]) =>
+        /\bid=["']date["']/i.test(tag) && /\bvalue=["']([^"']+)["']/i.exec(tag)?.[1] === day)) return null;
+  const number = "周" + "日一二三四五六"[date.getUTCDay()] + match.match_no;
+  const name = (value: unknown) => team(value)
+    .replace(/^利勒斯特(?:罗姆|伦)$/, "利勒斯特")
+    .replace(/^卡萨比亚$/, "卡萨皮亚")
+    .replace(/^柔佛新山$/, "柔佛")
+    .replace(/^浦项铁人$/, "浦项制铁")
+    .replace(/^(拉查武里|叻武里)$/, "拉查布里府");
+  const candidates = Array.from(html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi), row =>
+    Array.from(row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi), cell =>
+      cell[1].replace(/<[^>]*>/g, "").replace(/&nbsp;/gi, " ").trim()))
+    .filter(cells => label(cells[0]) === number);
+  if (candidates.length !== 1) return null;
+  const cells = candidates[0];
+  if (cells[2] !== match.kickoff.slice(5) || !name(cells[3]) || name(cells[3]) !== name(match.home) ||
+      !name(cells[5]) || name(cells[5]) !== name(match.away)) return null;
+  const parsed = /^\((\d{1,2}:\d{1,2})\)\s*(\d{1,2}:\d{1,2})$/.exec(cells[6] || "");
+  return parsed ? scores(parsed[2], parsed[1]) : null;
+}
+
+export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[] = [], currentFeed?: any[], enable500 = false) {
   async function read(url: string, source: string, timeout: number) {
     const response = await fetcher(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(timeout) });
     if (!response.ok) throw Error(source + "_HTTP_" + response.status);
@@ -103,6 +130,15 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
   });
   let direct = currentFeed === undefined ? undefined : Promise.resolve(currentFeed);
   let mirror: Promise<any[]> | undefined;
+  const draws500 = new Map<string, Promise<string>>();
+  async function read500(day: string) {
+    const url = "https://open.500.com/iframe/kaijiang/jczq.php?d=" + encodeURIComponent(day);
+    const response = await fetcher(url, { headers: { accept: "text/html" },
+      signal: AbortSignal.timeout(5000), redirect: "error" });
+    if (!response.ok) throw Error("LOTTERY500_HTTP_" + response.status);
+    const bytes = await response.arrayBuffer();
+    return new TextDecoder("gb18030").decode(bytes);
+  }
   const official = new Map<string, Promise<any[]>>();
   return async (day: string, match: any, qiulaileOnly = false) => {
     const issues: string[] = [];
@@ -127,6 +163,15 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
     }
     issues.push("QIULAILE_UNCONFIRMED");
     if (qiulaileOnly) return { result: null, issues };
+    const outcome500 = enable500 ? (async () => {
+      try {
+        if (!draws500.has(day)) draws500.set(day, read500(day));
+        return result500(day, match, await draws500.get(day)!);
+      } catch (error) {
+        issues.push("LOTTERY500_FETCH_FAILED: " + String(error).slice(0, 100));
+        return null;
+      }
+    })() : Promise.resolve(null);
     if (!official.has(day)) {
       const next = new Date(Date.parse(day + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
       const query = new URLSearchParams({ matchPage: "1", matchBeginDate: day, matchEndDate: next,
@@ -136,8 +181,15 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
         return data.value.matchResult;
       }));
     }
-    const officialRows = await safe(official.get(day)!);
+    const [officialRows, candidate500] = await Promise.all([safe(official.get(day)!), outcome500]);
     const officialResult = sportteryResult(day, match, officialRows);
+    if (candidate500 && officialResult) {
+      if (candidate500.ft !== officialResult.ft || candidate500.ht !== officialResult.ht) {
+        issues.push("LOTTERY500_SPORTTERY_CONFLICT");
+        return { result: null, issues };
+      }
+      console.info(JSON.stringify({ event: "lottery500_confirmed", sale_day: day, match_no: match.match_no }));
+    }
     if (!officialResult) issues.push("SPORTTERY_UNCONFIRMED");
     return { result: officialResult, issues };
   };
