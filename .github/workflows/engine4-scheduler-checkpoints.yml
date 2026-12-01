@@ -1,0 +1,70 @@
+name: Publish external forecast checkpoints
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/engine4-scheduler-checkpoints.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: engine4-cloudflare-checkpoints
+  cancel-in-progress: false
+jobs:
+  schedule:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: SuolunPro/90scale-ai-ops-
+          ref: fecf0a3226fada30a3343c458683582fcba13ef5
+          persist-credentials: false
+          path: operations
+          sparse-checkout: scheduler/cloudflare-worker/wrangler.toml
+          sparse-checkout-cone-mode: false
+      - name: Add recovery checkpoints to the existing scheduler
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import tomllib
+          from pathlib import Path
+          from urllib.error import HTTPError
+          from urllib.request import Request, urlopen
+
+          worker = '90scale-external-scheduler'
+          config = tomllib.loads(Path('operations/scheduler/cloudflare-worker/wrangler.toml').read_text())
+          if config['name'] != worker:
+              raise SystemExit('Unexpected Worker name')
+          token = os.environ['CLOUDFLARE_API_TOKEN']
+          account = os.environ['CLOUDFLARE_ACCOUNT_ID']
+          if not token or not account:
+              raise SystemExit('Cloudflare scheduler credentials unavailable')
+          endpoint = f'https://api.cloudflare.com/client/v4/accounts/{account}/workers/scripts/{worker}/schedules'
+          headers = {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'}
+
+          def schedules(payload=None):
+              try:
+                  with urlopen(Request(endpoint, data=payload, headers=headers,
+                                       method='PUT' if payload else 'GET'), timeout=20) as response:
+                      doc = json.load(response)
+              except HTTPError as exc:
+                  raise SystemExit(f'Cloudflare scheduler request failed with HTTP {exc.code}')
+              if not doc['success']:
+                  raise SystemExit('Cloudflare rejected scheduler request')
+              return {row['cron'] for row in doc['result']['schedules']}
+
+          current = schedules()
+          if '*/15 * * * *' not in current:
+              raise SystemExit('Existing 15-minute Worker heartbeat could not be verified')
+          desired = current | set(config['triggers']['crons'])
+          if desired != current:
+              schedules(json.dumps([{'cron': cron} for cron in sorted(desired)]).encode())
+          if schedules() != desired:
+              raise SystemExit('Cloudflare schedule readback did not match')
+          print('Worker cron schedules:', ', '.join(sorted(desired)))
+          PY
