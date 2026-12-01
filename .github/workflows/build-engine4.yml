@@ -88,6 +88,7 @@ jobs:
         working-directory: source
         env:
           ENGINE4_SKIP_RESULT_LOOKUP: '1'
+          ENGINE4_ALLOW_EARLY: ${{ !inputs.sp_repair && !inputs.betfair_repair && '1' || '0' }}
           ENGINE4_BETFAIR_REPAIR: ${{ inputs.betfair_repair || '' }}
           ENGINE4_SP_REPAIR: ${{ inputs.sp_repair || '' }}
           MANUAL_REFRESH: ${{ inputs.refresh_prediction || github.event.client_payload.manual || 'false' }}

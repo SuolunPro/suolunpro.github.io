@@ -294,7 +294,9 @@ def run_audit():
     old = read(Path(AUDIT)) or {}
     actions = [item for item in old.get("actions", []) if item.get("checked_at", "").startswith(day)]
     source, fallback, quotes = {}, {}, {}
-    live = eligible(now, official_fallback=fallback, evidence=source, verified_quotes=quotes)
+    qualified = eligible(now, official_fallback=fallback, evidence=source, verified_quotes=quotes, allow_early=True)
+    early_numbers = set(source.get("early_numbers", []))
+    live = {key: proof for key, proof in qualified.items() if proof[0] not in early_numbers}
     sales_status = sale_status(now, live, source)
     live_numbers = {proof[0] for proof in live.values()}
     try:
@@ -305,7 +307,8 @@ def run_audit():
     names = ("latest", f"sales/{day}")
     main = {name: read(DATA / (name + ".json")) for name in names}
     has_today = all(doc and doc.get("sale_day") == day and doc.get("matches") for doc in main.values())
-    new_sale_missing = bool(live and not has_today)
+    early_missing = bool(early_numbers and not has_today)
+    new_sale_missing = bool(live and not has_today) or early_missing
     source_run = read(Path("diagnostics/engine4-build/latest.json")) or {}
     active = active_build_runs()
     slots = [a for a in actions if a["slot"] == slot_id]
@@ -353,14 +356,15 @@ def run_audit():
     ) and bool(main["latest"] and main[names[1]] and
                publication_signature(main["latest"])["fixtures"] ==
                publication_signature(main[names[1]])["fixtures"])
-    publication_status = (sales_status if not live else
+    publication_status = ("early_forecast_pending" if early_missing and not live else
+                          sales_status if not live else
                           "new_sale_snapshot_missing" if new_sale_missing else
                           "prediction_pending" if not prediction_covered else
                           "repository_pending" if not repository_current else
                           "pages_pending" if divergent else "verified")
     candidates = market_checks.get("main/" + names[1], {}).get("eligible_missing", [])
     sp = sp_health(main[names[1]], day, live, quotes, now)
-    kind = choose_action(slot=slot, now=now, live=live, busy=bool(active),
+    kind = choose_action(slot=slot, now=now, live=live or early_missing, busy=bool(active),
                          prediction_covered=prediction_covered, candidates=candidates,
                          pages_pending=bool(divergent), actions=slots, sp_candidates=sp["repair_candidates"],
                          new_sale_missing=new_sale_missing, day_actions=actions)
@@ -414,7 +418,7 @@ def run_audit():
         action = {"kind": kind, "slot": slot_id, "checked_at": receipt["checked_at"],
                   "run_id": run, "accepted": None, "source_event": receipt["source_event"]}
         if kind == "forecast" and new_sale_missing:
-            action["reason"] = "new_sale_snapshot_missing"
+            action["reason"] = "early_forecast_pending" if early_missing and not live else "new_sale_snapshot_missing"
         actions.append(action)
         # Persist the attempt before making the remote call, even when the response times out.
         if kind == "betfair":

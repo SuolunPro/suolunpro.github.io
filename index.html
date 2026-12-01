@@ -923,7 +923,10 @@
     function fixture(card,match,previewStatus=''){
       const head=el('div','card-head'),id=el('div','match-id');
       id.append(el('span','league',label(match.league)),document.createTextNode(label(match.kickoff)+' · '+label(match.match_no)));
-      head.append(id,el('span','status'+(previewStatus?'':match.settlement?' verified':' pass'),previewStatus||(match.settlement?'已核验':match.collection_status==='PENDING_DATA'?'待补采':'待核验')));card.append(head);
+      const early=match.early_sale_preview&&!match.settlement
+        && Date.parse(String(match.kickoff).replace(' ','T')+'+08:00')>Date.now();
+      const status=previewStatus||(early?'待开售 · 提前研判':match.settlement?'已核验':match.collection_status==='PENDING_DATA'?'待补采':'待核验');
+      head.append(id,el('span','status'+(previewStatus||early?'':match.settlement?' verified':' pass'),status));card.append(head);
       const row=el('div','fixture'),teams=el('div','team-list');
       // Only confirmed team-to-FotMob IDs are allowed; never guess a badge from a similar name.
       for(const [side,name] of [['home',match.home],['away',match.away]]){
