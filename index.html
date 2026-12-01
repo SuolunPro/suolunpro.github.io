@@ -29,6 +29,8 @@
     .toolbar{padding:11px 13px 10px}
     .toolbar-top{font-size:12px}
     .metrics{margin-top:9px}
+    .rolling-hit-rate{margin-top:8px;padding:9px 11px;background:#fff;border:1px solid #e4e7eb;border-radius:8px;font-size:13px;color:#292d32}
+    .rolling-hit-rate small{display:block;margin-top:3px;color:#626972;font-size:12px}
     .metric{padding:8px 4px}
     .metric b{font-size:17px}
     .content{padding:9px 12px 24px}
@@ -260,6 +262,10 @@
           <div class="metric"><b id="hit-count">—</b><span>命中 / 有效评测</span></div>
           <div class="metric"><b id="pending">—</b><span>未核验赛果</span></div>
         </div>
+        <div class="rolling-hit-rate" id="rolling-hit-rate" hidden>
+          <strong>近30天命中率 <span id="rolling-hit-value"></span></strong>
+          <small id="rolling-hit-detail"></small>
+        </div>
       </section>
       <section class="content">
         <div class="section-head"><h2 id="section-title">胜平负赛事</h2><span class="v4-section-actions"><button class="v4-refresh" id="margin-shortcut" type="button" hidden>分差研判</button><button class="v4-refresh" id="refresh" type="button">刷新</button></span></div>
@@ -376,6 +382,8 @@
       const today=saleDateFormat.format(new Date());
       if(currentPreview?.sale_day===today)available.push(today);
       const days=[...new Set(available)].sort().reverse();
+      const latestListedDay=days.find(day=>day<=today);
+      if(latestListedDay&&latestListedDay>latestDashboardDay)latestDashboardDay=latestListedDay;
       const choices=days.map(day=>[day.slice(5,7)+'月'+day.slice(8,10)+'日',day]);
       select.replaceChildren(...choices.map(([label,value])=>{
         const option=document.createElement('option');
@@ -497,6 +505,7 @@
       ['冷门预警','冷门预警'],['绿色场次','绿色场次'],['高赔挑战','高赔挑战']
     ];
     let report=null,active='胜平负',selectedDay='';
+    let latestDashboardDay='',rollingSummary=null,rollingRequest=null,rollingRequestedAt=0;
     const label=value=>value==null?'—':String(value);
     const stamp=value=>{if(!value)return '—';const date=new Date(value);if(Number.isNaN(date.getTime()))return label(value);return new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(date).replace(/\//g,'-')};
     const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!=null)node.textContent=String(text);return node};
@@ -518,6 +527,7 @@
       active='分差研判';navigation();render();
     };
 
+    // BEGIN ENGINE4 EVALUATORS
     function greenPrediction(match){
       const prediction=match.prediction;
       const warning=prediction?.modules?.['冷门预警'];
@@ -776,6 +786,7 @@
       if(!pick)return null;
       return '分差参考｜'+pick.label+' · 对应竞彩 '+(pick.homeSide?'让胜、让平':'让平、让负');
     }
+    // END ENGINE4 EVALUATORS
     // Pre-kickoff manual publication withdrawal; raw prediction and settlement records remain unchanged.
     function isPublishedSinglePick(m){
       const coldStatus=m.prediction?.modules?.['冷门预警']?.status;
@@ -1358,6 +1369,34 @@
       };
       return matches.slice().sort((left,right)=>number(left)-number(right));
     }
+    function isLatestDashboardDay(){
+      return !!vipMember&&!!latestDashboardDay&&report?.sale_day===latestDashboardDay&&selectedDay===latestDashboardDay;
+    }
+    function renderRollingHitRate(){
+      const panel=$('rolling-hit-rate');
+      const row=rollingSummary?.as_of===saleDateFormat.format(new Date())?rollingSummary.modules?.[active]:null;
+      const valid=Number.isSafeInteger(row?.total)&&row.total>0&&Number.isSafeInteger(row.hit)&&row.hit>=0&&row.hit<=row.total;
+      panel.hidden=!isLatestDashboardDay()||!valid||active==='冷门预警'||(active==='分差研判'&&!canSeeAdminModules());
+      if(panel.hidden)return;
+      const pct=hit=>(100*hit/row.total).toFixed(2)+'%';
+      $('rolling-hit-value').textContent=pct(row.hit);
+      const counts=row.hit+'/'+row.total+' 场命中';
+      const showHigh=active==='高赔挑战'&&Number.isSafeInteger(row.high_hit)&&row.high_hit>=0&&row.high_hit<=row.total;
+      $('rolling-hit-detail').textContent=showHigh?'双选 '+counts+' · 高赔选项打出率 '+pct(row.high_hit):counts;
+    }
+    function refreshRollingHitRate(force=false){
+      if(!isLatestDashboardDay()||rollingRequest)return;
+      const now=Date.now();
+      if(!force&&now-rollingRequestedAt<(rollingSummary?300000:60000))return;
+      rollingRequestedAt=now;
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),4500);
+      rollingRequest=fetch(DATA_BASE+'rolling-hit-rates.json',{cache:'no-cache',signal:controller.signal})
+        .then(response=>{if(!response.ok)throw Error('Rolling statistics unavailable');return response.json()})
+        .then(data=>{if(data?.version===1&&data.modules)rollingSummary=data})
+        .catch(()=>{})
+        .finally(()=>{clearTimeout(timeout);rollingRequest=null;renderRollingHitRate()});
+    }
     function render(){
       if(!report)return;
       const admin=canSeeAdminModules();
@@ -1371,7 +1410,7 @@
         :'研判赛前动态更新，赛果核验后自动更新命中率。';
       const marginPicks=active==='分差研判'?new Map(report.matches.map(m=>[m,marginPrediction(m)])):null;
       const previewMatches=report.previewMatches||[];
-      stats(marginPicks);$('sale-day').textContent='赛事日期 '+label(report.sale_day);
+      stats(marginPicks);renderRollingHitRate();$('sale-day').textContent='赛事日期 '+label(report.sale_day);
       $('pool-count').textContent=`所选日期赛事 ${report.matches.length+previewMatches.length} 场`;
       const latestPredictionTime=report.matches.reduce((latest,m)=>{
         if(m.prediction?.status!=='PREDICTED'||!m.predicted_at)return latest;
@@ -1676,6 +1715,7 @@
           if(!Array.isArray(live.matches))throw Error('最新报告格式错误');
           preview=listed;
           data=listed&&listed.sale_day>live.sale_day?{sale_day:listed.sale_day,matches:[]}:live;
+          latestDashboardDay=data.sale_day;
           selectReportDay(data.sale_day);
           dayCache.set(live.sale_day,{data:live,at:Date.now()});
         }else{
@@ -1717,18 +1757,23 @@
         if(fingerprint!==reportFingerprint||!options.silent){
           report=data;reportFingerprint=fingerprint;render();
         }
+        renderRollingHitRate();refreshRollingHitRate(options.force);
       }catch(error){
         if(sequence!==loadSequence)return;
         if(!options.silent){
           $('pool-count').textContent='所选日期数据暂时无法加载';
           $('prediction-updated').textContent='';
+          $('rolling-hit-rate').hidden=true;
           $('matches').replaceChildren(el('div','error','赛事数据暂时无法加载，请稍后刷新'));
         }else console.warn('自动更新失败，保留已显示数据',error);
       }finally{
         if(sequence===loadSequence)refreshInFlight=false;
       }
     }
-    $('day-select').onchange=e=>{selectedDay=e.target.value;followLatestDay=false;load()};
+    $('day-select').onchange=e=>{
+      selectedDay=e.target.value;followLatestDay=selectedDay===latestDashboardDay;
+      renderRollingHitRate();load();
+    };
     $('refresh').onclick=async()=>{
       await loadDays().catch(error=>console.warn('历史日期刷新失败',error));
       await load({force:true});

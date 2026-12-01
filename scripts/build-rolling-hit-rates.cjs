@@ -1,0 +1,132 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const repo = path.join(__dirname, '..');
+const archive = path.join(repo, 'data', 'engine4');
+const timezone = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Shanghai', year:'numeric', month:'2-digit', day:'2-digit'});
+const ranks = {'胜平负':2,'让球':2,'半全场':3,'比分':4,'总进球':3};
+const time = value => typeof value === 'string'
+  ? Date.parse(value.replace(' ','T') + (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? '' : '+08:00'))
+  : NaN;
+const outcome = diff => diff > 0 ? '胜' : diff < 0 ? '负' : '平';
+const parseScore = value => /^\d+\s*:\s*\d+$/.test(value ?? '') ? value.split(':').map(Number) : null;
+const read = filename => JSON.parse(fs.readFileSync(filename,'utf8'));
+const optional = filename => fs.existsSync(filename) ? read(filename) : null;
+const fixtureNo = m => String(m.match_no).padStart(3,'0');
+
+function productionRules() {
+  const html = fs.readFileSync(path.join(repo,'index.html'),'utf8');
+  const start = html.indexOf('    // BEGIN ENGINE4 EVALUATORS\n');
+  const end = html.indexOf('    // END ENGINE4 EVALUATORS\n');
+  if (start < 0 || end <= start) throw Error('Production evaluator block is missing');
+  const rules = vm.runInNewContext(html.slice(start,end) + '\n({visibleGreenPrediction,greenResult,marginPrediction,marginScore,marginHit,ouPrediction,ouResult,highOddsPicks,highOddsResult,HIGH_ODDS_WARNING_GUARD_START})');
+  return rules;
+}
+
+function rankedHit(m, name, count, ft, correct) {
+  const node = m.prediction.modules?.[name];
+  if (node?.status === 'NOT_ON_SALE') return null;
+  const picks = correct ?? node?.['top'+count];
+  if (!Array.isArray(picks) || picks.length < count || new Set(picks.slice(0,count)).size !== count) return null;
+  const [home, away] = ft;
+  const ht = parseScore(m.settlement.ht);
+  let actual;
+  switch(name) {
+    case '胜平负': actual = outcome(home-away); break;
+    case '让球':
+      if (!Number.isInteger(m.handicap) || (node?.handicap != null && node.handicap !== m.handicap)) return null;
+      actual = '让'+outcome(home-away+m.handicap); break;
+    case '半全场':
+      if (!ht || ht[0]>home || ht[1]>away) return null;
+      actual = outcome(ht[0]-ht[1])+'-'+outcome(home-away); break;
+    case '比分': actual = home+':'+away; break;
+    case '总进球': actual = home+away>=7 ? '7+' : home+away; break;
+  }
+  return picks.slice(0,count).includes(actual);
+}
+
+function withoutResult(m,manual) {
+  const pre={...m,settlement:undefined,result_verification:undefined};
+  const warning=pre.prediction.modules?.['冷门预警'];
+  const formal=warning?.status==='TRIGGERED' && warning.triggered===true && ['主队不胜','主队不败'].includes(warning.direction);
+  if (formal) delete pre.manual_cold_warning;
+  else {
+    const row=manual?.warnings?.find(w=>fixtureNo(w)===fixtureNo(m) && String(w.source_id)===String(m.source_id)
+      && w.status==='MANUAL_REVIEW_WARNING');
+    if (row) pre.manual_cold_warning=row;
+  }
+  return pre;
+}
+
+function build(asOf) {
+  const rules = productionRules();
+  const latest = read(path.join(archive,'latest.json'));
+  const corrected = optional(path.join(archive,'rolling-hit-rates-frozen.json')) ?? {};
+  const totals = Object.fromEntries(
+    [...Object.keys(ranks),'分差研判','大小球研判','绿色场次','高赔挑战'].map(name=>[name,{hit:0,total:0}])
+  );
+  totals['高赔挑战'].high_hit=0;
+  const seen = new Set();
+  function record(name,hit) {
+    if (typeof hit !== 'boolean') return;
+    totals[name].total++;
+    totals[name].hit+=Number(hit);
+  }
+
+  const today = new Date(asOf+'T00:00:00Z');
+  for(let age=29;age>=0;age--) {
+    const day=new Date(today.getTime()-age*86400000).toISOString().slice(0,10);
+    const sale=optional(path.join(archive,'sales',day+'.json')) ?? (latest.sale_day===day?latest:null);
+    if (!sale) continue;
+    if (sale.sale_day!==day || !Array.isArray(sale.matches)) throw Error('Invalid sales archive '+day);
+    const manual=optional(path.join(archive,'manual-cold-warnings',day+'.json'));
+    for (const m of sale.matches) {
+      const ko=time(m.kickoff);
+      const predicted=time(m.predicted_at);
+      if (!/^\d{3}$/.test(fixtureNo(m)) || !m.home || !m.away || !(predicted<ko) ||
+          (m.sale_end && !(predicted<=time(m.sale_end))) || m.prediction?.status!=='PREDICTED') continue;
+      if (m.result_verification?.status!=='VERIFIED' || m.settlement?.scope!=='90min_regular_ft' ||
+          !(time(m.settlement.verified_at)>ko)) continue;
+      const ft=parseScore(m.settlement.ft);
+      if (!ft) continue;
+      const key=day+'#'+fixtureNo(m);
+      if (seen.has(key)) throw Error('Duplicate verified fixture '+key);
+      seen.add(key);
+
+      const verifiedFrozen=corrected[key];
+      const frozen=verifiedFrozen?.source_id===String(m.source_id) ? verifiedFrozen : null;
+      for(const [name,count] of Object.entries(ranks)) record(name,rankedHit(m,name,count,ft,frozen?.ranks?.[name]));
+
+      const pre=withoutResult(m,manual);
+      const green=frozen && Object.hasOwn(frozen,'green') ? frozen.green : rules.visibleGreenPrediction(pre);
+      record('绿色场次',rules.greenResult(m,green)?.hit);
+      const ou=frozen && Object.hasOwn(frozen,'ou') ? frozen.ou : rules.ouPrediction(pre);
+      record('大小球研判',rules.ouResult(m,ou)?.hit);
+      const margin=frozen?.margin ?? rules.marginPrediction(pre);
+      const score=margin.length ? rules.marginScore(m) : null;
+      if (score) record('分差研判',margin.every(p=>rules.marginHit(p,score)));
+      const picks=rules.highOddsPicks(pre,day<rules.HIGH_ODDS_WARNING_GUARD_START?rules.HIGH_ODDS_WARNING_GUARD_START:day);
+      const pick=frozen && Object.hasOwn(frozen,'high') ? frozen.high : (picks.find(p=>p.play==='胜平负') ?? picks[0]);
+      if (pick) {
+        const result=rules.highOddsResult(m,pick);
+        record('高赔挑战',result?.hit);
+        totals['高赔挑战'].high_hit+=Number(result?.highHit===true);
+      }
+    }
+  }
+  return {version:1, as_of:asOf, modules:totals};
+}
+
+if (require.main===module) {
+  const asOf=process.argv[2] ?? timezone.format(new Date());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf) || new Date(asOf+'T00:00:00Z').toISOString().slice(0,10)!==asOf) throw Error('Invalid window date');
+  const destination=path.join(archive,'rolling-hit-rates.json');
+  const output=JSON.stringify(build(asOf))+'\n';
+  if (fs.existsSync(destination) && fs.readFileSync(destination,'utf8')===output) process.exit(0);
+  const temp=destination+'.'+process.pid+'.tmp';
+  fs.writeFileSync(temp,output);
+  fs.renameSync(temp,destination);
+}
+
+module.exports={build,productionRules,withoutResult};

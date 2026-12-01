@@ -8,6 +8,8 @@ on:
     paths:
       - 'scripts/publish-supabase-settlement.cjs'
       - 'scripts/publish-supabase-settlement.test.cjs'
+      - 'scripts/build-rolling-hit-rates.cjs'
+      - 'data/engine4/rolling-hit-rates-frozen.json'
       - 'scripts/publish-github-recovery.cjs'
       - 'engine4/fotmob_results.py'
       - 'engine4/github_result_recovery.py'
@@ -84,9 +86,14 @@ jobs:
               node scripts/publish-supabase-settlement.cjs || publish_status=$?
             fi
             if [[ $publish_status != 0 && $publish_status != 2 ]]; then exit "$publish_status"; fi
+            if node scripts/build-rolling-hit-rates.cjs; then
+              git add data/engine4/rolling-hit-rates.json
+            else
+              echo '::warning::Could not update rolling hit rates; continuing settlement publication'
+            fi
             git add data/engine4/sales data/engine4/latest.json
             if git diff --cached --quiet; then
-              echo 'No new verified settlements'
+              echo 'No new verified settlements or rolling hit rates'
               exit "$publish_status"
             fi
             if [[ -n "$RECOVERY_DAY" ]]; then
