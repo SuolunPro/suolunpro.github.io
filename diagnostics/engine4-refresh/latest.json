@@ -1,7 +1,7 @@
 {
-  "run_id": "46613921942",
-  "checked_at": "2026-12-01T17:11:46.403349+08:00",
-  "slot": "2026-12-01T16:12:00+08:00",
+  "run_id": "46614610946",
+  "checked_at": "2026-12-01T17:15:26.531410+08:00",
+  "slot": "2026-12-01T17:12:00+08:00",
   "verified_live": {
     "503068897": [
       "001",
@@ -53,11 +53,27 @@
       "2026-12-01T22:00:00+08:00"
     ]
   },
-  "source_event": "workflow_run",
+  "source_event": "external_tick",
   "probe_checkpoint": null,
   "missing_forecasts": {
-    "latest": [],
-    "sales/2026-12-01": []
+    "latest": [
+      "001",
+      "002",
+      "003",
+      "004",
+      "005",
+      "006",
+      "007"
+    ],
+    "sales/2026-12-01": [
+      "001",
+      "002",
+      "003",
+      "004",
+      "005",
+      "006",
+      "007"
+    ]
   },
   "integrity": {
     "sale_day": "2026-12-01",
@@ -159,9 +175,9 @@
   },
   "sale_status": "sale_open",
   "new_sale_snapshot_missing": false,
-  "prediction_covered": true,
-  "covered": true,
-  "publication_status": "verified",
+  "prediction_covered": false,
+  "covered": false,
+  "publication_status": "prediction_pending",
   "snapshot_issues": {},
   "busy": false,
   "active_runs": [],
@@ -212,15 +228,7 @@
     "sales/2026-12-01": "2026-12-01T08:45:49.545454+00:00"
   },
   "pages_errors": {},
-  "fresh_forecasts": [
-    "001",
-    "002",
-    "003",
-    "004",
-    "005",
-    "006",
-    "007"
-  ],
+  "fresh_forecasts": [],
   "build": {
     "run_id": "46607667907",
     "sale_day": "2026-12-01",
@@ -406,6 +414,14 @@
       },
       "recovered_in_pages": [],
       "lost_between_main_and_pages": []
+    },
+    {
+      "kind": "forecast",
+      "slot": "2026-12-01T17:12:00+08:00",
+      "checked_at": "2026-12-01T17:15:26.531410+08:00",
+      "run_id": "46614610946",
+      "accepted": null,
+      "source_event": "external_tick"
     }
   ],
   "cycles": {
