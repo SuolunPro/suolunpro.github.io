@@ -1,0 +1,66 @@
+name: Qiulaile production-runner stability probe
+on:
+  push:
+    branches: [ops/qiulaile-stability-20261201]
+    paths: [.github/workflows/qiulaile-stability-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Sample the production endpoint without publishing results
+        run: |
+          python3 - <<'PY'
+          import json, math, pathlib, statistics, subprocess, tempfile, time
+          url = 'https://qiulaile.vip/api/matches?matchType=0&mode=full'
+          program = """
+          import { readFileSync } from 'node:fs';
+          import { findQiulaileFixture } from './supabase/functions/ninety-settlement-compare-v1/qiulaile-fixture.ts';
+          import { qiulaileResult } from './supabase/functions/ninety-settlement-compare-v1/lottery-results.ts';
+          const doc = JSON.parse(readFileSync('data/engine4/sales/2026-12-01.json'));
+          const targets = doc.matches.filter(m => ['002','003'].includes(m.match_no));
+          const feed = JSON.parse(readFileSync(process.argv[2]));
+          if (!Array.isArray(feed?.matches)) throw Error('Invalid match feed');
+          const matched = targets.filter(m => findQiulaileFixture(doc.sale_day,m,feed.matches)).length;
+          const parsed = targets.filter(m => {
+            const result = qiulaileResult(doc.sale_day,m,feed.matches);
+            return result?.ft === m.settlement?.ft && result?.ht === m.settlement?.ht;
+          }).length;
+          console.log(JSON.stringify({rows:feed.matches.length, matched, parsed}));
+          """
+          samples = []
+          with tempfile.TemporaryDirectory() as temp:
+            body = pathlib.Path(temp) / 'response.json'
+            columns = ('http','dns','connect','tls','ttfb','total')
+            for i in range(20):
+              if i: time.sleep(45)
+              body.unlink(missing_ok=True)
+              cmd = ['curl','--silent','--show-error','--location','--max-time','9','--header','accept: application/json',
+                     '--output',str(body),'--write-out','%{http_code} %{time_namelookup} %{time_connect} %{time_appconnect} %{time_starttransfer} %{time_total}',url]
+              completed = subprocess.run(cmd,capture_output=True,text=True,check=False)
+              timing = {key: (int(value) if key == 'http' else float(value)) for key,value in zip(columns,completed.stdout.split())}
+              sample = dict(index=i+1,curl_exit=completed.returncode,**timing)
+              if completed.returncode == 0 and timing.get('http') == 200:
+                parsed = subprocess.run(['node','--input-type=module','-',str(body)],input=program,capture_output=True,text=True,check=False)
+                if parsed.returncode == 0: sample.update(json.loads(parsed.stdout))
+              samples.append(sample)
+              print(json.dumps(sample),flush=True)
+              if timing.get('http') == 429:
+                print('Upstream returned HTTP 429; stopping series',flush=True)
+                break
+          completed = [s for s in samples if s['curl_exit'] == 0 and s.get('http') == 200]
+          times = sorted(s['total'] for s in samples if 'total' in s)
+          report = dict(requests=len(samples), successful=len(completed), timeouts=sum(s['curl_exit']==28 for s in samples),
+                        valid=sum('rows' in s for s in samples), verified=sum(s.get('parsed',0) for s in samples),
+                        matched=sum(s.get('matched',0) for s in samples), fixture_checks=2*len(samples))
+          if times: report.update(mean=statistics.mean(times),p50=statistics.median(times),p95=times[math.ceil(.95*len(times))-1],maximum=max(times))
+          print(json.dumps(report),flush=True)
+          PY
