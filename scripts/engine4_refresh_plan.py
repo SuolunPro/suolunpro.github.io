@@ -1,0 +1,97 @@
+"""Public prediction schedule and per-fixture freshness checks."""
+import json
+import os
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from publish_engine4_forecast import BJT, local
+
+
+def slots_for(now):
+    return [
+        now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        for hour in (9, *range(11, 23 if now.weekday() >= 5 else 22))
+        for minute in ((12, 42) if hour >= 18 else (12,))
+    ]
+
+
+def slot_for(now):
+    return max((slot for slot in slots_for(now) if slot <= now), default=None)
+
+
+def fresh_numbers(doc, slot, now, on_sale=()):
+    if not slot or doc.get("sale_day") != slot.date().isoformat():
+        return set()
+    if not slot <= local(doc["generated_at"]) <= now:
+        return set()
+    fresh = set()
+    for row in doc["matches"]:
+        number = str(row["match_no"])
+        if row.get("sale_day", doc["sale_day"]) != doc["sale_day"]:
+            continue
+        if not row.get("predicted_at") or (row.get("prediction") or {}).get("status") != "PREDICTED":
+            continue
+        if number in on_sale and row.get("early_sale_preview"):
+            continue
+        predicted = local(row["predicted_at"])
+        kickoff = local(row["kickoff"])
+        checked = row.get("collection_checked_at")
+        rechecked = row.get("collection_status") == "REUSED_UNCHANGED" and checked
+        if predicted < kickoff and (slot <= predicted <= now or
+                                     (rechecked and predicted <= local(checked) < kickoff
+                                      and slot <= local(checked) <= now)):
+            fresh.add(number)
+    return fresh
+
+
+def probe_checkpoint(payload, now):
+    """A :22 or :52 probe is a checkpoint ten minutes after a forecast slot."""
+    requested = datetime.fromisoformat(payload["slot_utc"]).astimezone(BJT)
+    plan = [slot for slot in slots_for(now) if requested - slot in (timedelta(), timedelta(minutes=10))]
+    if len(plan) != 1 or plan[0] > now or now - requested > timedelta(minutes=90):
+        return None
+    return requested, plan[0]
+
+
+def pending_numbers(doc, quotes, on_sale):
+    return {
+        str(row["match_no"]) for row in doc.get("matches", [])
+        if str(row["match_no"]) in on_sale and row.get("sale_day", doc["sale_day"]) == doc["sale_day"]
+        and row.get("collection_status") == "PENDING_DATA" and not row.get("predicted_at")
+        and not any(quotes.get(str(row["match_no"]), {}).get(field) for field in ("spf", "rqspf"))
+    }
+
+
+def run_gate(public_data, requested_slot, origin):
+    from ops.engine4_live_sale import eligible
+
+    now = datetime.now(BJT)
+    slot = local(requested_slot).astimezone(BJT) if requested_slot else slot_for(now)
+    if requested_slot and (slot not in slots_for(now) or not timedelta() <= now - slot <= timedelta(minutes=90)):
+        raise ValueError("Invalid public forecast slot")
+    day = now.date().isoformat()
+    sources, quotes = {}, {}
+    qualified = eligible(now, evidence=sources, verified_quotes=quotes, allow_early=True)
+    numbers = {str(proof[0]) for proof in qualified.values()} - set(sources.get("early_numbers", []))
+    docs = [json.loads(path.read_text()) if path.is_file() else {} for path in
+            (public_data / "latest.json", public_data / "sales" / f"{day}.json")]
+    no_today = any(doc.get("sale_day") != day or not doc.get("matches") for doc in docs)
+    due = bool(qualified and no_today) or bool(
+        numbers and slot and now - slot <= timedelta(minutes=90) and any(
+            numbers - fresh_numbers(doc, slot, now, numbers) - pending_numbers(doc, quotes, numbers)
+            for doc in docs
+        )
+    )
+    Path("/tmp/live-sale.json").write_text(json.dumps(qualified))
+    Path("/tmp/engine4-repair.json").write_text("[]")
+    with open(os.environ["GITHUB_OUTPUT"], "a") as handle:
+        handle.write(f"predict={str(due).lower()}\n")
+        if slot:
+            handle.write(f"planned_slot={slot.isoformat()}\n")
+        handle.write(f"forecast_origin={origin}\n")
+    print(f"Public prediction gate: slot={slot}, live={len(numbers)}, due={due}, origin={origin}")
+
+
+if __name__ == "__main__":
+    run_gate(Path(sys.argv[1]), sys.argv[2], sys.argv[3])

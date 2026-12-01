@@ -224,6 +224,8 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     receipt = {
         "run_id": run, "sale_day": day, "generated_at": newest["generated_at"],
         "event": os.environ.get("GITHUB_EVENT_NAME"),
+        "planned_slot": os.environ.get("ENGINE4_PLANNED_SLOT") or None,
+        "forecast_origin": os.environ.get("ENGINE4_FORECAST_ORIGIN") or None,
         "fresh": {n: latest[n]["predicted_at"] for n in fresh}, "rechecked": rechecked,
         "numbers": sorted(latest), "betfair_verified": verified,
         "betfair_recovered": sorted(set(verified) & set(repair)) if repair and repair_kind == "betfair" else [],
@@ -237,7 +239,10 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
         previous_receipt = sync_engine4.read(out) or {}
         forecast = previous_receipt.get("forecast") if previous_receipt.get("mode") in {"betfair", "sp"} else previous_receipt
         if forecast and forecast.get("sale_day") == day:
-            receipt["forecast"] = {key: forecast[key] for key in ("run_id", "sale_day", "generated_at", "event")}
+            receipt["forecast"] = {key: forecast.get(key) for key in (
+                "run_id", "sale_day", "generated_at", "event", "planned_slot", "forecast_origin",
+                "fresh", "rechecked", "published_at",
+            )}
     out.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     history = site / "history"
     history.mkdir(exist_ok=True)

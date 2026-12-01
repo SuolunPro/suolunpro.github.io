@@ -10,6 +10,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.request import Request, urlopen
 
+from engine4_refresh_plan import fresh_numbers, pending_numbers, probe_checkpoint, slot_for, slots_for
 from publish_engine4_forecast import BJT, local, locked
 from sync_engine4 import read
 
@@ -18,15 +19,6 @@ AUDIT = "diagnostics/engine4-refresh/latest.json"
 PREVIEW = DATA / "fixture-preview.json"
 SITE = "https://suolunpro.github.io"
 REPO = "SuolunPro/suolunpro.github.io"
-
-
-def slot_for(now):
-    hours = (9, *range(11, 23 if now.weekday() >= 5 else 22))
-    slots = [
-        now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        for hour in hours for minute in ((12, 42) if hour >= 18 else (12,))
-    ]
-    return max((slot for slot in slots if slot <= now), default=None)
 
 
 def gh(*args):
@@ -119,22 +111,6 @@ def market(doc, day, live, now):
                 and now < local(proof[4]) and not locked(row, day, now)):
             eligible.append(number)
     return {"missing": sorted(missing), "eligible_missing": sorted(eligible)}
-
-
-def fresh_numbers(doc, slot, now):
-    if not slot or doc.get("sale_day") != slot.date().isoformat():
-        return set()
-    if not slot <= local(doc["generated_at"]) <= now:
-        return set()
-    return {
-        str(row["match_no"]) for row in doc["matches"]
-        if row.get("predicted_at") and (row.get("prediction") or {}).get("status") == "PREDICTED"
-        and (slot <= local(row["predicted_at"]) <= now
-             or (row.get("collection_status") == "REUSED_UNCHANGED" and row.get("collection_checked_at")
-                 and slot <= local(row["collection_checked_at"]) <= now
-                 and local(row["collection_checked_at"]) < local(row["kickoff"])))
-        and local(row["predicted_at"]) < local(row["kickoff"])
-    }
 
 
 def recovery_evidence(actions, main_file, site_file, day):
@@ -237,28 +213,32 @@ def sale_status(now, live, source):
 
 
 def choose_action(*, slot, now, live, busy, prediction_covered, candidates, pages_pending, actions,
-                  sp_candidates=(), new_sale_missing=False, day_actions=()):
-    if not live or busy:
+                  sp_candidates=(), new_sale_missing=False, day_actions=(), external_start=False):
+    if not live:
         return None
+    if prediction_covered and pages_pending and not any(item["kind"] == "pages" for item in actions):
+        return "pages"
+    if busy:
+        return None
+    forecast_reserved = any(item["kind"] == "forecast" for item in actions)
     if new_sale_missing:
         recent = any(item["kind"] in {"forecast", "sp", "betfair"}
                      and now - local(item["checked_at"]) < timedelta(minutes=20)
                      for item in day_actions)
-        return None if recent else "forecast"
-    if slot is None or not timedelta(minutes=10) <= now - slot <= timedelta(minutes=90):
+        return None if recent or (slot and forecast_reserved) else "forecast"
+    if slot is None or not timedelta() <= now - slot <= timedelta(minutes=90):
         return None
-    engine_recovery_requested = any(item["kind"] in {"forecast", "sp", "betfair"} for item in actions)
-    if not engine_recovery_requested:
-        if not prediction_covered:
+    if not prediction_covered:
+        if (external_start or now - slot >= timedelta(minutes=10)) and not forecast_reserved:
             return "forecast"
-        if sp_candidates:
-            return "sp"
-        if candidates:
-            return "betfair"
-    if prediction_covered and pages_pending and not any(item["kind"] == "pages" for item in actions):
-        return "pages"
-    # The forecast reservation protects the initial dispatch. Once that run is
-    # finished, allow one independently reserved Betfair attempt for this slot.
+    if now - slot < timedelta(minutes=10):
+        return None
+    next_slot = next((value for value in slots_for(now) if value > now), None)
+    if next_slot and next_slot - now <= timedelta(minutes=10):
+        return None
+    if prediction_covered and sp_candidates and not any(item["kind"] in {"forecast", "sp", "betfair"}
+                                                       for item in actions):
+        return "sp"
     if candidates and not any(item["kind"] == "betfair" for item in actions):
         return "betfair"
     return None
@@ -301,6 +281,13 @@ def run_audit():
     day = now.date().isoformat()
     run = os.environ["GITHUB_RUN_ID"]
     slot = slot_for(now)
+    origin = os.environ.get("AUDIT_ORIGIN") or os.environ["GITHUB_EVENT_NAME"]
+    probe = None
+    if os.environ.get("AUDIT_PROBE") == "true":
+        try:
+            probe = probe_checkpoint(read(Path("triggers/engine4-sale-probe.json")) or {}, now)
+        except (KeyError, TypeError, ValueError):
+            pass
     slot_id = slot.isoformat() if slot else None
     old = read(Path(AUDIT)) or {}
     actions = [item for item in old.get("actions", []) if item.get("checked_at", "").startswith(day)]
@@ -323,11 +310,15 @@ def run_audit():
     source_run = read(Path("diagnostics/engine4-build/latest.json")) or {}
     active = active_build_runs()
     slots = [a for a in actions if a["slot"] == slot_id]
-    latest_fresh = fresh_numbers(main["latest"] or {}, slot, now)
-    pending = {str(row["match_no"]) for row in (main["latest"] or {}).get("matches", [])
-               if row.get("collection_status") == "PENDING_DATA" and not row.get("predicted_at")
-               and not any(fallback.get(str(row["match_no"]), {}).get(field) for field in ("spf", "rqspf"))}
-    prediction_covered = bool(latest_fresh and live_numbers <= latest_fresh | pending)
+    def covered_numbers(doc, planned):
+        return fresh_numbers(doc or {}, planned, now, live_numbers)
+
+    latest_fresh = covered_numbers(main["latest"], slot)
+    missing_forecasts = {
+        name: sorted(live_numbers - covered_numbers(doc, slot) - pending_numbers(doc or {}, quotes, live_numbers))
+        for name, doc in main.items()
+    }
+    prediction_covered = bool(latest_fresh and not any(missing_forecasts.values()))
     inventories, market_checks = {}, {}
     pages = {}
     errors = {}
@@ -383,36 +374,56 @@ def run_audit():
     sp = sp_health(main[names[1]], day, live, quotes, now)
     kind = choose_action(slot=slot, now=now, live=live or early_missing, busy=bool(active),
                          prediction_covered=prediction_covered, candidates=candidates,
-                         pages_pending=bool(divergent), actions=slots, sp_candidates=sp["repair_candidates"],
-                         new_sale_missing=new_sale_missing, day_actions=actions)
-    blocked_test_run = failing_code_test_run() if kind in {"forecast", "sp", "betfair"} else None
+                         pages_pending=bool(divergent) and repository_current, actions=slots,
+                         sp_candidates=sp["repair_candidates"], new_sale_missing=new_sale_missing,
+                         day_actions=actions, external_start=origin == "external_tick")
+    # A new slot gets its own code-test attempt. An old failing run cannot
+    # indefinitely block unattended recovery after the underlying code is fixed.
+    blocked_test_run = failing_code_test_run() if kind in {"sp", "betfair"} else None
     if blocked_test_run:
         kind = None
     recovery_evidence(actions, main[names[1]], pages.get(names[1]), day)
     cycles = {key: value for key, value in old.get("cycles", {}).items()
               if slot and 0 <= (slot - local(key)).total_seconds() <= 3 * 86400}
-    if slot and live and publication_status == "verified":
+    if slot and live and repository_current and not divergent:
         forecast = (source_run.get("forecast") if source_run.get("mode") in {"betfair", "sp"} else source_run) or {}
-        recovered_run = any(item["kind"] == "forecast" and item.get("accepted") is True
-                            and item.get("source_event") in {"schedule", "workflow_run", "external_tick"}
-                            and f"/actions/runs/{forecast.get('run_id')}" in item.get("receipt", "")
-                            for item in slots)
-        if (forecast and local(forecast["generated_at"]) >= slot
-                and source_run.get("generated_at") == main["latest"]["generated_at"]):
-            automatic = forecast.get("event") == "schedule" or recovered_run
-            modules, withheld = module_evidence(main["latest"], latest_fresh)
-            cycles[slot_id] = {
-                "automatic": automatic, "run_id": forecast["run_id"], "audit_run_id": run,
-                "snapshot_run_id": source_run["run_id"],
-                "checked_at": now.isoformat(), "generated_at": main["latest"]["generated_at"],
-                "numbers": sorted(latest_fresh), "official_confirmed": source.get("official_confirmed") is True,
-                "betfair_verified": sorted(set(inventories["main/latest"]["numbers"]) -
-                                           set(market_checks["main/latest"]["missing"])),
-                "modules": modules, "markets_withheld": withheld,
-            }
+        recovery = next((item for item in actions if item["kind"] == "forecast" and item.get("accepted") is True
+                         and item.get("receipt", "").endswith(f"/actions/runs/{forecast.get('run_id')}")), None)
+        bound_slot = forecast.get("planned_slot") or (recovery or {}).get("slot") or slot_id
+        if forecast and bound_slot and source_run.get("generated_at") == main["latest"]["generated_at"]:
+            planned = local(bound_slot)
+            forecast_fresh = covered_numbers(main["latest"], planned)
+            full_pool = forecast_fresh and all(
+                live_numbers <= covered_numbers(doc, planned) | pending_numbers(doc, quotes, live_numbers)
+                for doc in main.values()
+            )
+            automatic = (forecast.get("event") == "schedule" or
+                         (recovery or {}).get("source_event") in {"schedule", "workflow_run", "external_tick"})
+            if full_pool and local(forecast["generated_at"]) >= planned:
+                modules, withheld = module_evidence(main["latest"], forecast_fresh)
+                cycle = {
+                    "automatic": automatic, "run_id": forecast["run_id"], "audit_run_id": run,
+                    "snapshot_run_id": source_run["run_id"],
+                    "checked_at": now.isoformat(), "generated_at": main["latest"]["generated_at"],
+                    "forecast_generated_at": forecast["generated_at"],
+                    "main_published_at": forecast.get("published_at"),
+                    "pages_observed_at": now.isoformat(),
+                    "forecast_timestamps": {str(row["match_no"]): {
+                        "predicted_at": row.get("predicted_at"), "collection_checked_at": row.get("collection_checked_at"),
+                        "collection_status": row.get("collection_status"),
+                    } for row in main["latest"]["matches"] if str(row["match_no"]) in live_numbers},
+                    "numbers": inventories["main/latest"]["numbers"],
+                    "official_confirmed": source.get("official_confirmed") is True,
+                    "betfair_verified": sorted(live_numbers - set(market_checks["main/latest"]["missing"])),
+                    "modules": modules, "markets_withheld": withheld,
+                }
+                if bound_slot not in cycles or (automatic and not cycles[bound_slot]["automatic"]):
+                    cycles[bound_slot] = cycle
     receipt = {
         "run_id": run, "checked_at": now.isoformat(), "slot": slot_id,
-        "verified_live": live, "source_event": os.environ.get("AUDIT_ORIGIN") or os.environ["GITHUB_EVENT_NAME"],
+        "verified_live": live, "source_event": origin,
+        "probe_checkpoint": {"requested_at": probe[0].isoformat(), "forecast_slot": probe[1].isoformat()} if probe else None,
+        "missing_forecasts": missing_forecasts,
         "integrity": {"sale_day": day, "source": source, **inventories},
         "sale_status": sales_status, "new_sale_snapshot_missing": new_sale_missing,
         "prediction_covered": prediction_covered, "covered": publication_status == "verified",
@@ -449,6 +460,10 @@ def run_audit():
                 action["receipt"] = gh("api", "--method", "POST", f"repos/{REPO}/pages/builds", "--jq", ".status")
             else:
                 args = ["-f", f"betfair_repair={action['requested']}"] if kind == "betfair" else []
+                if kind == "forecast":
+                    args = ["-f", "recovery=true"]
+                    if slot_id:
+                        args += ["-f", f"planned_slot={slot_id}"]
                 if kind == "sp":
                     args = ["-f", f"sp_repair={action['requested']}"]
                 action["receipt"] = gh("workflow", "run", "build-engine4.yml", "--repo", REPO, "--ref", "main", *args)

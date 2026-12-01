@@ -9,14 +9,21 @@ on:
   repository_dispatch:
     types: [engine4_prediction_requested]
   schedule:
-    - cron: '12,22 1,3-9 * * *'
-    - cron: '12,22,42,52 10-14 * * *'
+    - cron: '12 1,3-9 * * *'
+    - cron: '12,42 10-14 * * *'
   workflow_dispatch:
     inputs:
       refresh_prediction:
         type: boolean
         default: false
         description: Manually refresh verified open fixtures
+      recovery:
+        type: boolean
+        default: false
+        description: Recovery reserved by the public refresh audit
+      planned_slot:
+        type: string
+        description: Beijing forecast slot reserved by the public refresh audit
       sp_repair:
         type: string
         description: SP collection retry as sale-day:fixture-numbers
@@ -94,6 +101,8 @@ jobs:
           MANUAL_REFRESH: ${{ inputs.refresh_prediction || github.event.client_payload.manual || 'false' }}
           EVENT_NAME: ${{ (inputs.refresh_prediction && 'workflow_dispatch') || github.event.client_payload.event || 'schedule' }}
           HEAD_MESSAGE: ${{ github.event.client_payload.message || '' }}
+          PUBLIC_RECOVERY: ${{ inputs.recovery || 'false' }}
+          PUBLIC_PLANNED_SLOT: ${{ inputs.planned_slot || '' }}
           CHROMIUM_CACHE_HIT: ${{ steps.chromium-cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
@@ -128,6 +137,12 @@ jobs:
             File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') { |f| f.puts "predict=#{!targets.empty?}" }
           elsif repair
             abort 'Betfair repair gate failed' unless system('python', '-m', 'ops.engine4_betfair_repair', 'gate')
+          elsif ENV.fetch('GITHUB_EVENT_NAME') == 'schedule' || ENV.fetch('PUBLIC_RECOVERY') == 'true'
+            ENV['PYTHONPATH'] = Dir.pwd
+            origin = ENV.fetch('PUBLIC_RECOVERY') == 'true' ? 'public_audit' : 'schedule'
+            abort 'Public forecast gate failed' unless system(
+              'python', '../website/scripts/engine4_refresh_plan.py', '../website/data/engine4',
+              ENV.fetch('PUBLIC_PLANNED_SLOT'), origin)
           else
             run.call('Decide whether prediction')
           end
@@ -163,7 +178,10 @@ jobs:
         if: steps.calculate.outputs.predict == 'true'
         working-directory: website
         env:
+          PYTHONPATH: ${{ github.workspace }}/source
           REPAIR: ${{ inputs.betfair_repair || inputs.sp_repair || '' }}
+          ENGINE4_PLANNED_SLOT: ${{ steps.calculate.outputs.planned_slot }}
+          ENGINE4_FORECAST_ORIGIN: ${{ steps.calculate.outputs.forecast_origin }}
           REPAIR_KIND: ${{ inputs.sp_repair && 'sp' || 'betfair' }}
         run: |
           set -euo pipefail

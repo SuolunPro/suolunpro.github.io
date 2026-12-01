@@ -52,5 +52,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           AUDIT_ORIGIN: ${{ inputs.external_tick && 'external_tick' || '' }}
+          AUDIT_PROBE: >-
+            ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'gpt-engine4: sale probe ') && 'true' || 'false' }}
           PYTHONPATH: ${{ github.workspace }}/source
         run: python scripts/audit_engine4_refresh.py

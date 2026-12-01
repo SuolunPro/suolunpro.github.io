@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from audit_engine4_refresh import BJT, choose_action, failing_code_test_run, preview_document, sale_status
+from engine4_refresh_plan import fresh_numbers, probe_checkpoint, slot_for
 
 
 class PublicRefreshAuditTests(unittest.TestCase):
@@ -55,6 +56,37 @@ class PublicRefreshAuditTests(unittest.TestCase):
                                                      "now": now + timedelta(minutes=20)})), "forecast")
         self.assertIsNone(choose_action(**(options | {"busy": True})))
         self.assertIsNone(choose_action(**(options | {"new_sale_missing": False})))
+
+    def test_1622_probe_is_the_1612_forecast_checkpoint(self):
+        now = datetime(2026, 12, 1, 16, 41, tzinfo=BJT)
+        requested, planned = probe_checkpoint({"slot_utc": "2026-12-01T08:22:00Z"}, now)
+        self.assertEqual(requested.minute, 22)
+        self.assertEqual(planned, slot_for(now))
+        self.assertEqual(planned.minute, 12)
+        self.assertIsNone(probe_checkpoint({"slot_utc": "2026-11-30T08:22:00Z"}, now))
+
+    def test_external_heartbeat_can_start_the_due_slot_before_grace_expires(self):
+        options = self.inputs | {"now": self.inputs["slot"] + timedelta(minutes=3)}
+        self.assertIsNone(choose_action(**options))
+        self.assertEqual(choose_action(**(options | {"external_start": True})), "forecast")
+        self.assertIsNone(choose_action(**(options | {"external_start": True, "busy": True})))
+
+    def test_old_or_early_fixture_cannot_pass_with_only_a_new_snapshot_timestamp(self):
+        slot, now = self.inputs["slot"], self.inputs["now"]
+        row = dict(match_no="006", predicted_at=(slot - timedelta(hours=2)).isoformat(),
+                   kickoff=(now + timedelta(hours=2)).isoformat(), prediction={"status": "PREDICTED"})
+        doc = dict(sale_day=slot.date().isoformat(), generated_at=now.isoformat(), matches=[row])
+        self.assertEqual(fresh_numbers(doc, slot, now, {"006"}), set())
+        row.update(early_sale_preview=True, predicted_at=slot.isoformat())
+        self.assertEqual(fresh_numbers(doc, slot, now, {"006"}), set())
+        row.update(early_sale_preview=False, predicted_at=(slot - timedelta(hours=2)).isoformat(),
+                   collection_status="REUSED_UNCHANGED", collection_checked_at=slot.isoformat())
+        self.assertEqual(fresh_numbers(doc, slot, now, {"006"}), {"006"})
+
+    def test_market_repair_cannot_consume_the_next_forecast_window(self):
+        now = self.inputs["slot"].replace(minute=3, hour=13)
+        options = self.inputs | {"now": now, "prediction_covered": True, "candidates": ["006"]}
+        self.assertIsNone(choose_action(**options))
 
     def test_sale_evidence_distinguishes_preopen_outage_and_conflict(self):
         early = datetime(2026, 12, 1, 7, 49, tzinfo=BJT)
