@@ -9,6 +9,8 @@ Deno.serve(async(req:Request)=>{
  if(auth.error||auth.data!==true)return Response.json({ok:false,error:"UNAUTHORIZED"},{status:403});
  try{
  const now=Date.now();
+ // Keep the legacy provider available for explicit reactivation after authorization is restored.
+ const fotmobEnabled=Deno.env.get("SETTLEMENT_FOTMOB_ENABLED")==="true";
  // Optional provider-authorized gateway implementing the FotMob result schema.
  const fotmobBase=Deno.env.get("FOTMOB_RESULTS_BASE_URL")||"https://www.fotmob.com";
  const fotmobToken=Deno.env.get("FOTMOB_RESULTS_BEARER_TOKEN");
@@ -42,6 +44,10 @@ Deno.serve(async(req:Request)=>{
  const due=work;const pending=work.filter(({m}:any)=>m.result_verification?.status!=="VERIFIED");
  const results:any[]=[]; const auditErrors=[]; let auditWritten=0;
  for(const item of sample){ let {m,doc}=item;
+  if(!fotmobEnabled){
+   results.push({match_no:m.match_no,status:"FOTMOB_DISABLED"});
+   continue;
+  }
   let id=Number(m.fotmob_match_id);
   // Resolve missing fixture IDs only from a UNIQUE, verified team+kickoff match.
   // Never alter the published prematch snapshot or guess a fixture from kickoff alone.
@@ -134,7 +140,7 @@ Deno.serve(async(req:Request)=>{
   .map(({m,doc}:any)=>({sale_day:doc.sale_day,match_no:m.match_no,
    status:results.find(r=>r.sale_day===doc.sale_day&&r.match_no===m.match_no)?.status||"UNKNOWN"}));
  const ok=unresolved.length===0&&auditErrors.length===0&&sourceErrors.length===0;
- return Response.json({ok,mode:"automatic_settlement_verification",sale_days:docs.map((d:any)=>d.sale_day),
+ return Response.json({ok,mode:"automatic_settlement_verification",fotmob_enabled:fotmobEnabled,sale_days:docs.map((d:any)=>d.sale_day),
   total:docs.reduce((n:number,d:any)=>n+d.matches.length,0),due:due.length,pending:pending.length,
   checked:results.length,verified_staging:staged.size,deferred:[...deferred],unresolved,audit_written:auditWritten,
   audit_errors:auditErrors,source_errors:sourceErrors,independent_run:independentRun,results,
