@@ -45,6 +45,38 @@ def index(doc):
     return dict(zip(numbers, rows))
 
 
+def comparable_prediction(value):
+    if isinstance(value, dict):
+        return {key: comparable_prediction(item) for key, item in value.items()
+                if key != "quote_captured_at"}
+    if isinstance(value, list):
+        return [comparable_prediction(item) for item in value]
+    return value
+
+
+def reuse_unchanged(row, old):
+    if (not old.get("predicted_at") or not row.get("predicted_at")
+            or row["predicted_at"] == old["predicted_at"]
+            or not row.get("collection_checked_at")):
+        return
+    market, old_market = row.get("market") or {}, old.get("market") or {}
+    verified_quote = any((evidence or {}).get("source") for evidence in (row.get("sp_evidence") or {}).values())
+    if not verified_quote and not market.get("william"):
+        return
+    if any(row.get(field) != old.get(field) for field in ("spf", "rqspf", "handicap", "bifa", "fotmob_xg")):
+        return
+    if any(market.get(field) != old_market.get(field) for field in ("william", "asia", "over_under")):
+        return
+    if comparable_prediction(row.get("prediction")) != comparable_prediction(old.get("prediction")):
+        return
+    row["predicted_at"] = old["predicted_at"]
+    row["collection_status"] = "REUSED_UNCHANGED"
+    if "pair_probability_change" in old:
+        row["pair_probability_change"] = old["pair_probability_change"]
+    else:
+        row.pop("pair_probability_change", None)
+
+
 def prepare_forecast(incoming, previous, now, eligible, conflicts):
     """Apply forecast changes without accepting settlement data from the engine."""
     day = incoming["sale_day"]
@@ -59,6 +91,13 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts):
         pending_promotion = (old.get("collection_status") == "PENDING_DATA"
                              and not old.get("predicted_at")
                              and (row.get("prediction") or {}).get("status") == "PREDICTED")
+        if changed_identity and not locked(old, day, now):
+            from ops.engine4_live_sale import same_sale_fixture
+
+            if same_sale_fixture(row, old, day) and not pending_promotion:
+                row.update({field: old[field] for field in ("source_id", "home", "away", "kickoff")})
+                row["source_url"] = old.get("source_url", row.get("source_url"))
+                changed_identity = False
         if changed_identity and (locked(old, day, now) or not pending_promotion):
             conflicts.add((day, number, "fixture_identity"))
             current[number] = old
@@ -71,6 +110,8 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts):
             conflicts.add((day, number, "settlement"))
         if locked(old, day, now) or (eligible is not None and number not in eligible):
             current[number] = old
+        elif eligible is None or number in eligible:
+            reuse_unchanged(row, old)
     for number, row in current.items():
         old = prior.get(number, {})
         if row is old:
@@ -164,8 +205,14 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     if any(latest[n].get(field) != dated[n].get(field) for n in latest for field in RESULT_FIELDS):
         raise ValueError("Latest and sales settlement evidence differs")
     fresh = fresh_predictions(docs["latest.json"], prior, now)
-    if not fresh:
-        raise ValueError("No fresh prematch forecasts survived publication checks")
+    old_latest = index(prior) if prior and prior.get("sale_day") == day else {}
+    rechecked = {
+        n: row["collection_checked_at"] for n, row in latest.items()
+        if row.get("collection_status") == "REUSED_UNCHANGED" and row.get("collection_checked_at")
+        and row["collection_checked_at"] != old_latest.get(n, {}).get("collection_checked_at")
+    }
+    if not fresh and not rechecked:
+        raise ValueError("No fresh or reverified prematch forecasts survived publication checks")
     if repair and set(fresh) - set(repair):
         raise ValueError("Forecast changed outside the targeted repair")
     verified = [n for n, row in latest.items() if (row.get("bifa") or {}).get("prematch_verified") is True]
@@ -177,7 +224,7 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     receipt = {
         "run_id": run, "sale_day": day, "generated_at": newest["generated_at"],
         "event": os.environ.get("GITHUB_EVENT_NAME"),
-        "fresh": {n: latest[n]["predicted_at"] for n in fresh},
+        "fresh": {n: latest[n]["predicted_at"] for n in fresh}, "rechecked": rechecked,
         "numbers": sorted(latest), "betfair_verified": verified,
         "betfair_recovered": sorted(set(verified) & set(repair)) if repair and repair_kind == "betfair" else [],
         "published_at": now.isoformat(), "mode": repair_kind if repair else "forecast",
@@ -214,5 +261,7 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
 
 if __name__ == "__main__":
     raw, website, expected, run, repair, *repair_kind = sys.argv[1:]
+    # The public runner checks out the private source next to the website.
+    sys.path.insert(0, str(Path(raw).resolve().parents[1]))
     publish(Path(raw), Path(website), json.loads(Path(expected).read_text()), run,
             json.loads(Path(repair).read_text()) if repair else [], *repair_kind)

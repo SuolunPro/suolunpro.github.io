@@ -19,13 +19,27 @@ class PublicRefreshAuditTests(unittest.TestCase):
                 inputs = self.inputs | {"actions": [{"kind": "forecast", "accepted": accepted}]}
                 self.assertIsNone(choose_action(**inputs))
 
-    def test_prior_main_runner_recovery_blocks_other_main_runner_repairs(self):
+    def test_betfair_can_follow_a_completed_forecast_but_cannot_duplicate(self):
         for kind in ("forecast", "sp", "betfair"):
             with self.subTest(kind=kind):
                 actions = [{"kind": kind, "accepted": None}]
                 options = self.inputs | {"prediction_covered": True, "sp_candidates": ["005"],
                                          "candidates": ["004"], "actions": actions}
-                self.assertIsNone(choose_action(**options))
+                self.assertEqual(choose_action(**options), None if kind == "betfair" else "betfair")
+                self.assertIsNone(choose_action(**(options | {"busy": True})))
+
+    def test_betfair_accepts_matching_live_fixture_from_another_provider(self):
+        from audit_engine4_refresh import market
+        now = self.inputs["now"]
+        day = now.date().isoformat()
+        row = dict(match_no="007", source_id="old-provider", home="考文垂", away="伊普斯维奇",
+                   kickoff="2026-12-01 04:00", predicted_at=now.isoformat())
+        snapshot = dict(sale_day=day, matches=[row])
+        proof = ["007", "考文垂", "伊普斯", row["kickoff"], "2026-11-30T22:00:00+08:00"]
+        self.assertEqual(market(snapshot, day, {"board": proof}, now)["eligible_missing"], ["007"])
+        self.assertEqual(market(snapshot, day, {"board": proof, "duplicate": proof}, now)["eligible_missing"], [])
+        row["frozen"] = True
+        self.assertEqual(market(snapshot, day, {"board": proof}, now)["eligible_missing"], [])
 
     def test_no_dispatch_when_writer_busy_or_sales_closed(self):
         self.assertIsNone(choose_action(**(self.inputs | {"busy": True})))

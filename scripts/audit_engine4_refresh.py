@@ -84,7 +84,10 @@ def publication_signature(doc):
         "generated_at": doc["generated_at"],
         "fixtures": [(row.get("match_no"), row.get("source_id"), row.get("predicted_at"),
                       row.get("prediction"), row.get("bifa"), row.get("spf"), row.get("rqspf"),
-                      row.get("handicap"), row.get("sp_evidence")) for row in doc["matches"]],
+                      row.get("handicap"), row.get("sp_evidence"), row.get("market"),
+                      row.get("fotmob_xg"), row.get("early_sale_preview"),
+                      row.get("collection_checked_at"), row.get("collection_attempt_at"))
+                     for row in doc["matches"]],
     }
 
 
@@ -103,15 +106,16 @@ def inventory(doc, day, expected):
 
 
 def market(doc, day, live, now):
+    from ops.engine4_live_sale import live_fixture_proof
+
     missing, eligible = [], []
     for row in doc["matches"]:
         if row.get("sale_day", doc["sale_day"]) != day or (row.get("bifa") or {}).get("prematch_verified") is True:
             continue
         number = str(row["match_no"])
         missing.append(number)
-        proof = live.get(str(row.get("source_id")))
-        if (proof and row.get("predicted_at") and proof[:4] ==
-                [number, row.get("home"), row.get("away"), (row.get("kickoff") or "")[:16]]
+        proof = live_fixture_proof(row, day, live)
+        if (proof and row.get("predicted_at")
                 and now < local(proof[4]) and not locked(row, day, now)):
             eligible.append(number)
     return {"missing": sorted(missing), "eligible_missing": sorted(eligible)}
@@ -125,7 +129,10 @@ def fresh_numbers(doc, slot, now):
     return {
         str(row["match_no"]) for row in doc["matches"]
         if row.get("predicted_at") and (row.get("prediction") or {}).get("status") == "PREDICTED"
-        and slot <= local(row["predicted_at"]) <= now
+        and (slot <= local(row["predicted_at"]) <= now
+             or (row.get("collection_status") == "REUSED_UNCHANGED" and row.get("collection_checked_at")
+                 and slot <= local(row["collection_checked_at"]) <= now
+                 and local(row["collection_checked_at"]) < local(row["kickoff"])))
         and local(row["predicted_at"]) < local(row["kickoff"])
     }
 
@@ -250,6 +257,10 @@ def choose_action(*, slot, now, live, busy, prediction_covered, candidates, page
             return "betfair"
     if prediction_covered and pages_pending and not any(item["kind"] == "pages" for item in actions):
         return "pages"
+    # The forecast reservation protects the initial dispatch. Once that run is
+    # finished, allow one independently reserved Betfair attempt for this slot.
+    if candidates and not any(item["kind"] == "betfair" for item in actions):
+        return "betfair"
     return None
 
 
@@ -362,7 +373,13 @@ def run_audit():
                           "prediction_pending" if not prediction_covered else
                           "repository_pending" if not repository_current else
                           "pages_pending" if divergent else "verified")
-    candidates = market_checks.get("main/" + names[1], {}).get("eligible_missing", [])
+    recently_requested = {
+        number for action in actions if action["kind"] == "betfair"
+        and now - local(action["checked_at"]) < timedelta(minutes=30)
+        for number in action.get("requested", "").partition(":")[2].split(",")
+    }
+    candidates = [n for n in market_checks.get("main/" + names[1], {}).get("eligible_missing", [])
+                  if n not in recently_requested]
     sp = sp_health(main[names[1]], day, live, quotes, now)
     kind = choose_action(slot=slot, now=now, live=live or early_missing, busy=bool(active),
                          prediction_covered=prediction_covered, candidates=candidates,
