@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from audit_engine4_refresh import BJT, choose_action, failing_code_test_run, preview_document, sale_status
+from audit_engine4_refresh import BJT, choose_action, deferred_checkpoint, failing_code_test_run, preview_document, sale_status
 from engine4_refresh_plan import fresh_numbers, probe_checkpoint, slot_for
 
 
@@ -70,6 +70,17 @@ class PublicRefreshAuditTests(unittest.TestCase):
         self.assertIsNone(choose_action(**options))
         self.assertEqual(choose_action(**(options | {"external_start": True})), "forecast")
         self.assertIsNone(choose_action(**(options | {"external_start": True, "busy": True})))
+
+    def test_external_heartbeat_defers_an_unresolved_slot_to_the_grace_deadline(self):
+        slot = self.inputs["slot"]
+        early = slot + timedelta(minutes=3)
+        deadline = slot + timedelta(minutes=10)
+        self.assertEqual(deferred_checkpoint(slot, early, "external_tick", False, "sale_open", []),
+                         int(deadline.timestamp()))
+        self.assertIsNone(deferred_checkpoint(slot, deadline, "external_tick", False, "sale_open", []))
+        self.assertIsNone(deferred_checkpoint(slot, early, "schedule", False, "sale_open", []))
+        self.assertIsNone(deferred_checkpoint(slot, early, "external_tick", False, "sale_open",
+                                              [{"kind": "forecast"}]))
 
     def test_old_or_early_fixture_cannot_pass_with_only_a_new_snapshot_timestamp(self):
         slot, now = self.inputs["slot"], self.inputs["now"]

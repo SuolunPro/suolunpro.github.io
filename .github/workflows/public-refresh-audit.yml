@@ -27,11 +27,13 @@ permissions:
   contents: write
   actions: write
   pages: write
-concurrency:
-  group: engine4-public-refresh-audit
-  cancel-in-progress: false
 jobs:
   audit:
+    concurrency:
+      group: engine4-public-refresh-audit
+      cancel-in-progress: false
+    outputs:
+      checkpoint: ${{ steps.evaluate.outputs.checkpoint }}
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -49,6 +51,7 @@ jobs:
           persist-credentials: false
           show-progress: false
       - name: Evaluate fresh public snapshots and reserve public recovery
+        id: evaluate
         env:
           GH_TOKEN: ${{ github.token }}
           AUDIT_ORIGIN: ${{ inputs.external_tick && 'external_tick' || '' }}
@@ -56,3 +59,27 @@ jobs:
             ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'gpt-engine4: sale probe ') && 'true' || 'false' }}
           PYTHONPATH: ${{ github.workspace }}/source
         run: python scripts/audit_engine4_refresh.py
+
+  checkpoint:
+    needs: audit
+    if: needs.audit.outputs.checkpoint != ''
+    concurrency:
+      group: engine4-public-checkpoint-${{ needs.audit.outputs.checkpoint }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Recheck the unresolved slot at its ten-minute deadline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKPOINT: ${{ needs.audit.outputs.checkpoint }}
+        run: |
+          set -euo pipefail
+          [[ "$CHECKPOINT" =~ ^[0-9]+$ ]]
+          while (( $(date -u +%s) < CHECKPOINT )); do
+            left=$(( CHECKPOINT - $(date -u +%s) ))
+            (( left > 0 )) || break
+            sleep "$(( left < 60 ? left : 60 ))"
+          done
+          # The audit takes fresh checkouts and uses the same reservation and writer checks.
+          gh workflow run public-refresh-audit.yml --repo "$GITHUB_REPOSITORY" --ref main -f external_tick=true

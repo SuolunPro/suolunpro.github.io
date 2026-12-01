@@ -244,6 +244,14 @@ def choose_action(*, slot, now, live, busy, prediction_covered, candidates, page
     return None
 
 
+def deferred_checkpoint(slot, now, origin, prediction_covered, sales_status, actions):
+    if (origin != "external_tick" or not slot or prediction_covered or sales_status == "sale_closed"
+            or any(item["kind"] == "forecast" for item in actions)):
+        return None
+    deadline = slot + timedelta(minutes=10)
+    return int(deadline.timestamp()) if now < deadline else None
+
+
 def active_build_runs():
     endpoint = f"repos/{REPO}/actions/workflows/build-engine4.yml/runs"
     active = []
@@ -475,6 +483,11 @@ def run_audit():
             receipt["decision"] = "dispatched"
             receipt["dispatch_receipt"] = action["receipt"]
     receipt_write(receipt)
+    checkpoint = deferred_checkpoint(slot, now, origin, prediction_covered, sales_status,
+                                     [item for item in actions if item["slot"] == slot_id])
+    if checkpoint and os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as handle:
+            handle.write(f"checkpoint={checkpoint}\n")
     print(json.dumps({k: receipt[k] for k in ("run_id", "slot", "decision", "publication_status", "snapshot_issues", "build")}, ensure_ascii=False))
     if kind and not actions[-1]["accepted"]:
         raise RuntimeError(f"Public {kind} recovery dispatch failed")
