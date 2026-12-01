@@ -265,7 +265,7 @@
         <div class="section-head"><h2 id="section-title">胜平负赛事</h2><span class="v4-section-actions"><button class="v4-refresh" id="margin-shortcut" type="button" hidden>分差研判</button><button class="v4-refresh" id="refresh" type="button">刷新</button></span></div>
         <aside class="v4-model-notice" role="note" style="margin:10px 0 14px;padding:10px 12px;background:#fff8ec;border:1px solid #f1d9b0;border-radius:10px;color:#795726;font-size:12px;line-height:1.6">
           <strong style="display:block;color:#654718;font-size:13px;margin-bottom:3px">📢 赛事说明</strong>
-          <div id="fixture-explanation" style="white-space:pre-line">预测赛前动态更新，停售前锁定最终推荐，赛果核验后自动更新命中率。</div>
+          <div id="fixture-explanation" style="white-space:pre-line">研判赛前动态更新，赛果核验后自动更新命中率。</div>
         </aside>
         <div id="review-update-notice" role="status" style="display:none;margin:10px 0 14px;padding:11px 13px;border:1px solid #f1d9b0;border-radius:10px;background:#fff8ec;color:#795726;font-size:13px;line-height:1.6"><strong>⏰ 精选研判更新时间</strong><div>每日北京时间12:30后陆续更新当天精选研判。12:30前显示“待更新”属正常情况；12:30后仍未发布时，请稍后刷新。以页面实际发布内容为准，不保证准点完成。</div></div>
         <div class="cards" id="matches"><div class="empty">正在加载今日赛事…</div></div>
@@ -920,14 +920,12 @@
       $('hit-count').textContent=hit+'/'+total;
       $('pending').textContent=Math.max(0,(Number(stat?.predicted)||0)-total);
     }
-    function fixture(card,match,previewStatus=''){
+    function fixture(card,match,previewOnly=false){
       const head=el('div','card-head'),id=el('div','match-id');
       id.append(el('span','league',label(match.league)),document.createTextNode(label(match.kickoff)+' · '+label(match.match_no)));
-      const early=match.early_sale_preview&&!match.settlement
-        && !report?.openedFixtures?.includes(saleFixtureKey(match))
-        && Date.parse(String(match.kickoff).replace(' ','T')+'+08:00')>Date.now();
-      const status=previewStatus||(early?'待开售 · 提前研判':match.settlement?'已核验':match.collection_status==='PENDING_DATA'?'待补采':'待核验');
-      head.append(id,el('span','status'+(previewStatus||early?'':match.settlement?' verified':' pass'),status));card.append(head);
+      const pending=previewOnly||match.collection_status==='PENDING_DATA';
+      const status=match.settlement?'已核验':pending?'研判待更新':'待核验';
+      head.append(id,el('span','status'+(match.settlement?' verified':pending?'':' pass'),status));card.append(head);
       const row=el('div','fixture'),teams=el('div','team-list');
       // Only confirmed team-to-FotMob IDs are allowed; never guess a badge from a similar name.
       for(const [side,name] of [['home',match.home],['away',match.away]]){
@@ -954,7 +952,7 @@
       }
       const preview=!match.settlement?match.supabase_verified_score:null;
       const score=el('div','score',match.settlement?.ft||preview?.ft||'VS');
-      if(!previewStatus)score.append(el('span','',match.settlement?`半场 ${label(match.settlement.ht)} · 正式赛果`:preview?`半场 ${label(preview.ht)} · 已核验比分，模块结算同步中`:'赛前预测'));
+      if(!previewOnly)score.append(el('span','',match.settlement?`半场 ${label(match.settlement.ht)} · 正式赛果`:preview?`半场 ${label(preview.ht)} · 已核验比分，模块结算同步中`:'赛前预测'));
       row.append(teams,score);card.append(row)
     }
     function choices(card,match,items,probabilities){
@@ -1370,7 +1368,7 @@
         :active==='高赔挑战'?'高赔挑战：由模型和市场共同筛选非绿色场次，提供含高赔选项的双选，仅供参考，不保证命中。'
         :active==='分差研判'?"先看卡片标的是主队还是客队。所选球队赢球、打平或只输 1 球，均算命中。所选球队输 2 球或以上，算未命中。\n例如选「客队最多输 1 球」，比分 0:2 是客队赢球，算命中。比分 2:0 是客队输 2 球，算未命中。\n主客两边都入选时，两边都命中才算这场命中。"
         :handicapHints&&![...handicapHints.values()].some(Boolean)?'所选日期暂无符合条件的让球分差提示。可点右上「分差研判」查看分差场次。'
-        :'预测赛前动态更新，停售前锁定最终推荐，赛果核验后自动更新命中率。';
+        :'研判赛前动态更新，赛果核验后自动更新命中率。';
       const marginPicks=active==='分差研判'?new Map(report.matches.map(m=>[m,marginPrediction(m)])):null;
       const previewMatches=report.previewMatches||[];
       stats(marginPicks);$('sale-day').textContent='赛事日期 '+label(report.sale_day);
@@ -1404,7 +1402,7 @@
       for(const match of matchesByNumber([...focus,...visiblePreview])){
         if(previewSet.has(match)){
           const card=el('article','card');
-          fixture(card,match,match.sale_open?'待更新':'待开售');cards.append(card);continue;
+          fixture(card,match,true);cards.append(card);continue;
         }
         const card=el('article','card');fixture(card,match);
         if(active==='单选精选'){
@@ -1441,7 +1439,7 @@
     function renderStandardModule(card,match){
       const data=match.prediction?.modules?.[active];
       if(match.prediction?.status!=='PREDICTED'||!data)card.append(el('div','v4-verdict v4-error','暂无预测'));
-      else if(active==='胜平负'&&data.status==='NOT_ON_SALE')card.append(el('div','v4-verdict','普通胜平负未开售 · 请查看全场让球'));
+      else if(active==='胜平负'&&data.status==='NOT_ON_SALE')card.append(el('div','v4-verdict','本场暂无胜平负研判 · 可查看全场让球'));
       else if(active==='冷门预警'||active==='今日优选')special(card,match);
       else if(!(data.top2?.length||data.top3?.length||data.top4?.length))card.append(el('div','v4-verdict','本模块暂无预测'));
       else{
@@ -1501,10 +1499,9 @@
     let refreshInFlight=false,pendingRefresh=false,lastAutoDayCheck=0;
     let followLatestDay=true,reportFingerprint='',loadSequence=0;
     const dayCache=new Map();
-    const saleFixtureKey=match=>String(match.match_no)+'|'+String(match.kickoff||'').slice(0,16).replace('T',' ');
     function reportSignature(data){
       const changes=JSON.stringify(data.matches?.map(m=>m.pair_probability_change??null)??[]);
-      return String(data.sale_day)+'|'+String(data.generated_at||'')+'|'+String(data.matches?.length||0)+'|'+String(data.matches?.filter(m=>m.settlement).length||0)+'|'+changes+'|'+JSON.stringify([data.previewMatches||[],data.openedFixtures||[]]);
+      return String(data.sale_day)+'|'+String(data.generated_at||'')+'|'+String(data.matches?.length||0)+'|'+String(data.matches?.filter(m=>m.settlement).length||0)+'|'+changes+'|'+JSON.stringify(data.previewMatches||[]);
     }
     const saleDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
     let currentPreview=null;
@@ -1714,8 +1711,7 @@
         if(sequence!==loadSequence)return;
         if(preview?.sale_day===data.sale_day){
           const published=new Set(data.matches.map(match=>String(match.match_no)));
-          data={...data,previewMatches:preview.matches.filter(match=>!published.has(String(match.match_no))),
-            openedFixtures:preview.matches.filter(match=>match.sale_open===true).map(saleFixtureKey).sort()};
+          data={...data,previewMatches:preview.matches.filter(match=>!published.has(String(match.match_no)))};
         }
         const fingerprint=reportSignature(data);
         if(fingerprint!==reportFingerprint||!options.silent){
