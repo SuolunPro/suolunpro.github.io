@@ -29,7 +29,7 @@ Deno.serve(async(req:Request)=>{
    Date.now()>=Date.parse(String(m.kickoff).replace(" ","T")+"+08:00")+7200000 &&
    (probe||!evidence.some((e:any)=>String(e.match_no)===String(m.match_no))));
   if(pending.length){
-   const resolve = lotterySources();
+   const resolve = lotterySources(fetch, [], undefined, !probe);
    for (const m of pending) {
     const { result, issues, deferred } = await resolve(day, m, probe);
     if (!result) {
