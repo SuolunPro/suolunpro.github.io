@@ -1,6 +1,6 @@
 {
-  "run_id": "46593617180",
-  "checked_at": "2026-12-01T14:50:58.896258+08:00",
+  "run_id": "46594847806",
+  "checked_at": "2026-12-01T15:00:33.569033+08:00",
   "slot": "2026-12-01T14:12:00+08:00",
   "verified_live": {
     "503068897": [
@@ -53,7 +53,7 @@
       "2026-12-01T22:00:00+08:00"
     ]
   },
-  "source_event": "workflow_run",
+  "source_event": "external_tick",
   "integrity": {
     "sale_day": "2026-12-01",
     "source": {
@@ -154,12 +154,14 @@
   },
   "sale_status": "sale_open",
   "new_sale_snapshot_missing": false,
-  "prediction_covered": false,
-  "covered": false,
-  "publication_status": "prediction_pending",
+  "prediction_covered": true,
+  "covered": true,
+  "publication_status": "verified",
   "snapshot_issues": {},
-  "busy": false,
-  "active_runs": [],
+  "busy": true,
+  "active_runs": [
+    46593813132
+  ],
   "sp": {
     "gaps": {},
     "repair_candidates": []
@@ -167,81 +169,65 @@
   "betfair": {
     "main/latest": {
       "missing": [
-        "002",
-        "003",
-        "006"
+        "002"
       ],
       "eligible_missing": [
-        "002",
-        "003",
-        "006"
+        "002"
       ]
     },
     "pages/latest": {
       "missing": [
-        "002",
-        "003",
-        "006"
+        "002"
       ],
       "eligible_missing": [
-        "002",
-        "003",
-        "006"
+        "002"
       ]
     },
     "main/sales/2026-12-01": {
       "missing": [
-        "002",
-        "003",
-        "006"
+        "002"
       ],
       "eligible_missing": [
-        "002",
-        "003",
-        "006"
+        "002"
       ]
     },
     "pages/sales/2026-12-01": {
       "missing": [
-        "002",
-        "003",
-        "006"
+        "002"
       ],
       "eligible_missing": [
-        "002",
-        "003",
-        "006"
+        "002"
       ]
     }
   },
   "public_repository": {
-    "latest": "2026-12-01T06:45:14.385858+00:00",
-    "sales/2026-12-01": "2026-12-01T06:45:14.385858+00:00"
+    "latest": "2026-12-01T06:54:23.424723+00:00",
+    "sales/2026-12-01": "2026-12-01T06:54:23.424723+00:00"
   },
   "pages": {
-    "latest": "2026-12-01T06:45:14.385858+00:00",
-    "sales/2026-12-01": "2026-12-01T06:45:14.385858+00:00"
+    "latest": "2026-12-01T06:54:23.424723+00:00",
+    "sales/2026-12-01": "2026-12-01T06:54:23.424723+00:00"
   },
   "pages_errors": {},
   "fresh_forecasts": [
     "001",
     "002",
+    "003",
     "004",
     "005",
+    "006",
     "007"
   ],
   "build": {
-    "run_id": "46591088197",
+    "run_id": "46593663802",
     "sale_day": "2026-12-01",
-    "generated_at": "2026-12-01T06:45:14.385858+00:00",
+    "generated_at": "2026-12-01T06:54:23.424723+00:00",
     "event": "workflow_dispatch",
     "fresh": {
-      "001": "2026-12-01T06:34:43.296721+00:00",
-      "002": "2026-12-01T06:35:13.423065+00:00",
-      "004": "2026-12-01T06:35:41.983546+00:00",
-      "005": "2026-12-01T06:36:09.440994+00:00",
-      "007": "2026-12-01T06:36:55.888517+00:00"
+      "003": "2026-12-01T06:53:38.782432+00:00",
+      "006": "2026-12-01T06:54:23.315770+00:00"
     },
+    "rechecked": {},
     "numbers": [
       "001",
       "002",
@@ -253,14 +239,25 @@
     ],
     "betfair_verified": [
       "001",
+      "003",
       "004",
       "005",
+      "006",
       "007"
     ],
-    "betfair_recovered": [],
-    "published_at": "2026-12-01T14:45:16.816731+08:00",
-    "mode": "forecast",
-    "quarantined": []
+    "betfair_recovered": [
+      "003",
+      "006"
+    ],
+    "published_at": "2026-12-01T14:54:25.956138+08:00",
+    "mode": "betfair",
+    "quarantined": [],
+    "forecast": {
+      "run_id": "46591088197",
+      "sale_day": "2026-12-01",
+      "generated_at": "2026-12-01T06:45:14.385858+00:00",
+      "event": "workflow_dispatch"
+    }
   },
   "actions": [
     {
@@ -307,20 +304,136 @@
       "accepted": true,
       "source_event": "workflow_run",
       "requested": "2026-12-01:002,003,006",
-      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/46593663802"
+      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/46593663802",
+      "result": {
+        "run_id": "46593663802",
+        "sale_day": "2026-12-01",
+        "requested": "2026-12-01:002,003,006",
+        "selected": [
+          "002",
+          "003",
+          "006"
+        ],
+        "verified": [
+          "003",
+          "006"
+        ],
+        "recovered_in_main": [
+          "003",
+          "006"
+        ],
+        "schedule_http_status": 200,
+        "browser_fixture_checks": 4,
+        "outcomes": {
+          "002": "source_market_missing",
+          "003": "verified",
+          "006": "verified"
+        }
+      },
+      "recovered_in_pages": [
+        "003",
+        "006"
+      ],
+      "lost_between_main_and_pages": []
     }
   ],
-  "cycles": {},
+  "cycles": {
+    "2026-12-01T14:12:00+08:00": {
+      "automatic": true,
+      "run_id": "46591088197",
+      "audit_run_id": "46594847806",
+      "snapshot_run_id": "46593663802",
+      "checked_at": "2026-12-01T15:00:33.569033+08:00",
+      "generated_at": "2026-12-01T06:54:23.424723+00:00",
+      "numbers": [
+        "001",
+        "002",
+        "003",
+        "004",
+        "005",
+        "006",
+        "007"
+      ],
+      "official_confirmed": false,
+      "betfair_verified": [
+        "001",
+        "003",
+        "004",
+        "005",
+        "006",
+        "007"
+      ],
+      "modules": {
+        "胜平负": [
+          "001",
+          "002",
+          "003",
+          "004",
+          "005",
+          "006",
+          "007"
+        ],
+        "让球": [
+          "001",
+          "002",
+          "003",
+          "004",
+          "005",
+          "006",
+          "007"
+        ],
+        "比分": [
+          "001",
+          "002",
+          "003",
+          "004",
+          "005",
+          "006",
+          "007"
+        ],
+        "总进球": [
+          "001",
+          "002",
+          "003",
+          "004",
+          "005",
+          "006",
+          "007"
+        ],
+        "半全场": [
+          "001",
+          "002",
+          "003",
+          "004",
+          "005",
+          "006",
+          "007"
+        ],
+        "冷门预警": [
+          "001",
+          "002",
+          "003",
+          "004",
+          "005",
+          "006",
+          "007"
+        ],
+        "单选参考": [
+          "001",
+          "002",
+          "003",
+          "004",
+          "005",
+          "006",
+          "007"
+        ]
+      },
+      "markets_withheld": {
+        "胜平负": [],
+        "让球": []
+      }
+    }
+  },
   "decision": "held",
-  "blocked_code_test_run": null,
-  "betfair_repair": {
-    "kind": "betfair",
-    "slot": "2026-12-01T14:12:00+08:00",
-    "checked_at": "2026-12-01T14:50:58.896258+08:00",
-    "run_id": "46593617180",
-    "accepted": true,
-    "source_event": "workflow_run",
-    "requested": "2026-12-01:002,003,006",
-    "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/46593663802"
-  }
+  "blocked_code_test_run": null
 }
