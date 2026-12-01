@@ -132,7 +132,11 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
  if(recoverPending&&!resolveLottery){
   const mirror=path.join(root,'data/engine4/qiulaile-finished.json');
   const rows=fs.existsSync(mirror)?JSON.parse(fs.readFileSync(mirror,'utf8')).matches:[];
-  resolveLottery=lotterySources(fetch,rows);
+  const currentFeedPath=process.env.QIULAILE_CURRENT_FEED;
+  const currentFeed=currentFeedPath&&fs.existsSync(currentFeedPath)
+   ? JSON.parse(fs.readFileSync(currentFeedPath,'utf8')).matches : undefined;
+  if(currentFeed!==undefined&&!Array.isArray(currentFeed))throw Error('Invalid current Qiulaile feed');
+  resolveLottery=lotterySources(fetch,rows,currentFeed);
  }
  let written=0;
  const conflicts=[],missingVerified=[],pending=[],primaryErrors=[],recoveryErrors=[],sourceIssues=[],deferred=[];

@@ -54,7 +54,7 @@ export function sportteryResult(day: string, match: any, rows: any[]) {
       away: match.away, league: match.league, kickoff: match.kickoff }, transport: "direct" };
 }
 
-export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[] = []) {
+export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[] = [], currentFeed?: any[]) {
   async function read(url: string, source: string, timeout: number) {
     const response = await fetcher(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(timeout) });
     if (!response.ok) throw Error(source + "_HTTP_" + response.status);
@@ -101,7 +101,8 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
     if (!Array.isArray(data?.matches)) throw Error("QIULAILE_MIRROR_BAD_FEED");
     return data.matches;
   });
-  let direct: Promise<any[]> | undefined, mirror: Promise<any[]> | undefined;
+  let direct = currentFeed === undefined ? undefined : Promise.resolve(currentFeed);
+  let mirror: Promise<any[]> | undefined;
   const official = new Map<string, Promise<any[]>>();
   return async (day: string, match: any, qiulaileOnly = false) => {
     const issues: string[] = [];

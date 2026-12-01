@@ -55,6 +55,7 @@ jobs:
       - name: Replay, validate and publish verified settlements
         id: publish
         env:
+          QIULAILE_CURRENT_FEED: ${{ runner.temp }}/qiulaile-current.json
           SETTLEMENT_RECEIPT: ${{ runner.temp }}/settlement-receipt.json
           RECOVERY_DAY: ${{ inputs.recovery_sale_day }}
           RECOVERY_MATCHES: ${{ inputs.recovery_matches }}
@@ -69,8 +70,10 @@ jobs:
             if node --input-type=module - "$RUNNER_TEMP/finished.json" <<'JS'
           import { writeFileSync } from 'node:fs';
           const url='https://qiulaile.vip/api/matches?matchType=0&mode=full';
+          const started=performance.now();
           const response=await fetch(url,{headers:{accept:'application/json'},signal:AbortSignal.timeout(8000)});
           if(!response.ok)throw Error('Qiulaile mirror HTTP '+response.status);
+          const headersMs=Math.round(performance.now()-started);
           const {matches}=await response.json();
           if(!Array.isArray(matches))throw Error('Qiulaile mirror response missing matches');
           const fields=['id','matchTypeValue','home','away','league','dayLabel','displayNo','kickoff',
@@ -83,6 +86,9 @@ jobs:
             .sort((a,b)=>String(a.id).localeCompare(String(b.id)));
           if(!finished.length)throw Error('Qiulaile mirror has no finished fixtures');
           writeFileSync(process.argv[2],JSON.stringify({matches:finished})+'\n');
+          writeFileSync(process.env.QIULAILE_CURRENT_FEED,JSON.stringify({matches})+'\n');
+          console.log(JSON.stringify({event:'qiulaile_prefetch',status:response.status,
+            headers_ms:headersMs,elapsed_ms:Math.round(performance.now()-started),rows:matches.length}));
           JS
             then
               echo 'Fetched completed fixtures'

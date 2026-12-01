@@ -158,6 +158,13 @@ test('Qiulaile recovery does not depend on FotMob or Sporttery being reachable',
  assert.equal(calls.length,1);
 });
 
+test('GitHub publisher reuses the response fetched during the same run',async()=>{
+ const resolve=lotterySources(async()=>assert.fail('Unexpected network request'),[],[asiaResult]);
+ const result=await resolve(asiaDay,asiaMatch);
+ assert.equal(result.result.transport,'direct');
+ assert.equal(result.result.ft,'2:1');
+});
+
 test('a directly identified postponement is deferred without recording a score',async()=>{
  const response={matches:[{...asiaResult,state:'upcoming',statusText:'推迟',scoreText:'0:0 (0:0)'}]};
  const check=await lotterySources(async()=>Response.json(response))(asiaDay,asiaMatch);
