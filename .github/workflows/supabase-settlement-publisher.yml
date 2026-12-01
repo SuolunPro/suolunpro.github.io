@@ -75,8 +75,11 @@ jobs:
           if(!Array.isArray(matches))throw Error('Qiulaile mirror response missing matches');
           const fields=['id','matchTypeValue','home','away','league','dayLabel','displayNo','kickoff',
             'state','statusText','scoreText','halfScoreText','homeScore','awayScore','gameGroupName','overtimeInfo'];
-          const finished=matches.filter(row=>Number(row.matchTypeValue)===0&&row.state==='finished')
-            .map(row=>Object.fromEntries(fields.map(key=>[key,row[key]])))
+          const observed=new Date(Math.floor(Date.now()/3600000)*3600000).toISOString();
+          const finished=matches.filter(row=>Number(row.matchTypeValue)===0&&
+            (row.state==='finished'||/^(推迟|延期)$/.test(row.statusText)))
+            .map(row=>({...Object.fromEntries(fields.map(key=>[key,row[key]])),
+              ...(row.state==='finished'?{}:{postponement_observed_at:observed})}))
             .sort((a,b)=>String(a.id).localeCompare(String(b.id)));
           if(!finished.length)throw Error('Qiulaile mirror has no finished fixtures');
           writeFileSync(process.argv[2],JSON.stringify({matches:finished})+'\n');

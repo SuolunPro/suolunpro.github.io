@@ -163,3 +163,12 @@ test('a directly identified postponement is deferred without recording a score',
  assert.equal(check.result,null);
  assert.equal(check.deferred,'POSTPONED');
 });
+
+test('fresh mirrored postponement defers, stale postponement still retries',async()=>{
+ const postponed={...asiaResult,state:'upcoming',statusText:'推迟'};
+ const failed=async()=>new Response(null,{status:503});
+ const fresh={...postponed,postponement_observed_at:new Date().toISOString()};
+ const stale={...postponed,postponement_observed_at:'2026-01-01T00:00:00Z'};
+ assert.equal((await lotterySources(failed,[fresh])(asiaDay,asiaMatch)).deferred,'POSTPONED');
+ assert.equal((await lotterySources(failed,[stale])(asiaDay,asiaMatch)).deferred,undefined);
+});

@@ -74,14 +74,18 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
       return [];
     });
     const rows = await safe(direct ??= qiulaile(QIULAILE_URL));
+    let copies: any[] = [];
     let result = qiulaileResult(day, match, rows);
     if (!result) {
-      const copies = cachedMirror.length ? cachedMirror : await safe(mirror ??= qiulaile(MIRROR_URL));
+      copies = cachedMirror.length ? cachedMirror : await safe(mirror ??= qiulaile(MIRROR_URL));
       result = qiulaileResult(day, match, rows, copies);
     }
     if (result) return { result, issues };
-    const directFixture = findQiulaileFixture(day, match, rows)?.fixture as any;
-    if (directFixture && /^(推迟|延期)$/.test(label(directFixture.statusText))) {
+    const matched = findQiulaileFixture(day, match, rows, copies);
+    const fixture = matched?.fixture as any;
+    const mirrorAge = Date.now() - Date.parse(fixture?.postponement_observed_at ?? "");
+    if (fixture && /^(推迟|延期)$/.test(label(fixture.statusText)) &&
+        (!matched?.fromMirror || (mirrorAge >= 0 && mirrorAge < 75 * 60000))) {
       return { result: null, issues, deferred: "POSTPONED" };
     }
     issues.push("QIULAILE_UNCONFIRMED");
