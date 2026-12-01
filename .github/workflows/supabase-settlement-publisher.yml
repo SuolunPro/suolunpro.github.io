@@ -65,10 +65,27 @@ jobs:
           git config user.email 'actions@users.noreply.github.com'
           if [[ -n "$RECOVERY_DAY$RECOVERY_MATCHES" ]]; then
             [[ "$GITHUB_REF" == refs/heads/main && -n "$RECOVERY_DAY" && -n "$RECOVERY_MATCHES" ]]
-          elif curl --fail --silent --show-error --location --max-time 18 'https://qiulaile.vip/api/matches?matchType=0&mode=full' | jq -ce '{matches: [.matches[] | select(.matchTypeValue==0 and .state=="finished") | {id,matchTypeValue,home,away,league,dayLabel,displayNo,kickoff,state,statusText,scoreText,halfScoreText,homeScore,awayScore,gameGroupName,overtimeInfo}] | sort_by(.id)} | select(.matches|length>0)' > "$RUNNER_TEMP/finished.json"; then
-            echo 'Fetched completed fixtures'
           else
-            rm -f "$RUNNER_TEMP/finished.json"
+            if node --input-type=module - "$RUNNER_TEMP/finished.json" <<'JS'
+          import { writeFileSync } from 'node:fs';
+          const url='https://qiulaile.vip/api/matches?matchType=0&mode=full';
+          const response=await fetch(url,{headers:{accept:'application/json'},signal:AbortSignal.timeout(8000)});
+          if(!response.ok)throw Error('Qiulaile mirror HTTP '+response.status);
+          const {matches}=await response.json();
+          if(!Array.isArray(matches))throw Error('Qiulaile mirror response missing matches');
+          const fields=['id','matchTypeValue','home','away','league','dayLabel','displayNo','kickoff',
+            'state','statusText','scoreText','halfScoreText','homeScore','awayScore','gameGroupName','overtimeInfo'];
+          const finished=matches.filter(row=>Number(row.matchTypeValue)===0&&row.state==='finished')
+            .map(row=>Object.fromEntries(fields.map(key=>[key,row[key]])))
+            .sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+          if(!finished.length)throw Error('Qiulaile mirror has no finished fixtures');
+          writeFileSync(process.argv[2],JSON.stringify({matches:finished})+'\n');
+          JS
+            then
+              echo 'Fetched completed fixtures'
+            else
+              rm -f "$RUNNER_TEMP/finished.json"
+            fi
           fi
           for attempt in 1 2 3 4 5; do
             git fetch origin main
