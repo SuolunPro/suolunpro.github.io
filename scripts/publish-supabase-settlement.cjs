@@ -3,6 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {execFileSync}=require('node:child_process');
 const os=require('node:os');
+const {lotterySources}=require('../supabase/functions/ninety-settlement-compare-v1/lottery-results.ts');
 const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const start=html.indexOf('function independentSettlement('),end=html.indexOf('const verifiedScoreCache',start);
 if(start<0||end<start)throw Error('Missing settlement function');
@@ -86,7 +87,7 @@ function validateResults(day, matches, results) {
  for (const row of results.filter(x=>x.independent_verified === true)) {
   const m = matches.find(x=>String(x.match_no) === String(row.match_no));
   if (!m) continue;
-  if (row.source==='qiulaile_lottery_identity') {
+  if (['qiulaile_lottery_identity','sporttery_official'].includes(row.source)) {
    if (!calculate(m,row,day) || (m.settlement && (m.settlement.ft!==row.ft || m.settlement.ht!==row.ht)))
     blocked.add(String(row.match_no));
    continue;
@@ -127,9 +128,14 @@ function recoverFixtures(day, numbers) {
  }
 }
 async function main({saleDays=dates, fetchResults=fetch, source='supabase_independent',
- recoverPending=false, recover=recoverFixtures, now=Date.now()}={}){
+ recoverPending=false, recover=recoverFixtures, resolveLottery, now=Date.now()}={}){
+ if(recoverPending&&!resolveLottery){
+  const mirror=path.join(root,'data/engine4/qiulaile-finished.json');
+  const rows=fs.existsSync(mirror)?JSON.parse(fs.readFileSync(mirror,'utf8')).matches:[];
+  resolveLottery=lotterySources(fetch,rows);
+ }
  let written=0;
- const conflicts=[],missingVerified=[],pending=[],primaryErrors=[],recoveryErrors=[];
+ const conflicts=[],missingVerified=[],pending=[],primaryErrors=[],recoveryErrors=[],sourceIssues=[],deferred=[];
  for(const day of saleDays){
   const file=path.join(root,'data/engine4/sales',day+'.json');
   if(!fs.existsSync(file))continue;
@@ -154,15 +160,24 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
    const staged=new Set(audit.results.filter(row=>row.independent_verified===true).map(row=>row.match_no));
    const overdue=doc.matches.filter(m=>m.predicted_at && m.prediction?.status==='PREDICTED' && !m.settlement &&
     !staged.has(m.match_no) && !['OFFICIAL_VOID','OFFICIAL_CANCELLED'].includes(m.result_verification?.status) &&
-    now>=Date.parse(String(m.kickoff).replace(' ','T')+'+08:00')+3*3600000).map(m=>m.match_no);
+    now>=Date.parse(String(m.kickoff).replace(' ','T')+'+08:00')+2*3600000);
    try{
-    for(const row of recover(day,overdue)){
+    const remaining=[];
+    for(const match of overdue){
+     const {result,issues,deferred:status}=await resolveLottery(day,match);
+     if(issues.length)sourceIssues.push({sale_day:day,match_no:match.match_no,issues});
+     if(result) audit.results.push({...result,match_no:match.match_no,independent_verified:true,
+      calculated_at:new Date().toISOString()});
+     else if(status)deferred.push({sale_day:day,match_no:match.match_no,status});
+     else remaining.push(match.match_no);
+    }
+    for(const row of recover(day,remaining)){
      if(row.status==='VERIFIED' && row.independent_verified===true)
       audit.results.push({...row,source:'github_fotmob_independent'});
      else pending.push({sale_day:day,match_no:row.match_no,reason:row.reason});
     }
    }catch(error){
-    recoveryErrors.push({sale_day:day,matches:overdue,error:error.message});
+    recoveryErrors.push({sale_day:day,matches:overdue.map(m=>m.match_no),error:error.message});
    }
   }
   const blocked=validateResults(day,doc.matches,audit.results);
@@ -180,7 +195,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
    const settlement=calculate(m,x,day);
    if(!settlement)continue;
    m.settlement=settlement;
-   m.result_verification={status:'VERIFIED',checked_at:x.calculated_at,source:x.source==='github_fotmob_independent'?x.source:source};
+   m.result_verification={status:'VERIFIED',checked_at:x.calculated_at,source:x.source||source};
    updated++;
   }
   for(const x of audit.results){
@@ -216,12 +231,12 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
   }
   console.log(day,'newly published',updated,'verified staging rows',audit.results.length);
  }
- const receipt={written,conflicts,missingVerified,pending,primaryErrors,recoveryErrors,checked_at:new Date().toISOString()};
+ const receipt={written,conflicts,missingVerified,pending,primaryErrors,recoveryErrors,sourceIssues,deferred,checked_at:new Date().toISOString()};
  console.log(JSON.stringify(receipt));
  if(process.env.SETTLEMENT_RECEIPT)fs.writeFileSync(process.env.SETTLEMENT_RECEIPT,JSON.stringify(receipt,null,2)+'\n');
  for(const row of pending)console.warn('::warning::Overdue settlement '+row.sale_day+' '+row.match_no+' '+row.reason);
  for(const row of [...primaryErrors,...recoveryErrors])console.warn('::warning::Settlement source failure '+row.sale_day+' '+row.error);
- if(recoveryErrors.length)process.exitCode=2;
+ if(pending.length||recoveryErrors.length||conflicts.length)process.exitCode=2;
  if(missingVerified.length){console.error('::error::Verified settlements not published:',missingVerified.join(', '));process.exitCode=2;}
 }
 module.exports={validateResults,main};

@@ -9,6 +9,11 @@ Deno.serve(async(req:Request)=>{
  if(auth.error||auth.data!==true)return Response.json({ok:false,error:"UNAUTHORIZED"},{status:403});
  try{
  const now=Date.now();
+ // Optional provider-authorized gateway implementing the FotMob result schema.
+ const fotmobBase=Deno.env.get("FOTMOB_RESULTS_BASE_URL")||"https://www.fotmob.com";
+ const fotmobToken=Deno.env.get("FOTMOB_RESULTS_BEARER_TOKEN");
+ const fotmobHeaders:Record<string,string>={"User-Agent":"Mozilla/5.0","Accept":"application/json"};
+ if(fotmobToken&&Deno.env.get("FOTMOB_RESULTS_BASE_URL"))fotmobHeaders.Authorization="Bearer "+fotmobToken;
  const urls=["https://suolunpro.github.io/data/engine4/latest.json?v="+Math.floor(now/60000)];
  const today=new Date(now+8*3600000).toISOString().slice(0,10);
  for(let offset=0;offset<4;offset++){const day=new Date(Date.parse(today+"T00:00:00Z")-offset*86400000).toISOString().slice(0,10);urls.push("https://suolunpro.github.io/data/engine4/sales/"+day+".json?v="+Math.floor(now/60000))}
@@ -25,17 +30,16 @@ Deno.serve(async(req:Request)=>{
  }
  for(const day of older)urls.push("https://suolunpro.github.io/data/engine4/sales/"+day+".json?v="+Math.floor(now/60000));
  const docs:any[]=[];const seen=new Set<string>();const sourceErrors:any[]=[];
- for(const url of urls){try{const resp=await fetch(url,{signal:AbortSignal.timeout(8000)});if(!resp.ok){sourceErrors.push({url:url.split("/").pop(),status:resp.status});continue}const doc=await resp.json();if(!Array.isArray(doc.matches)||!/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(String(doc.sale_day||""))||seen.has(doc.sale_day))continue;if(url.includes("/sales/"))seen.add(doc.sale_day);const previous=docs.findIndex((d:any)=>d.sale_day===doc.sale_day);if(previous>=0)docs[previous]=doc;else docs.push(doc)}catch(e){sourceErrors.push({url:url.split("/").pop(),error:String(e).slice(0,80)})}}
+ for(const url of urls){try{const resp=await fetch(url,{signal:AbortSignal.timeout(8000)});if(!resp.ok){if(resp.status!==404||url.includes("/latest.json"))sourceErrors.push({url:url.split("/").pop(),status:resp.status});continue}const doc=await resp.json();if(!Array.isArray(doc.matches)||!/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(String(doc.sale_day||""))||seen.has(doc.sale_day))continue;if(url.includes("/sales/"))seen.add(doc.sale_day);const previous=docs.findIndex((d:any)=>d.sale_day===doc.sale_day);if(previous>=0)docs[previous]=doc;else docs.push(doc)}catch(e){sourceErrors.push({url:url.split("/").pop(),error:String(e).slice(0,80)})}}
  if(!docs.length)return Response.json({ok:false,error:"NO_VALID_SNAPSHOTS",source_errors:sourceErrors},{status:502});
  const work:any[]=[];
  for(const doc of docs){const due=doc.matches.filter((m:any)=>{const t=Date.parse(String(m.kickoff||"").replace(" ","T")+"+08:00");return Number.isFinite(t)&&t<now-7200000});
  const pending=due.filter((m:any)=>m.result_verification?.status!=="VERIFIED" && !m.settlement);
- const sample=pending;
+ const sample=pending.filter((m:any)=>m.prediction?.status==="PREDICTED" && !["OFFICIAL_VOID","OFFICIAL_CANCELLED"].includes(m.result_verification?.status));
  for(const m of sample){const h=held.get(doc.sale_day+"/"+m.match_no);if(h&&(["OFFICIAL_VOID","OFFICIAL_CANCELLED"].includes(h.status)||h.status==="POSTPONED"&&now-Date.parse(h.last_checked_at)<21600000))continue;work.push({m,doc});}
  }
  const sample=work;
  const due=work;const pending=work.filter(({m}:any)=>m.result_verification?.status!=="VERIFIED");
- const doc=docs[0];
  const results:any[]=[]; const auditErrors=[]; let auditWritten=0;
  for(const item of sample){ let {m,doc}=item;
   let id=Number(m.fotmob_match_id);
@@ -44,7 +48,7 @@ Deno.serve(async(req:Request)=>{
   if(!Number.isSafeInteger(id)||id<=0){
    try{
     const kickoff=Date.parse(String(m.kickoff||"").replace(" ","T")+"+08:00");
-    const aliases:Record<string,string[]>={"磐田喜悦":["jubilo iwata"],"RB大宫松鼠":["rb omiya ardija","omiya ardija"],"哥伦布":["columbus","columbus crew"],"哥伦布机员":["columbus","columbus crew"],"迈阿密国际":["inter miami","inter miami cf"],"莱切":["lecce"],"赫塔费":["getafe","getafe cf"],"赫塔菲":["getafe","getafe cf"]};
+    const aliases:Record<string,string[]>={"浦项制铁":["pohang steelers","fc pohang steelers"],"上海海港":["shanghai port","shanghai port fc"],"磐田喜悦":["jubilo iwata"],"RB大宫松鼠":["rb omiya ardija","omiya ardija"],"哥伦布":["columbus","columbus crew"],"哥伦布机员":["columbus","columbus crew"],"迈阿密国际":["inter miami","inter miami cf"],"莱切":["lecce"],"赫塔费":["getafe","getafe cf"],"赫塔菲":["getafe","getafe cf"]};
     const norm=(s:any)=>String(s||'').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
     const homeNames=(aliases[String(m.home)]||[String(m.home||"")]).map(norm);
     const awayNames=(aliases[String(m.away)]||[String(m.away||"")]).map(norm);
@@ -53,7 +57,7 @@ Deno.serve(async(req:Request)=>{
      const day=new Date(kickoff);
      for(const delta of [-1,0,1]){
       const date=new Date(day.getTime()+delta*86400000).toISOString().slice(0,10).replace(/-/g,"");
-      let resp:Response|null=null;let endpoint=""; for(const path of ["/api/data/matches?date="]){try{const x=await fetch("https://www.fotmob.com"+path+date,{signal:AbortSignal.timeout(8000),headers:{"User-Agent":"Mozilla/5.0"}});resolveDiagnostics.push({date,path,http:x.status});if(x.ok){resp=x;endpoint=path;break}}catch(e){resolveDiagnostics.push({date,path,error:String(e).slice(0,100)})}} if(!resp)continue;
+      let resp:Response|null=null;let endpoint=""; for(const path of ["/api/data/matches?date="]){try{const x=await fetch(new URL(path+date,fotmobBase),{signal:AbortSignal.timeout(8000),headers:fotmobHeaders,redirect:"error"});resolveDiagnostics.push({date,path,http:x.status});if(x.ok){resp=x;endpoint=path;break}}catch(e){resolveDiagnostics.push({date,path,error:String(e).slice(0,100)})}} if(!resp)continue;
       const payload=await resp.json();resolveDiagnostics.push({date,endpoint,leagues:Array.isArray(payload.leagues)?payload.leagues.length:0});
       for(const league of payload.leagues||[])for(const f of league.matches||[]){
        if(/omiya|iwata|大宮|磐田|columbus|miami/i.test(String(f.home?.name||"")+" "+String(f.away?.name||"")))resolveDiagnostics.push({fixture:f.id,home:f.home?.name,away:f.away?.name,home_id:f.home?.id,away_id:f.away?.id,utc:f.status?.utcTime,league:league.name,checks:{home:homeNames.includes(norm(f.home?.name)),away:awayNames.includes(norm(f.away?.name)),time_diff_ms:Date.parse(String(f.status?.utcTime||""))-kickoff,home_id_match:!m.fotmob_home_team_id||Number(m.fotmob_home_team_id)===Number(f.home?.id),away_id_match:!m.fotmob_away_team_id||Number(m.fotmob_away_team_id)===Number(f.away?.id)},expected:{homeNames,awayNames,kickoff}});
@@ -69,13 +73,13 @@ Deno.serve(async(req:Request)=>{
       }
      }
     }
-    if(candidates.size!==1){results.push({match_no:m.match_no,status:candidates.size>1?"FIXTURE_AMBIGUOUS":"NO_FOTMOB_ID",candidate_count:candidates.size,resolve_diagnostics:resolveDiagnostics});continue}
+    if(candidates.size!==1){results.push({match_no:m.match_no,status:candidates.size>1?"FIXTURE_AMBIGUOUS":resolveDiagnostics.some(d=>d.http===401||d.http===403)?"FOTMOB_AUTH_FAILED":"NO_FOTMOB_ID",missing_fotmob_id:true,candidate_count:candidates.size,resolve_diagnostics:resolveDiagnostics});continue}
     const found=[...candidates.entries()][0];id=found[0];
     m={...m,fotmob_match_id:id,fotmob_home_team_id:found[1].home,fotmob_away_team_id:found[1].away};
    }catch(e){results.push({match_no:m.match_no,status:"FIXTURE_RESOLVE_FAILED",detail:String(e).slice(0,140)});continue}
   }
   try{
-   const r=await fetch("https://www.fotmob.com/api/data/matchDetails?matchId="+id,{signal:AbortSignal.timeout(10000),headers:{"User-Agent":"Mozilla/5.0"}});
+   const r=await fetch(new URL("/api/data/matchDetails?matchId="+id,fotmobBase),{signal:AbortSignal.timeout(10000),headers:fotmobHeaders,redirect:"error"});
    if(!r.ok){results.push({match_no:m.match_no,status:"HTTP_"+r.status});continue}
    const d=await r.json(),h=d.header||{},teams=h.teams||{},status=h.status||{};
    const home=teams.home||teams[0],away=teams.away||teams[1];
@@ -97,14 +101,6 @@ Deno.serve(async(req:Request)=>{
    }
   }catch(e){results.push({match_no:m.match_no,status:"FETCH_ERROR",detail:String(e)})}
  }
- // Keep a durable per-match retry trail. A failed or unfinished fixture stays eligible on the next run.
- for(let i=0;i<sample.length;i++){
-  const {m,doc}=sample[i],result=results[i]||{status:"UNKNOWN"};
-  const existing=await sb.schema("ninety_core").from("engine4_result_attempts").select("attempts").eq("sale_day",doc.sale_day).eq("match_no",String(m.match_no)).maybeSingle();
-  if(existing.error){auditErrors.push({match_no:m.match_no,error:"ATTEMPT_READ: "+existing.error.message});continue}
-  const saved=await sb.schema("ninety_core").from("engine4_result_attempts").upsert({sale_day:doc.sale_day,match_no:String(m.match_no),fotmob_match_id:Number(m.fotmob_match_id)||null,status:String(result.status),detail:result,attempts:(existing.data?.attempts||0)+1,last_checked_at:new Date().toISOString()},{onConflict:"sale_day,match_no"});
-  if(saved.error)auditErrors.push({match_no:m.match_no,error:"ATTEMPT_WRITE: "+saved.error.message});
- }
  let independentRun:any=[];
  if(sample.length>0){
   for(const saleDay of [...new Set(sample.map(({doc}:any)=>doc.sale_day))]){
@@ -112,10 +108,36 @@ Deno.serve(async(req:Request)=>{
     const u=Deno.env.get("SUPABASE_URL")+"/functions/v1/ninety-settlement-compare-v1";
     const resp=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json","Authorization":req.headers.get("Authorization")||"","apikey":req.headers.get("apikey")||"","x-ninety-collector-token":req.headers.get("x-ninety-collector-token")||""},body:JSON.stringify({sale_day:saleDay,independent:true}),signal:AbortSignal.timeout(20000)});
     const payload=await resp.json().catch(()=>({}));
-    independentRun.push({sale_day:saleDay,http_status:resp.status,ok:payload.ok===true,results:(payload.results||[]).map((r:any)=>({match_no:r.match_no,status:r.status}))});
+    independentRun.push({sale_day:saleDay,http_status:resp.status,ok:resp.ok&&payload.ok===true,results:(payload.results||[]).map((r:any)=>({match_no:r.match_no,status:r.status,source:r.source,issues:r.issues,error:r.error}))});
    }catch(e){independentRun.push({sale_day:saleDay,ok:false,error:String(e).slice(0,180)})}
   }
  }
- return Response.json({ok:true,mode:"automatic_settlement_verification",sale_days:docs.map((d:any)=>d.sale_day),total:docs.reduce((n:number,d:any)=>n+d.matches.length,0),due:due.length,pending:pending.length,checked:results.length,audit_written:auditWritten,audit_errors:auditErrors,independent_run:independentRun,results,checked_at:new Date().toISOString(),note:"Verification and settlement staging; website publication is downstream."});
+ // Keep a durable per-match retry trail. A failed or unfinished fixture stays eligible on the next run.
+ for(let i=0;i<sample.length;i++){
+  const {m,doc}=sample[i],result=results[i]||{status:"UNKNOWN"};
+  const independent=independentRun.find((run:any)=>run.sale_day===doc.sale_day);
+  const staged=independent?.results?.find((row:any)=>String(row.match_no)===String(m.match_no)&&row.status==="INDEPENDENT_STAGED");
+  const deferred=independent?.results?.some((row:any)=>String(row.match_no)===String(m.match_no)&&row.status==="POSTPONED");
+  const status=staged?"VERIFIED_UNPUBLISHED":deferred?"POSTPONED":String(result.status);
+  if(deferred&&!staged)result.status="POSTPONED";
+  result.sale_day=doc.sale_day;
+  const existing=await sb.schema("ninety_core").from("engine4_result_attempts").select("attempts").eq("sale_day",doc.sale_day).eq("match_no",String(m.match_no)).maybeSingle();
+  if(existing.error){auditErrors.push({match_no:m.match_no,error:"ATTEMPT_READ: "+existing.error.message});continue}
+  const saved=await sb.schema("ninety_core").from("engine4_result_attempts").upsert({sale_day:doc.sale_day,match_no:String(m.match_no),fotmob_match_id:Number(m.fotmob_match_id)||null,status,detail:{...result,independent:independent?.results?.filter((row:any)=>String(row.match_no)===String(m.match_no)),independent_error:independent?.ok===false?independent.error||independent.http_status:undefined},attempts:(existing.data?.attempts||0)+1,last_checked_at:new Date().toISOString()},{onConflict:"sale_day,match_no"});
+  if(saved.error)auditErrors.push({match_no:m.match_no,error:"ATTEMPT_WRITE: "+saved.error.message});
+ }
+ const staged=new Set(independentRun.flatMap((run:any)=>(run.results||[])
+  .filter((row:any)=>row.status==="INDEPENDENT_STAGED")
+  .map((row:any)=>run.sale_day+"/"+row.match_no)));
+ const deferred=new Set(results.filter(r=>r.status==="POSTPONED").map(r=>r.sale_day+"/"+r.match_no));
+ const unresolved=sample.filter(({m,doc}:any)=>!staged.has(doc.sale_day+"/"+m.match_no)&&!deferred.has(doc.sale_day+"/"+m.match_no))
+  .map(({m,doc}:any)=>({sale_day:doc.sale_day,match_no:m.match_no,
+   status:results.find(r=>r.sale_day===doc.sale_day&&r.match_no===m.match_no)?.status||"UNKNOWN"}));
+ const ok=unresolved.length===0&&auditErrors.length===0&&sourceErrors.length===0;
+ return Response.json({ok,mode:"automatic_settlement_verification",sale_days:docs.map((d:any)=>d.sale_day),
+  total:docs.reduce((n:number,d:any)=>n+d.matches.length,0),due:due.length,pending:pending.length,
+  checked:results.length,verified_staging:staged.size,deferred:[...deferred],unresolved,audit_written:auditWritten,
+  audit_errors:auditErrors,source_errors:sourceErrors,independent_run:independentRun,results,
+  checked_at:new Date().toISOString()},{status:ok?200:503});
  }catch(e){return Response.json({ok:false,error:String(e)},{status:502})}
 });

@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.95.0";
-import { findQiulaileFixture, QIULAILE_URL } from "./qiulaile-fixture.ts";
+import { lotterySources } from "./lottery-results.ts";
 const out=(a:number,b:number)=>a>b?"胜":a===b?"平":"负";
 Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return Response.json({ok:false,error:"POST_REQUIRED"},{status:405});
@@ -29,41 +29,21 @@ Deno.serve(async(req:Request)=>{
    Date.now()>=Date.parse(String(m.kickoff).replace(" ","T")+"+08:00")+7200000 &&
    (probe||!evidence.some((e:any)=>String(e.match_no)===String(m.match_no))));
   if(pending.length){
-   try{
-   const url=QIULAILE_URL;
-   const mirror="https://suolunpro.github.io/data/engine4/qiulaile-finished.json?v="+Math.floor(Date.now()/60000);
-   let mirrored:Promise<any[]>|undefined;
-   async function read(endpoint:string,timeout:number){
-    const feed=await fetch(endpoint,{headers:{'User-Agent':'Mozilla/5.0','accept':'application/json'},signal:AbortSignal.timeout(timeout)});
-    if(!feed.ok)throw Error("QIULAILE_HTTP_"+feed.status);
-    const data=await feed.json();
-    if(!Array.isArray(data.matches))throw Error("QIULAILE_BAD_FEED");
-    return data.matches;
-   }
-   let directUnavailable=false;
-   const rows=await read(url,5000).catch(()=>{directUnavailable=true;return []});
-   const readMirror=()=>mirrored??=read(mirror,8000).catch(error=>{
-    if(directUnavailable)throw error;
-    return [];
-   });
-
-   for(const m of pending){
-    const matched=findQiulaileFixture(day,m,rows)??findQiulaileFixture(day,m,rows,await readMirror());
-    const f=matched?.fixture as any;
-    const score=/^(\d+):(\d+) \((\d+):(\d+)\)$/.exec(f?.scoreText||"");
-    if(!f||f.state!=="finished"||f.statusText!=="完"||!score ||
-     Number(score[1])!==f.homeScore||Number(score[2])!==f.awayScore||
-     f.halfScoreText!=="半 "+score[3]+":"+score[4] ||
-     Number(score[3])>Number(score[1])||Number(score[4])>Number(score[2])||
-     /杯|淘汰|附加|季后|决赛|美职业/.test(m.league) ||
-     !/联|甲|乙|超|英冠|德丙/.test(m.league)){
-     results.push({match_no:m.match_no,status:"QIULAILE_UNCONFIRMED"});continue;
+   const resolve = lotterySources();
+   for (const m of pending) {
+    const { result, issues, deferred } = await resolve(day, m, probe);
+    if (!result) {
+     results.push({match_no:m.match_no,status:deferred||"LOTTERY_UNCONFIRMED",issues});
+     continue;
     }
-    if(probe){results.push({match_no:m.match_no,status:'QIULAILE_VERIFIED',transport:matched?.fromMirror?'github_mirror':'direct',identity_method:matched?.identity?'sale_day_number':'source_id',id:f.id,ft:score[1]+':'+score[2],ht:score[3]+':'+score[4]});continue}
-    evidence.push({match_no:m.match_no,qiulaile_id:String(f.id),fixture_identity:matched?.identity??null,identity_verified:true,
-     audit_status:"VERIFIED_UNPUBLISHED",fotmob_ft:score[1]+":"+score[2],fotmob_ht:score[3]+":"+score[4]});
+    if (probe) {
+     results.push({match_no:m.match_no,status:"QIULAILE_VERIFIED",transport:result.transport,
+      identity_method:result.fixture_identity?"sale_day_number":"source_id",id:result.qiulaile_id,ft:result.ft,ht:result.ht});
+     continue;
+    }
+    evidence.push({match_no:m.match_no,...result,identity_verified:true,
+     audit_status:"VERIFIED_UNPUBLISHED",fotmob_ft:result.ft,fotmob_ht:result.ht});
    }
-   }catch(err){results.push({status:'QIULAILE_FETCH_FAILED',error:String(err)})}
   }
  }
  if(probe)return Response.json({ok:true,results});
@@ -71,7 +51,7 @@ Deno.serve(async(req:Request)=>{
   if(!e.identity_verified||!e.fotmob_ht||!e.fotmob_ft)continue;
   const m=ms.find((x:any)=>String(x.match_no)===String(e.match_no));
   if(!m){results.push({match_no:e.match_no,status:"MISSING_SNAPSHOT"});continue}
-  if(!e.qiulaile_id&&((m.fotmob_match_id!=null&&Number(m.fotmob_match_id)!==Number(e.fotmob_match_id))||(m.fotmob_match_id==null&&(!Number.isSafeInteger(Number(e.fotmob_match_id))||Number(e.fotmob_match_id)<=0||!e.identity_verified)))){results.push({match_no:e.match_no,status:"ID_CONFLICT"});continue}
+  if(!e.source&&!e.qiulaile_id&&((m.fotmob_match_id!=null&&Number(m.fotmob_match_id)!==Number(e.fotmob_match_id))||(m.fotmob_match_id==null&&(!Number.isSafeInteger(Number(e.fotmob_match_id))||Number(e.fotmob_match_id)<=0||!e.identity_verified)))){results.push({match_no:e.match_no,status:"ID_CONFLICT"});continue}
   const ft=String(e.fotmob_ft).split(":").map(Number),ht=String(e.fotmob_ht).split(":").map(Number);
   if(ft.length!==2||ht.length!==2||ft.some((v:number)=>!Number.isInteger(v)||v<0)||ht.some((v:number)=>!Number.isInteger(v)||v<0)||ht[0]>ft[0]||ht[1]>ft[1]){results.push({match_no:e.match_no,status:"BAD_SCORE"});continue}
   const sp=out(ft[0],ft[1]),hs=out(ht[0],ht[1])+"-"+sp,score=ft.join(":"),total=ft[0]+ft[1],goals=total>=7?"7+":total;
@@ -106,9 +86,9 @@ Deno.serve(async(req:Request)=>{
    const safe=Number.isFinite(ko)&&Number.isFinite(pred)&&pred<ko&&Date.now()>=ko+7200000&&
     (e.audit_status==="VERIFIED_UNPUBLISHED"&&!m.settlement||e.audit_status==="MATCHES_PUBLISHED"&&!!m.settlement&&m.settlement.ht===e.fotmob_ht&&m.settlement.ft===e.fotmob_ft&&diff.length===0&&!moduleDiff);
    if(safe){
-    const write=await sb.schema("ninety_core").from("engine4_settlement_staging").upsert({sale_day:day,match_no:String(e.match_no),fotmob_match_id:e.qiulaile_id?null:Number(e.fotmob_match_id),qiulaile_id:e.qiulaile_id||null,source:e.fixture_identity?'qiulaile_lottery_identity':e.qiulaile_id?'qiulaile_frozen_fixture':'supabase_verified_audit',fixture_identity:e.fixture_identity??null,ht:e.fotmob_ht,ft:e.fotmob_ft,hits,module_results,independent_verified:true,published_settlement_present:!!m.settlement,compared_to_published:!!m.settlement,discrepancies:[]},{onConflict:"sale_day,match_no",ignoreDuplicates:true});
+    const write=await sb.schema("ninety_core").from("engine4_settlement_staging").upsert({sale_day:day,match_no:String(e.match_no),fotmob_match_id:e.source?null:Number(e.fotmob_match_id),qiulaile_id:e.qiulaile_id||null,source:e.source||"supabase_verified_audit",fixture_identity:e.fixture_identity??null,ht:e.fotmob_ht,ft:e.fotmob_ft,hits,module_results,independent_verified:true,published_settlement_present:!!m.settlement,compared_to_published:!!m.settlement,discrepancies:[]},{onConflict:"sale_day,match_no",ignoreDuplicates:true});
     if(write.error){results.push({match_no:e.match_no,status:"INDEPENDENT_WRITE_FAILED",error:write.error.code});continue;}
-    results.push({match_no:e.match_no,status:"INDEPENDENT_STAGED",ht:e.fotmob_ht,ft:e.fotmob_ft,published:!!m.settlement,hit_fields:Object.keys(hits).length,module_fields:Object.keys(module_results).length,module_parity:!moduleDiff});continue;
+    results.push({match_no:e.match_no,status:"INDEPENDENT_STAGED",source:e.source||"supabase_verified_audit",ht:e.fotmob_ht,ft:e.fotmob_ft,published:!!m.settlement,hit_fields:Object.keys(hits).length,module_fields:Object.keys(module_results).length,module_parity:!moduleDiff});continue;
    }
   }
   results.push({match_no:e.match_no,status:diff.length||moduleDiff?"MISMATCH":"MATCH",ht:e.fotmob_ht,ft:e.fotmob_ft,compared:Object.keys(hits).length,module_parity:!moduleDiff,differences:diff.map(k=>({field:k,computed:hits[k],published:old[k]})),has_published_settlement:!!m.settlement,staging_eligible:!!(stage&&diff.length===0&&m.settlement?.ft===e.fotmob_ft&&m.settlement?.ht===e.fotmob_ht)});

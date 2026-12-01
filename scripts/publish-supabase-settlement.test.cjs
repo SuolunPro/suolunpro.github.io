@@ -99,3 +99,67 @@ test('mirror can fill a missing slot but cannot settle a conflicting direct slot
  assert.equal(findQiulaileFixture(crossedDay,frozen004,[{...source004,away:'莱切'}],[source004]),null);
  assert.equal(findQiulaileFixture(crossedDay,frozen004,[source004,source004],[source004]),null);
 });
+
+const {lotterySources,qiulaileResult,sportteryResult}=require('../supabase/functions/ninety-settlement-compare-v1/lottery-results.ts');
+const asiaDay='2026-12-01';
+const asiaMatch={match_no:'001',source_id:'503068897',source_url:'https://qiulaile.vip/api/matches?matchType=0&mode=full',
+ home:'浦项制铁',away:'上海海港',league:'亚冠精英',kickoff:asiaDay+' 18:00'};
+const asiaResult={id:'503068897',matchTypeValue:0,displayNo:'周二 001',dayLabel:'2026 - 12 - 01 周二',
+ home:asiaMatch.home,away:asiaMatch.away,league:asiaMatch.league,kickoff:'18:00',state:'finished',
+ statusText:'完',scoreText:'2:1 (2:0)',halfScoreText:'半 2:0',homeScore:2,awayScore:1,gameGroupName:'A组'};
+const officialResult={matchId:2043181,matchNumStr:'周二001',matchDate:asiaDay,matchTime:'18:00:00',
+ homeTeam:asiaMatch.home,awayTeam:asiaMatch.away,matchResultStatus:2,sectionsNo999:'2:1',sectionsNo1:'2:0'};
+
+test('Qiulaile verifies league-stage matches and rejects extra time, missing phase and identity conflicts',()=>{
+ assert.equal(qiulaileResult(asiaDay,asiaMatch,[asiaResult]).ft,'2:1');
+ assert.equal(qiulaileResult(asiaDay,asiaMatch,[{...asiaResult,overtimeInfo:'加时'}]),null);
+ assert.equal(qiulaileResult(asiaDay,asiaMatch,[{...asiaResult,gameGroupName:''}]),null);
+ assert.equal(qiulaileResult(asiaDay,asiaMatch,[{...asiaResult,away:'上海申花'}]),null);
+ const fallback={...asiaMatch,source_id:'sale-board:'+asiaDay+':001'};
+ assert.equal(qiulaileResult(asiaDay,fallback,[asiaResult]).source,'qiulaile_lottery_identity');
+});
+
+test('official results require unique teams, kickoff and lottery date/number',()=>{
+ assert.equal(sportteryResult(asiaDay,asiaMatch,[officialResult]).ht,'2:0');
+ for(const rows of [[officialResult,officialResult],[{...officialResult,matchResultStatus:0}],
+  [{...officialResult,matchTime:'18:15'}],[{...officialResult,matchNumStr:'周三001'}],
+  [{...officialResult,sectionsNo1:'3:0'}]]){
+  assert.equal(sportteryResult(asiaDay,asiaMatch,rows),null);
+ }
+ const crossDay={...asiaMatch,kickoff:'2026-12-02 01:00'};
+ assert.equal(sportteryResult(asiaDay,crossDay,[{...officialResult,matchDate:'2026-12-02',matchTime:'01:00'}]).ft,'2:1');
+});
+
+test('official feed recovers when both Qiulaile transports fail, failure reports remain actionable',async()=>{
+ const calls=[];
+ const fetcher=async url=>{
+  calls.push(url);
+  return url.includes('sporttery.cn')?Response.json({errorCode:'0',value:{matchResult:[officialResult]}}):
+   new Response(null,{status:503});
+ };
+ const recovered=await lotterySources(fetcher)(asiaDay,asiaMatch);
+ assert.equal(recovered.result.source,'sporttery_official');
+ assert.deepEqual(recovered.issues,['QIULAILE_HTTP_503','QIULAILE_HTTP_503','QIULAILE_UNCONFIRMED']);
+ assert.equal(calls.length,3);
+ const down=await lotterySources(async()=>new Response(null,{status:401}))(asiaDay,asiaMatch);
+ assert.equal(down.result,null);
+ assert.ok(down.issues.includes('SPORTTERY_HTTP_401'));
+});
+
+test('Qiulaile recovery does not depend on FotMob or Sporttery being reachable',async()=>{
+ const calls=[];
+ const found=await lotterySources(async url=>{
+  calls.push(url);
+  return Response.json({matches:[asiaResult]});
+ })(asiaDay,asiaMatch);
+ assert.equal(found.result.source,'qiulaile_frozen_fixture');
+ assert.deepEqual(found.issues,[]);
+ assert.equal(calls.length,1);
+});
+
+test('a directly identified postponement is deferred without recording a score',async()=>{
+ const response={matches:[{...asiaResult,state:'upcoming',statusText:'推迟',scoreText:'0:0 (0:0)'}]};
+ const check=await lotterySources(async()=>Response.json(response))(asiaDay,asiaMatch);
+ assert.equal(check.result,null);
+ assert.equal(check.deferred,'POSTPONED');
+});

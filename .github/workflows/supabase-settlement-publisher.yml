@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/publish-supabase-settlement.cjs'
+      - 'supabase/functions/ninety-settlement-compare-v1/**'
       - 'scripts/publish-supabase-settlement.test.cjs'
       - 'scripts/build-rolling-hit-rates.cjs'
       - 'data/engine4/rolling-hit-rates-frozen.json'
@@ -64,7 +65,7 @@ jobs:
           git config user.email 'actions@users.noreply.github.com'
           if [[ -n "$RECOVERY_DAY$RECOVERY_MATCHES" ]]; then
             [[ "$GITHUB_REF" == refs/heads/main && -n "$RECOVERY_DAY" && -n "$RECOVERY_MATCHES" ]]
-          elif curl --fail --silent --show-error --location --max-time 18 'https://qiulaile.vip/api/matches?matchType=0&mode=full' | jq -ce '{matches: [.matches[] | select(.matchTypeValue==0 and .state=="finished") | {id,matchTypeValue,home,away,league,dayLabel,displayNo,kickoff,state,statusText,scoreText,halfScoreText,homeScore,awayScore}] | sort_by(.id)} | select(.matches|length>0)' > "$RUNNER_TEMP/finished.json"; then
+          elif curl --fail --silent --show-error --location --max-time 18 'https://qiulaile.vip/api/matches?matchType=0&mode=full' | jq -ce '{matches: [.matches[] | select(.matchTypeValue==0 and .state=="finished") | {id,matchTypeValue,home,away,league,dayLabel,displayNo,kickoff,state,statusText,scoreText,halfScoreText,homeScore,awayScore,gameGroupName,overtimeInfo}] | sort_by(.id)} | select(.matches|length>0)' > "$RUNNER_TEMP/finished.json"; then
             echo 'Fetched completed fixtures'
           else
             rm -f "$RUNNER_TEMP/finished.json"

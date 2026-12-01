@@ -1,0 +1,103 @@
+import { findQiulaileFixture, QIULAILE_URL } from "./qiulaile-fixture.ts";
+
+const SPORTTERY_URL = "https://webapi.sporttery.cn/gateway/jc/football/getMatchResultV1.qry";
+const MIRROR_URL = "https://suolunpro.github.io/data/engine4/qiulaile-finished.json";
+const score = (value: unknown) => /^\s*(\d{1,2})\s*[:-]\s*(\d{1,2})\s*$/.exec(String(value ?? ""));
+const label = (value: unknown) => String(value ?? "").normalize("NFKC").replace(/\s/g, "");
+const team = (value: unknown) => label(value).replace(/^赫塔费$/, "赫塔菲");
+
+function scores(ft: string, ht: string) {
+  const f = score(ft), h = score(ht);
+  if (!f || !h || +h[1] > +f[1] || +h[2] > +f[2]) return null;
+  return { ft: +f[1] + ":" + +f[2], ht: +h[1] + ":" + +h[2] };
+}
+
+export function qiulaileResult(day: string, match: any, rows: any[], mirror: any[] = []) {
+  const matched = findQiulaileFixture(day, match, rows, mirror);
+  if (!matched) return null;
+  const f = matched.fixture as any;
+  const s = /^(\d+:\d+) \((\d+:\d+)\)$/.exec(f.scoreText || "");
+  const groupStage = match.league === "亚冠精英" && /^[A-H]组$/.test(label(f.gameGroupName));
+  const regularLeague = !/杯|淘汰|附加|季后|决赛|美职业/.test(match.league) && /联|甲|乙|超|英冠|德丙/.test(match.league);
+  if (!s || f.state !== "finished" || f.statusText !== "完" || f.overtimeInfo ||
+      (!groupStage && !regularLeague) || s[1] !== f.homeScore + ":" + f.awayScore ||
+      f.halfScoreText !== "半 " + s[2]) return null;
+  const result = scores(s[1], s[2]);
+  if (!result) return null;
+  return { ...result, qiulaile_id: String(f.id), fixture_identity: matched.identity,
+    source: matched.identity ? "qiulaile_lottery_identity" : "qiulaile_frozen_fixture",
+    transport: matched.fromMirror ? "github_mirror" : "direct" };
+}
+
+export function sportteryResult(day: string, match: any, rows: any[]) {
+  if (!/^20\d{2}-\d{2}-\d{2}$/.test(day) || !/^\d{3}$/.test(match.match_no) ||
+      !/^20\d{2}-\d{2}-\d{2} \d{2}:\d{2}$/.test(match.kickoff || "")) return null;
+  const date = new Date(day + "T00:00:00Z");
+  if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== day) return null;
+  const displayNo = "周" + "日一二三四五六"[date.getUTCDay()] + match.match_no;
+  const datePart = match.kickoff.slice(0, 10);
+  const next = new Date(+date + 86400000).toISOString().slice(0, 10);
+  if (datePart !== day && datePart !== next) return null;
+  const candidates = rows.filter(row => label(row.matchNumStr) === displayNo &&
+    [row.homeTeam, row.allHomeTeam].some(name => team(name) === team(match.home) && team(name)) &&
+    [row.awayTeam, row.allAwayTeam].some(name => team(name) === team(match.away) && team(name)) &&
+    String(row.matchDate || "").slice(0, 10) === datePart &&
+    (row.matchTime ? String(row.matchTime).slice(0, 5) : String(row.matchDate).slice(11, 16)) === match.kickoff.slice(11));
+  if (candidates.length !== 1) return null;
+  const [row] = candidates;
+  if (String(row.matchResultStatus) !== "2" || !/^[1-9]\d*$/.test(String(row.matchId))) return null;
+  const result = scores(row.sectionsNo999, row.sectionsNo1);
+  if (!result) return null;
+  return { ...result, source: "sporttery_official", qiulaile_id: null,
+    fixture_identity: { sale_day: day, match_no: match.match_no, sporttery_match_id: String(row.matchId),
+      source_id: match.source_id ?? null, source_url: match.source_url ?? null, home: match.home,
+      away: match.away, league: match.league, kickoff: match.kickoff }, transport: "direct" };
+}
+
+export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[] = []) {
+  async function read(url: string, source: string, timeout: number) {
+    const response = await fetcher(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(timeout) });
+    if (!response.ok) throw Error(source + "_HTTP_" + response.status);
+    return await response.json();
+  }
+
+  const qiulaile = (url: string) => read(url, "QIULAILE", 5000).then(data => {
+    if (!Array.isArray(data.matches)) throw Error("QIULAILE_BAD_FEED");
+    return data.matches;
+  });
+  let direct: Promise<any[]> | undefined, mirror: Promise<any[]> | undefined;
+  const official = new Map<string, Promise<any[]>>();
+  return async (day: string, match: any, qiulaileOnly = false) => {
+    const issues: string[] = [];
+    const safe = (request: Promise<any[]>) => request.catch(error => {
+      issues.push(String(error?.message || error).slice(0, 160));
+      return [];
+    });
+    const rows = await safe(direct ??= qiulaile(QIULAILE_URL));
+    let result = qiulaileResult(day, match, rows);
+    if (!result) {
+      const copies = cachedMirror.length ? cachedMirror : await safe(mirror ??= qiulaile(MIRROR_URL));
+      result = qiulaileResult(day, match, rows, copies);
+    }
+    if (result) return { result, issues };
+    const directFixture = findQiulaileFixture(day, match, rows)?.fixture as any;
+    if (directFixture && /^(推迟|延期)$/.test(label(directFixture.statusText))) {
+      return { result: null, issues, deferred: "POSTPONED" };
+    }
+    issues.push("QIULAILE_UNCONFIRMED");
+    if (qiulaileOnly) return { result: null, issues };
+    if (!official.has(day)) {
+      const next = new Date(Date.parse(day + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
+      const query = new URLSearchParams({ matchPage: "1", matchBeginDate: day, matchEndDate: next,
+        leagueId: "", pageSize: "200", pageNo: "1", isFix: "0", pcOrWap: "1" });
+      official.set(day, read(SPORTTERY_URL + "?" + query, "SPORTTERY", 7000).then(data => {
+        if (String(data.errorCode) !== "0" || !Array.isArray(data.value?.matchResult)) throw Error("SPORTTERY_BAD_FEED");
+        return data.value.matchResult;
+      }));
+    }
+    const officialRows = await safe(official.get(day)!);
+    const officialResult = sportteryResult(day, match, officialRows);
+    if (!officialResult) issues.push("SPORTTERY_UNCONFIRMED");
+    return { result: officialResult, issues };
+  };
+}
