@@ -61,8 +61,44 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
     return await response.json();
   }
 
-  const qiulaile = (url: string) => read(url, "QIULAILE", 5000).then(data => {
-    if (!Array.isArray(data.matches)) throw Error("QIULAILE_BAD_FEED");
+  async function directQiulaile() {
+    const deadline = performance.now() + 9000;
+    for (let attempt = 1; ; attempt++) {
+      const start = performance.now();
+      const signal = AbortSignal.timeout(Math.max(1, Math.floor(deadline - start)));
+      let status: number | null = null;
+      let phase = "headers";
+      try {
+        const response = await fetcher(QIULAILE_URL, {
+          headers: { accept: "application/json" }, signal,
+        });
+        status = response.status;
+        if (!response.ok) {
+          await response.body?.cancel();
+          throw Error("QIULAILE_DIRECT_HTTP_" + status);
+        }
+        phase = "body";
+        const data = await response.json();
+        phase = "validation";
+        if (!Array.isArray(data?.matches)) throw Error("QIULAILE_DIRECT_BAD_FEED");
+        console.info(JSON.stringify({ event: "qiulaile_direct", attempt, status,
+          elapsed_ms: Math.round(performance.now() - start), rows: data.matches.length }));
+        return data.matches;
+      } catch (error) {
+        const cause = signal.aborted ? "TIMEOUT" : error instanceof TypeError ? "NETWORK" :
+          (error instanceof Error && error.message.startsWith("QIULAILE_DIRECT_"))
+            ? error.message.slice("QIULAILE_DIRECT_".length) : "INVALID_RESPONSE";
+        console.warn(JSON.stringify({ event: "qiulaile_direct", attempt, status, phase, cause,
+          elapsed_ms: Math.round(performance.now() - start) }));
+        if (attempt !== 1 || !["NETWORK", "HTTP_502", "HTTP_503", "HTTP_504"].includes(cause) ||
+            deadline - performance.now() < 2000) throw Error("QIULAILE_DIRECT_" + cause);
+        await new Promise(resolve => setTimeout(resolve, 500 + Math.floor(Math.random() * 250)));
+      }
+    }
+  }
+
+  const qiulaileMirror = () => read(MIRROR_URL, "QIULAILE_MIRROR", 5000).then(data => {
+    if (!Array.isArray(data?.matches)) throw Error("QIULAILE_MIRROR_BAD_FEED");
     return data.matches;
   });
   let direct: Promise<any[]> | undefined, mirror: Promise<any[]> | undefined;
@@ -73,11 +109,11 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
       issues.push(String(error?.message || error).slice(0, 160));
       return [];
     });
-    const rows = await safe(direct ??= qiulaile(QIULAILE_URL));
+    const rows = await safe(direct ??= directQiulaile());
     let copies: any[] = [];
     let result = qiulaileResult(day, match, rows);
     if (!result) {
-      copies = cachedMirror.length ? cachedMirror : await safe(mirror ??= qiulaile(MIRROR_URL));
+      copies = cachedMirror.length ? cachedMirror : await safe(mirror ??= qiulaileMirror());
       result = qiulaileResult(day, match, rows, copies);
     }
     if (result) return { result, issues };

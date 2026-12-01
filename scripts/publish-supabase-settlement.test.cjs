@@ -139,8 +139,9 @@ test('official feed recovers when both Qiulaile transports fail, failure reports
  };
  const recovered=await lotterySources(fetcher)(asiaDay,asiaMatch);
  assert.equal(recovered.result.source,'sporttery_official');
- assert.deepEqual(recovered.issues,['QIULAILE_HTTP_503','QIULAILE_HTTP_503','QIULAILE_UNCONFIRMED']);
- assert.equal(calls.length,3);
+ assert.deepEqual(recovered.issues,['QIULAILE_DIRECT_HTTP_503','QIULAILE_MIRROR_HTTP_503','QIULAILE_UNCONFIRMED']);
+ assert.equal(calls.length,4);
+ assert.equal(calls[0],calls[1]);
  const down=await lotterySources(async()=>new Response(null,{status:401}))(asiaDay,asiaMatch);
  assert.equal(down.result,null);
  assert.ok(down.issues.includes('SPORTTERY_HTTP_401'));
