@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from audit_engine4_refresh import BJT, choose_action, failing_code_test_run, sale_status
+from audit_engine4_refresh import BJT, choose_action, failing_code_test_run, preview_document, sale_status
 
 
 class PublicRefreshAuditTests(unittest.TestCase):
@@ -52,6 +52,18 @@ class PublicRefreshAuditTests(unittest.TestCase):
         self.assertEqual(sale_status(opening, {}, {"board_open": ["001"]}), "sale_evidence_conflict")
         self.assertEqual(sale_status(opening, {"sale-board:2026-12-01:001": []}, {}), "sale_open")
         self.assertEqual(sale_status(opening.replace(hour=22), {}, {}), "sale_closed")
+
+    def test_public_fixture_preview_uses_only_schedule_fields_and_scopes_open_evidence(self):
+        day = "2026-12-01"
+        fixture = dict(match_no="001", home="A", away="B", kickoff="2026-12-02 04:00",
+                       league="League", source_id="primary", spf=[2, 3, 4])
+        opened = preview_document(day, [fixture], {"001"}, {})
+        self.assertEqual(opened["matches"], [
+            {key: fixture[key] for key in ("match_no", "home", "away", "kickoff", "league")} | {"sale_open": True}])
+        self.assertEqual(preview_document(day, [fixture], set(), opened), opened)
+        moved = fixture | {"kickoff": "2026-12-02 04:30"}
+        self.assertFalse(preview_document(day, [moved], set(), opened)["matches"][0]["sale_open"])
+        self.assertFalse(preview_document("2026-12-02", [fixture], set(), opened)["matches"][0]["sale_open"])
 
     def test_one_pages_recovery_when_forecast_is_current(self):
         options = self.inputs | {"prediction_covered": True, "pages_pending": True}

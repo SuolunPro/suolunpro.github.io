@@ -15,6 +15,7 @@ from sync_engine4 import read
 
 DATA = Path("data/engine4")
 AUDIT = "diagnostics/engine4-refresh/latest.json"
+PREVIEW = DATA / "fixture-preview.json"
 SITE = "https://suolunpro.github.io"
 REPO = "SuolunPro/suolunpro.github.io"
 
@@ -32,23 +33,49 @@ def gh(*args):
     return subprocess.check_output(["gh", *args], text=True, timeout=35).strip()
 
 
-def receipt_write(receipt):
-    endpoint = f"repos/{REPO}/contents/{AUDIT}"
-    args = []
-    if sha := receipt.get("file_sha"):
-        args = ["-f", f"sha={sha}"]
-    payload = {k: v for k, v in receipt.items() if k != "file_sha"}
+def write_public_json(path, payload, message, sha=None):
+    endpoint = f"repos/{REPO}/contents/{path}"
+    args = ["-f", f"sha={sha}"] if sha else []
     encoded = base64.b64encode(json.dumps(payload, ensure_ascii=False, indent=2).encode()).decode()
     # The global audit concurrency group serializes normal writes. The blob
     # lease rejects any separate writer before recovery is dispatched.
     with NamedTemporaryFile(mode="w", encoding="utf-8") as field:
         field.write(encoded)
         field.flush()
-        receipt["file_sha"] = gh(
+        return gh(
             "api", "--method", "PUT", endpoint, "--jq", ".content.sha",
-            "-f", "message=ops: record public forecast audit",
+            "-f", f"message={message}",
             "-F", f"content=@{field.name}", *args,
         )
+
+
+def receipt_write(receipt):
+    payload = {k: v for k, v in receipt.items() if k != "file_sha"}
+    receipt["file_sha"] = write_public_json(AUDIT, payload, "ops: record public forecast audit",
+                                            receipt.get("file_sha"))
+
+
+def preview_document(day, fixtures, live_numbers, previous):
+    previously_open = {(row["match_no"], row["home"], row["away"], row["kickoff"])
+                       for row in previous.get("matches", []) if row.get("sale_open")
+                       and previous.get("sale_day") == day}
+    matches = []
+    for fixture in fixtures:
+        identity = tuple(fixture[key] for key in ("match_no", "home", "away", "kickoff"))
+        row = dict(zip(("match_no", "home", "away", "kickoff"), identity))
+        matches.append({**row, "league": fixture.get("league"),
+                        "sale_open": row["match_no"] in live_numbers or identity in previously_open})
+    return {"sale_day": day, "matches": matches}
+
+
+def publish_fixture_preview(day, fixtures, live_numbers):
+    if not fixtures:
+        return
+    previous = read(PREVIEW) or {}
+    doc = preview_document(day, fixtures, live_numbers, previous)
+    if doc != previous:
+        sha = subprocess.check_output(["git", "hash-object", PREVIEW], text=True).strip() if previous else None
+        write_public_json(PREVIEW, doc, "data: publish listed fixtures for sale day", sha)
 
 
 def publication_signature(doc):
@@ -270,6 +297,10 @@ def run_audit():
     live = eligible(now, official_fallback=fallback, evidence=source, verified_quotes=quotes)
     sales_status = sale_status(now, live, source)
     live_numbers = {proof[0] for proof in live.values()}
+    try:
+        publish_fixture_preview(day, source.pop("listed_fixtures", []), live_numbers)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"::warning::Fixture preview publication failed: {type(exc).__name__}")
     expected = live_numbers | set(source.get("official_open", [])) | set(source.get("board_open", []))
     names = ("latest", f"sales/{day}")
     main = {name: read(DATA / (name + ".json")) for name in names}

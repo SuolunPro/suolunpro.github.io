@@ -372,7 +372,10 @@
       const data=await getJson(DATA_BASE+'sales/index.json');
       if(!Array.isArray(data.days))throw Error('历史日期索引格式错误');
       const select=$('day-select'),current=selectedDay;
-      const days=[...new Set(data.days.filter(day=>/^20\d{2}-\d{2}-\d{2}$/.test(day)))].sort().reverse();
+      const available=data.days.filter(day=>/^20\d{2}-\d{2}-\d{2}$/.test(day));
+      const today=saleDateFormat.format(new Date());
+      if(currentPreview?.sale_day===today)available.push(today);
+      const days=[...new Set(available)].sort().reverse();
       const choices=days.map(day=>[day.slice(5,7)+'月'+day.slice(8,10)+'日',day]);
       select.replaceChildren(...choices.map(([label,value])=>{
         const option=document.createElement('option');
@@ -917,10 +920,10 @@
       $('hit-count').textContent=hit+'/'+total;
       $('pending').textContent=Math.max(0,(Number(stat?.predicted)||0)-total);
     }
-    function fixture(card,match){
+    function fixture(card,match,previewStatus=''){
       const head=el('div','card-head'),id=el('div','match-id');
       id.append(el('span','league',label(match.league)),document.createTextNode(label(match.kickoff)+' · '+label(match.match_no)));
-      head.append(id,el('span','status'+(match.settlement?' verified':' pass'),match.settlement?'已核验':match.collection_status==='PENDING_DATA'?'待补采':'待核验'));card.append(head);
+      head.append(id,el('span','status'+(previewStatus?'':match.settlement?' verified':' pass'),previewStatus||(match.settlement?'已核验':match.collection_status==='PENDING_DATA'?'待补采':'待核验')));card.append(head);
       const row=el('div','fixture'),teams=el('div','team-list');
       // Only confirmed team-to-FotMob IDs are allowed; never guess a badge from a similar name.
       for(const [side,name] of [['home',match.home],['away',match.away]]){
@@ -947,7 +950,7 @@
       }
       const preview=!match.settlement?match.supabase_verified_score:null;
       const score=el('div','score',match.settlement?.ft||preview?.ft||'VS');
-      score.append(el('span','',match.settlement?`半场 ${label(match.settlement.ht)} · 正式赛果`:preview?`半场 ${label(preview.ht)} · 已核验比分，模块结算同步中`:'赛前预测'));
+      if(!previewStatus)score.append(el('span','',match.settlement?`半场 ${label(match.settlement.ht)} · 正式赛果`:preview?`半场 ${label(preview.ht)} · 已核验比分，模块结算同步中`:'赛前预测'));
       row.append(teams,score);card.append(row)
     }
     function choices(card,match,items,probabilities){
@@ -1365,8 +1368,9 @@
         :handicapHints&&![...handicapHints.values()].some(Boolean)?'所选日期暂无符合条件的让球分差提示。可点右上「分差研判」查看分差场次。'
         :'预测赛前动态更新，停售前锁定最终推荐，赛果核验后自动更新命中率。';
       const marginPicks=active==='分差研判'?new Map(report.matches.map(m=>[m,marginPrediction(m)])):null;
+      const previewMatches=report.previewMatches||[];
       stats(marginPicks);$('sale-day').textContent='赛事日期 '+label(report.sale_day);
-      $('pool-count').textContent=`所选日期赛事 ${report.matches.length} 场`;
+      $('pool-count').textContent=`所选日期赛事 ${report.matches.length+previewMatches.length} 场`;
       const latestPredictionTime=report.matches.reduce((latest,m)=>{
         if(m.prediction?.status!=='PREDICTED'||!m.predicted_at)return latest;
         const t=Date.parse(m.predicted_at);
@@ -1379,7 +1383,10 @@
       const focus=marginPicks?report.matches.filter(m=>marginPicks.get(m).length):active==='高赔挑战'?report.matches.filter(m=>highOddsPicks(m,report.sale_day).length):active==='绿色场次'?report.matches.filter(visibleGreenPrediction):active==='单选精选'?report.matches.filter(isPublishedSinglePick):
         active==='独立研判'?report.matches:active==='冷门预警'?report.matches.filter(match=>{const warning=match.prediction?.modules?.[active];return !!match.manual_cold_warning||(warning?.status==='TRIGGERED'&&warning.triggered===true&&['主队不败','主队不胜'].includes(warning.direction))}):
         active==='今日优选'?report.matches.filter(match=>match.prediction?.modules?.[active]?.status==='SELECTED'):report.matches;
-      $('section-title').textContent=`${visibleName(active)}赛事 · ${focus.length}场`;
+      const visiblePreview=!report.matches.length||['胜平负','让球','比分','总进球','半全场'].includes(active)?previewMatches:[];
+      $('section-title').textContent=visiblePreview.length&&!focus.length
+        ?`赛程预览 · ${visiblePreview.length}场`
+        :`${visibleName(active)}赛事 · ${focus.length+visiblePreview.length}场`;
       const root=$('matches');root.replaceChildren();
       // Build the cards off-DOM to avoid repeated Safari layout/reflow on long single-pick days.
       const cards=document.createDocumentFragment();
@@ -1388,8 +1395,13 @@
         const selected=focus.filter(m=>isIndependentFeatured(m)).length;
         cards.append(el('div','intel-summary',`全池 ${focus.length} 场 · 已完成 ${completed} 场 · 最终精选 ${selected} 场 · 其余待复核或未入选`));
       }
-      if(!focus.length){cards.append(el('div','empty',active==='单选精选'?'今日暂无单选参考':active==='独立研判'?'当前日期暂无赛事':active==='今日优选'?'今日暂无优选场次':active==='冷门预警'?'今日暂无正式冷门预警':active==='绿色场次'?'当日暂无绿色场次':active==='分差研判'?'当日暂无分差参考场次':'暂无赛事数据'));root.append(cards);return}
-      for(const match of matchesByNumber(focus)){
+      if(!focus.length&&!visiblePreview.length){cards.append(el('div','empty',active==='单选精选'?'今日暂无单选参考':active==='独立研判'?'当前日期暂无赛事':active==='今日优选'?'今日暂无优选场次':active==='冷门预警'?'今日暂无正式冷门预警':active==='绿色场次'?'当日暂无绿色场次':active==='分差研判'?'当日暂无分差参考场次':'暂无赛事数据'));root.append(cards);return}
+      const previewSet=new Set(visiblePreview);
+      for(const match of matchesByNumber([...focus,...visiblePreview])){
+        if(previewSet.has(match)){
+          const card=el('article','card');
+          fixture(card,match,match.sale_open?'待更新':'待开售');cards.append(card);continue;
+        }
         const card=el('article','card');fixture(card,match);
         if(active==='单选精选'){
           const pick=match.single_pick;
@@ -1487,7 +1499,29 @@
     const dayCache=new Map();
     function reportSignature(data){
       const changes=JSON.stringify(data.matches?.map(m=>m.pair_probability_change??null)??[]);
-      return String(data.sale_day)+'|'+String(data.generated_at||'')+'|'+String(data.matches?.length||0)+'|'+String(data.matches?.filter(m=>m.settlement).length||0)+'|'+changes;
+      return String(data.sale_day)+'|'+String(data.generated_at||'')+'|'+String(data.matches?.length||0)+'|'+String(data.matches?.filter(m=>m.settlement).length||0)+'|'+changes+'|'+JSON.stringify(data.previewMatches||[]);
+    }
+    const saleDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
+    let currentPreview=null;
+    async function loadFixturePreview(today){
+      try{
+        const data=await getJson(DATA_BASE+'fixture-preview.json');
+        if(data.sale_day===today&&Array.isArray(data.matches))currentPreview=data;
+      }catch(_){/* Keep the current day's last loaded listings when publication is temporarily unavailable. */}
+      if(currentPreview?.sale_day!==today)return null;
+      const upcoming=currentPreview.matches.filter(match=>typeof match.kickoff==='string'
+        && Date.parse(match.kickoff.replace(' ','T')+'+08:00')>Date.now());
+      return upcoming.length?{sale_day:today,matches:upcoming}:null;
+    }
+    function selectReportDay(day){
+      selectedDay=day;
+      const selector=$('day-select');
+      if(!Array.from(selector.options).some(option=>option.value===day)){
+        const option=el('option','',day.slice(5,7)+'月'+day.slice(8,10)+'日');
+        option.value=day;
+        selector.prepend(option);
+      }
+      selector.value=day;
     }
     // Supabase settlement bridge: compare-only until independent production settlement is approved.
     // Never overwrite a frozen prediction or official GitHub settlement from staging data.
@@ -1631,44 +1665,52 @@
       }
       refreshInFlight=true;
       try{
-        let data;
+        const today=saleDateFormat.format(new Date());
+        const previewRequest=followLatestDay||dayAtStart===today?loadFixturePreview(today):null;
+        let data,preview;
         if(followLatestDay){
-          const live=await getJson(DATA_BASE+'latest.json');
+          const [live,listed]=await Promise.all([getJson(DATA_BASE+'latest.json'),previewRequest]);
           if(sequence!==loadSequence)return;
           if(!Array.isArray(live.matches))throw Error('最新报告格式错误');
-          if(selectedDay!==live.sale_day){
-            selectedDay=live.sale_day;
-            const selector=$('day-select');
-            if(!Array.from(selector.options).some(o=>o.value===live.sale_day)){
-              const option=document.createElement('option');
-              option.value=live.sale_day;
-              option.textContent=live.sale_day.slice(5,7)+'月'+live.sale_day.slice(8,10)+'日';
-              selector.prepend(option);
-            }
-            selector.value=live.sale_day;
-          }
-          data=live;
-          dayCache.set(live.sale_day,{data,at:Date.now()});
+          preview=listed;
+          data=listed&&listed.sale_day>live.sale_day?{sale_day:listed.sale_day,matches:[]}:live;
+          selectReportDay(data.sale_day);
+          dayCache.set(live.sale_day,{data:live,at:Date.now()});
         }else{
           const cached=dayCache.get(dayAtStart);
           // User-driven date switching is instant after the first visit; auto refresh checks the server.
           if(cached&&!options.force&&!options.silent){
             data=cached.data;
           }else{
-            data=await getJson(DATA_BASE+'sales/'+encodeURIComponent(dayAtStart)+'.json');
+            try{
+              data=await getJson(DATA_BASE+'sales/'+encodeURIComponent(dayAtStart)+'.json');
+            }catch(error){
+              if(error.message!=='HTTP 404'||!await previewRequest)throw error;
+            }
             if(sequence!==loadSequence||selectedDay!==dayAtStart)return;
-            if(!Array.isArray(data.matches))throw Error('报告格式错误');
-            dayCache.set(dayAtStart,{data,at:Date.now()});
+            if(data){
+              if(!Array.isArray(data.matches))throw Error('报告格式错误');
+              dayCache.set(dayAtStart,{data,at:Date.now()});
+            }
           }
+          preview=await previewRequest;
+          data??={sale_day:dayAtStart,matches:[]};
         }
-        data=await restoreFrozenSinglePicks(data);
-        data=await applyManualColdWarnings(data);
         if(sequence!==loadSequence)return;
-        // Merge verified results before rendering, even when the endpoint is temporarily unavailable.
-        preserveVerifiedScores(data);
-        await checkSupabaseSettlementStaging(data);
-        if(active==='独立研判')await loadIndependentReviews(data);
+        if(data.matches.length){
+          data=await restoreFrozenSinglePicks(data);
+          data=await applyManualColdWarnings(data);
+          if(sequence!==loadSequence)return;
+          // Merge verified results before rendering, even when the endpoint is temporarily unavailable.
+          preserveVerifiedScores(data);
+          await checkSupabaseSettlementStaging(data);
+          if(active==='独立研判')await loadIndependentReviews(data);
+        }
         if(sequence!==loadSequence)return;
+        if(preview?.sale_day===data.sale_day){
+          const published=new Set(data.matches.map(match=>String(match.match_no)));
+          data={...data,previewMatches:preview.matches.filter(match=>!published.has(String(match.match_no)))};
+        }
         const fingerprint=reportSignature(data);
         if(fingerprint!==reportFingerprint||!options.silent){
           report=data;reportFingerprint=fingerprint;render();
