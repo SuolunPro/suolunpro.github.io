@@ -1,6 +1,6 @@
 export const QIULAILE_URL = "https://qiulaile.vip/api/matches?matchType=0&mode=full";
 const LOTTERY_MIRROR_URL = "https://trade.500.com/jczq/";
-const TEAM_ALIASES: Record<string, string> = { "赫塔费": "赫塔菲" };
+const TEAM_ALIASES: Record<string, string> = { "赫塔费": "赫塔菲", "巴萨": "巴塞罗那" };
 
 type FrozenMatch = {
   match_no: string;
