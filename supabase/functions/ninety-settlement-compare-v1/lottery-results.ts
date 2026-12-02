@@ -180,6 +180,12 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
     const rows = await safe(direct ??= directQiulaile());
     let copies: any[] = [];
     let result = qiulaileResult(day, match, rows);
+    if (result && cachedMirror.length) {
+      const retained = qiulaileResult(day, match, [], cachedMirror);
+      if (retained && (retained.ft !== result.ft || retained.ht !== result.ht)) {
+        return { result: null, issues: ["QIULAILE_MIRROR_SCORE_CONFLICT"], deferred: "SCORE_CONFLICT" };
+      }
+    }
     if (!result) {
       copies = cachedMirror.length ? cachedMirror : await safe(mirror ??= qiulaileMirror());
       result = qiulaileResult(day, match, rows, copies);

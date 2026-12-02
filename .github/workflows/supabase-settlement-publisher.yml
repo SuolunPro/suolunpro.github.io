@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/publish-supabase-settlement.cjs'
+      - 'scripts/merge-qiulaile-finished.cjs'
       - 'supabase/functions/ninety-settlement-compare-v1/**'
       - 'scripts/publish-supabase-settlement.test.cjs'
       - 'scripts/build-rolling-hit-rates.cjs'
@@ -68,52 +69,27 @@ jobs:
           if [[ -n "$RECOVERY_DAY$RECOVERY_MATCHES" ]]; then
             [[ "$GITHUB_REF" == refs/heads/main && -n "$RECOVERY_DAY" && -n "$RECOVERY_MATCHES" ]]
           else
-            if node --input-type=module - "$RUNNER_TEMP/finished.json" <<'JS'
-          import { writeFileSync } from 'node:fs';
-          const url='https://qiulaile.vip/api/matches?matchType=0&mode=full';
-          const started=performance.now();
-          const response=await fetch(url,{headers:{accept:'application/json'},signal:AbortSignal.timeout(8000)});
-          if(!response.ok)throw Error('Qiulaile mirror HTTP '+response.status);
-          const headersMs=Math.round(performance.now()-started);
-          const {matches}=await response.json();
-          if(!Array.isArray(matches))throw Error('Qiulaile mirror response missing matches');
-          const fields=['id','matchTypeValue','home','away','league','dayLabel','displayNo','kickoff',
-            'state','statusText','scoreText','halfScoreText','homeScore','awayScore','gameGroupName','overtimeInfo'];
-          const observed=new Date(Math.floor(Date.now()/3600000)*3600000).toISOString();
-          const finished=matches.filter(row=>Number(row.matchTypeValue)===0&&
-            (row.state==='finished'||/^(推迟|延期)$/.test(row.statusText)))
-            .map(row=>({...Object.fromEntries(fields.map(key=>[key,row[key]])),
-              ...(row.state==='finished'?{}:{postponement_observed_at:observed})}))
-            .sort((a,b)=>String(a.id).localeCompare(String(b.id)));
-          if(!finished.length)throw Error('Qiulaile mirror has no finished fixtures');
-          writeFileSync(process.argv[2],JSON.stringify({matches:finished})+'\n');
-          writeFileSync(process.env.QIULAILE_CURRENT_FEED,JSON.stringify({matches})+'\n');
-          console.log(JSON.stringify({event:'qiulaile_prefetch',status:response.status,
-            headers_ms:headersMs,elapsed_ms:Math.round(performance.now()-started),rows:matches.length}));
-          JS
-            then
-              echo 'Fetched completed fixtures'
+            qiulaile_raw="$RUNNER_TEMP/qiulaile-response.json"
+            if curl --silent --show-error --fail-with-body --max-time 9 \
+              --header 'Accept: application/json' --output "$qiulaile_raw" \
+              --write-out 'Qiulaile HTTP=%{http_code} DNS=%{time_namelookup} TCP=%{time_connect} TLS=%{time_appconnect} TTFB=%{time_starttransfer} total=%{time_total} bytes=%{size_download}\n' \
+              'https://qiulaile.vip/api/matches?matchType=0&mode=full' &&
+              node -e 'const data = require(process.argv[1]); if (!Array.isArray(data.matches) || !data.matches.length) process.exit(1)' "$qiulaile_raw"; then
+              cp "$qiulaile_raw" "$QIULAILE_CURRENT_FEED"
             else
-              rm -f "$RUNNER_TEMP/finished.json"
+              echo '::warning::Qiulaile direct collection unavailable, using retained evidence'
+              # An explicit empty feed tells the publisher this runner already attempted direct collection.
+              printf '{"matches":[]}\n' > "$QIULAILE_CURRENT_FEED"
             fi
           fi
           for attempt in 1 2 3 4 5; do
             git fetch origin main
             git reset --hard origin/main
-            if test -s "$RUNNER_TEMP/finished.json"; then
-              node --input-type=module - "$RUNNER_TEMP/finished.json" data/engine4/qiulaile-finished.json <<'JS'
-          import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-          const [incomingPath, mirrorPath] = process.argv.slice(2);
-          const incoming = JSON.parse(readFileSync(incomingPath, 'utf8')).matches;
-          const previous = existsSync(mirrorPath) ? JSON.parse(readFileSync(mirrorPath, 'utf8')).matches : [];
-          const cutoff = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
-          const recentFinished = previous.filter(row =>
-            row.state === 'finished' && String(row.dayLabel ?? '').replace(/\s/g, '').slice(0, 10) >= cutoff);
-          const byId = new Map([...recentFinished, ...incoming].map(row => [String(row.id), row]));
-          const matches = [...byId.values()].sort((a,b) => String(a.id).localeCompare(String(b.id)));
-          writeFileSync(mirrorPath, JSON.stringify({matches}) + '\n');
-          JS
-              git add data/engine4/qiulaile-finished.json
+            if [[ -z "$RECOVERY_DAY" ]] && ! cmp -s "$QIULAILE_CURRENT_FEED" <(printf '{"matches":[]}\n'); then
+              node scripts/merge-qiulaile-finished.cjs "$QIULAILE_CURRENT_FEED" data/engine4/qiulaile-finished.json
+              if test -f data/engine4/qiulaile-finished.json; then
+                git add data/engine4/qiulaile-finished.json
+              fi
             fi
             publish_status=0
             if [[ -n "$RECOVERY_DAY" ]]; then
