@@ -1,5 +1,7 @@
 import { findQiulaileFixture, QIULAILE_URL } from "./qiulaile-fixture.ts";
 
+type BackupResult = { result: any; issues: string[]; deferred?: string };
+
 const SPORTTERY_URL = "https://webapi.sporttery.cn/gateway/jc/football/getMatchResultV1.qry";
 const MIRROR_URL = "https://suolunpro.github.io/data/engine4/qiulaile-finished.json";
 const score = (value: unknown) => /^\s*(\d{1,2})\s*[:-]\s*(\d{1,2})\s*$/.exec(String(value ?? ""));
@@ -92,7 +94,8 @@ export function result500(day: string, match: any, html: string) {
   return parsed ? scores(parsed[2], parsed[1]) : null;
 }
 
-export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[] = [], currentFeed?: any[], enable500 = false) {
+export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[] = [], currentFeed?: any[], enable500 = false,
+    firstBackup?: (day: string, match: any) => Promise<BackupResult>) {
   async function read(url: string, source: string, timeout: number) {
     const response = await fetcher(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(timeout) });
     if (!response.ok) throw Error(source + "_HTTP_" + response.status);
@@ -172,8 +175,17 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
         (!matched?.fromMirror || (mirrorAge >= 0 && mirrorAge < 75 * 60000))) {
       return { result: null, issues, deferred: "POSTPONED" };
     }
+    if (fixture && !matched?.fromMirror && /取消|作废|腰斩|中止/.test(label(fixture.statusText))) {
+      return { result: null, issues, deferred: "OFFICIAL_CANCELLED" };
+    }
+    if (fixture && !matched?.fromMirror && fixture.state && fixture.state !== "finished") {
+      return { result: null, issues, deferred: "QIULAILE_NOT_FINISHED" };
+    }
     issues.push("QIULAILE_UNCONFIRMED");
     if (qiulaileOnly) return { result: null, issues };
+    const backup = await firstBackup?.(day, match);
+    if (backup) issues.push(...backup.issues);
+    if (backup?.deferred) return { result: null, issues, deferred: backup.deferred };
     const outcome500 = enable500 ? (async () => {
       try {
         if (!draws500.has(day)) draws500.set(day, read500(day));
@@ -198,11 +210,20 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
     if (candidate500 && officialResult) {
       if (candidate500.ft !== officialResult.ft || candidate500.ht !== officialResult.ht) {
         issues.push("LOTTERY500_SPORTTERY_CONFLICT");
-        return { result: null, issues };
+        return { result: null, issues, deferred: "SCORE_CONFLICT" };
       }
       console.info(JSON.stringify({ event: "lottery500_confirmed", sale_day: day, match_no: match.match_no }));
     }
     if (!officialResult) issues.push("SPORTTERY_UNCONFIRMED");
+    if (backup?.result) {
+      const observed = [officialResult, candidate500].filter(Boolean);
+      if (observed.some(row => row!.ft !== backup.result.ft || row!.ht !== backup.result.ht)) {
+        issues.push("SEVENM_SECOND_SOURCE_SCORE_CONFLICT");
+        return { result: null, issues, deferred: "SCORE_CONFLICT" };
+      }
+      return { result: backup.result, issues };
+    }
     return { result: officialResult, issues };
   };
 }
+

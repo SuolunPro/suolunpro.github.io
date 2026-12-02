@@ -4,10 +4,16 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {execFileSync}=require('node:child_process');
 const os=require('node:os');
 const {lotterySources}=require('../supabase/functions/ninety-settlement-compare-v1/lottery-results.ts');
+const {sevenmResults,sevenmIdentity,SEVENM_SOURCE}=require('../supabase/functions/ninety-settlement-compare-v1/sevenm-results.ts');
 const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const start=html.indexOf('function independentSettlement('),end=html.indexOf('const verifiedScoreCache',start);
 if(start<0||end<start)throw Error('Missing settlement function');
-const calculate=vm.runInNewContext('('+html.slice(start,end).trim()+')',{Date,Number,Array,Math});
+const identityBranch="if(x.source==='sporttery_official')";
+const settlementCode=html.slice(start,end).trim();
+if(!settlementCode.includes(identityBranch))throw Error('Missing settlement identity validation');
+const calculate=vm.runInNewContext('('+settlementCode.replace(identityBranch,
+ "if(x.source===SEVENM_SOURCE){if(!sevenmIdentity(saleDay,m,x))return null;}else "+identityBranch)+')',
+ {Date,Number,Array,Math,SEVENM_SOURCE,sevenmIdentity});
 const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
 // Scan every retained sale day for unresolved results, not just the last four days.
 const dates=fs.readdirSync(path.join(root,'data/engine4/sales'))
@@ -87,7 +93,7 @@ function validateResults(day, matches, results) {
  for (const row of results.filter(x=>x.independent_verified === true)) {
   const m = matches.find(x=>String(x.match_no) === String(row.match_no));
   if (!m) continue;
-  if (['qiulaile_lottery_identity','sporttery_official'].includes(row.source)) {
+  if (['qiulaile_lottery_identity','sporttery_official',SEVENM_SOURCE].includes(row.source)) {
    if (!calculate(m,row,day) || (m.settlement && (m.settlement.ft!==row.ft || m.settlement.ht!==row.ht)))
     blocked.add(String(row.match_no));
    continue;
@@ -128,7 +134,9 @@ function recoverFixtures(day, numbers) {
  }
 }
 async function main({saleDays=dates, fetchResults=fetch, source='supabase_independent',
- recoverPending=false, recover=recoverFixtures, resolveLottery, now=Date.now()}={}){
+ recoverPending=false, recover=recoverFixtures, resolveLottery, onlyMatches, now=Date.now()}={}){
+ const sevenmEnabled=process.env.SEVENM_RESULTS_ENABLED==='true';
+ const sevenm=sevenmResults(sevenmEnabled);
  if(recoverPending&&!resolveLottery){
   const mirror=path.join(root,'data/engine4/qiulaile-finished.json');
   const rows=fs.existsSync(mirror)?JSON.parse(fs.readFileSync(mirror,'utf8')).matches:[];
@@ -136,7 +144,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
   const currentFeed=currentFeedPath&&fs.existsSync(currentFeedPath)
    ? JSON.parse(fs.readFileSync(currentFeedPath,'utf8')).matches : undefined;
   if(currentFeed!==undefined&&!Array.isArray(currentFeed))throw Error('Invalid current Qiulaile feed');
-  resolveLottery=lotterySources(fetch,rows,currentFeed);
+  resolveLottery=lotterySources(fetch,rows,currentFeed,false,sevenmEnabled?sevenm.resolve:undefined);
  }
  let written=0;
  const conflicts=[],missingVerified=[],pending=[],primaryErrors=[],recoveryErrors=[],sourceIssues=[],deferred=[];
@@ -162,7 +170,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
   }
   if(recoverPending){
    const staged=new Set(audit.results.filter(row=>row.independent_verified===true).map(row=>row.match_no));
-   const overdue=doc.matches.filter(m=>m.predicted_at && m.prediction?.status==='PREDICTED' && !m.settlement &&
+   const overdue=doc.matches.filter(m=>(!onlyMatches||onlyMatches.has(m.match_no)) && m.predicted_at && m.prediction?.status==='PREDICTED' && !m.settlement &&
     !staged.has(m.match_no) && !['OFFICIAL_VOID','OFFICIAL_CANCELLED'].includes(m.result_verification?.status) &&
     now>=Date.parse(String(m.kickoff).replace(' ','T')+'+08:00')+2*3600000);
    try{
@@ -172,7 +180,10 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
      if(issues.length)sourceIssues.push({sale_day:day,match_no:match.match_no,issues});
      if(result) audit.results.push({...result,match_no:match.match_no,independent_verified:true,
       calculated_at:new Date().toISOString()});
-     else if(status)deferred.push({sale_day:day,match_no:match.match_no,status});
+     else if(status){
+      deferred.push({sale_day:day,match_no:match.match_no,status});
+      if(status==='SCORE_CONFLICT')conflicts.push(day+' '+match.match_no);
+     }
      else remaining.push(match.match_no);
     }
     for(const row of recover(day,remaining)){
@@ -235,7 +246,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
   }
   console.log(day,'newly published',updated,'verified staging rows',audit.results.length);
  }
- const receipt={written,conflicts,missingVerified,pending,primaryErrors,recoveryErrors,sourceIssues,deferred,checked_at:new Date().toISOString()};
+ const receipt={written,sevenm_enabled:sevenmEnabled,sevenm_network_requests:sevenm.networkRequests,conflicts,missingVerified,pending,primaryErrors,recoveryErrors,sourceIssues,deferred,checked_at:new Date().toISOString()};
  console.log(JSON.stringify(receipt));
  if(process.env.SETTLEMENT_RECEIPT)fs.writeFileSync(process.env.SETTLEMENT_RECEIPT,JSON.stringify(receipt,null,2)+'\n');
  for(const row of pending)console.warn('::warning::Overdue settlement '+row.sale_day+' '+row.match_no+' '+row.reason);
@@ -245,3 +256,4 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
 }
 module.exports={validateResults,main};
 if(require.main===module) main({recoverPending:true}).catch(e=>{console.error(e);process.exitCode=1});
+

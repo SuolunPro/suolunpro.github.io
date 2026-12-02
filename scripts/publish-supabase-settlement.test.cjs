@@ -180,3 +180,67 @@ test('fresh mirrored postponement defers, stale postponement still retries',asyn
  assert.equal((await lotterySources(failed,[fresh])(asiaDay,asiaMatch)).deferred,'POSTPONED');
  assert.equal((await lotterySources(failed,[stale])(asiaDay,asiaMatch)).deferred,undefined);
 });
+
+
+const { sevenmResults } = require('../supabase/functions/ninety-settlement-compare-v1/sevenm-results.ts');
+const cupDay='2026-12-01';
+const cup={match_no:'005',home:'威廉二世',away:'SBV精英',league:'荷兰杯',kickoff:'2026-12-02 03:00',
+ predicted_at:'2026-12-01T20:00:00+08:00',prediction:{status:'PREDICTED',modules:{}}};
+const cupId='5196892';
+function sevenmMock({status=4, listScore='1-1', detailScore='11-10', extra=',1[1-1],2[11-10]'}={}) {
+ const feed=Object.entries({Start_time_Arr:['2026,12,02,03,00,0'], Team_A_Arr:['威廉二世'], Team_B_Arr:['精英隊'],
+  live_bh_Arr:[cupId],live_a_Arr:[1],live_b_Arr:[1],banc_Arr:['1-0'],meno_Arr:['0['+listScore+']'+extra]})
+  .map(([key,value])=>'var '+key+' = '+JSON.stringify(value)+';').join('\n');
+ return async url=>{
+  if(url.includes('/result_data/'))return new Response(feed);
+  if(url.includes('/goaldata/js/'))return new Response(`var bh=${cupId};\nvar st=${status};\nvar score="${detailScore}";\nvar start_time="2026,12,02,03,00,00";\nvar banc='1-0';`);
+  if(url.includes('/goaldata/jt/'))return new Response("var d_ta = '威廉二世';\nvar d_tb = 'SBV精英';\nvar d_resume = '90分钟[1-1],120分钟[1-1],点球[11-10]';");
+  throw Error('Unexpected fixture URL');
+ };
+}
+
+test('7M starts closed and makes zero network requests',async()=>{
+ const sevenm=sevenmResults(undefined,()=>{throw Error('network accessed')});
+ assert.deepEqual(await sevenm.resolve(cupDay,cup),{result:null,issues:[]});
+ assert.equal(sevenm.networkRequests,0);
+});
+
+test('7M reuses feed and details across calls and publishes only 90-minute cup scores',async()=>{
+ const sevenm=sevenmResults(true,sevenmMock());
+ const {result}=await sevenm.resolve(cupDay,cup);
+ assert.deepEqual([result.ft,result.ht],['1:1','1:0']);
+ assert.equal(sevenm.networkRequests,4);
+ assert.deepEqual(await sevenm.resolve(cupDay,cup),{result,issues:[]});
+ assert.equal(sevenm.networkRequests,4);
+ const row={...result,match_no:cup.match_no,independent_verified:true};
+ assert.equal(validateResults(cupDay,[cup],[row]).size,0);
+ assert.equal(validateResults(cupDay,[{...cup,away:'另一客队'}],[row]).size,1);
+});
+
+test('7M cannot settle a pre-match VS, postponed, cancelled or conflicting result',async()=>{
+ for(const status of [17,0,1,2,3]){
+  const sevenm=sevenmResults(true,sevenmMock({status,detailScore:'VS'}));
+  assert.equal((await sevenm.resolve(cupDay,cup)).result,null);
+ }
+ for(const status of ['POSTPONED','OFFICIAL_VOID','OFFICIAL_CANCELLED']){
+  const sevenm=sevenmResults(true,sevenmMock());
+  assert.equal((await sevenm.resolve(cupDay,{...cup,result_verification:{status}})).result,null);
+  assert.equal(sevenm.networkRequests,0);
+ }
+ const conflict=await sevenmResults(true,sevenmMock({listScore:'2-1'})).resolve(cupDay,cup);
+ assert.equal(conflict.deferred,'SCORE_CONFLICT');
+});
+
+test('a successful primary skips 7M, while observed backup disagreements hold settlement',async()=>{
+ const sevenm={result:{source:'sevenm_verified',ft:'0:0',ht:'0:0'},issues:[]};
+ let calls=0;
+ const backup=async()=>{calls++;return sevenm};
+ const fetcher=async()=>Response.json({errorCode:'0',value:{matchResult:[officialResult]}});
+ const primary=await lotterySources(fetcher,[],[asiaResult],false,backup)(asiaDay,asiaMatch);
+ assert.ok(primary.result);
+ assert.equal(calls,0);
+ const conflict=await lotterySources(fetcher,[{id:'ignored'}],[],false,backup)(asiaDay,asiaMatch);
+ assert.equal(calls,1);
+ assert.equal(conflict.result,null);
+ assert.equal(conflict.deferred,'SCORE_CONFLICT');
+});

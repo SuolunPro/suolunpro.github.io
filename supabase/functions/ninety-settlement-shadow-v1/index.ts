@@ -114,7 +114,7 @@ Deno.serve(async(req:Request)=>{
     const u=Deno.env.get("SUPABASE_URL")+"/functions/v1/ninety-settlement-compare-v1";
     const resp=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json","Authorization":req.headers.get("Authorization")||"","apikey":req.headers.get("apikey")||"","x-ninety-collector-token":req.headers.get("x-ninety-collector-token")||""},body:JSON.stringify({sale_day:saleDay,independent:true}),signal:AbortSignal.timeout(36000)});
     const payload=await resp.json().catch(()=>({}));
-    independentRun.push({sale_day:saleDay,http_status:resp.status,ok:resp.ok&&payload.ok===true,results:(payload.results||[]).map((r:any)=>({match_no:r.match_no,status:r.status,source:r.source,issues:r.issues,error:r.error}))});
+    independentRun.push({sale_day:saleDay,http_status:resp.status,ok:resp.ok&&payload.ok===true,sevenm_enabled:payload.sevenm_enabled,sevenm_network_requests:payload.sevenm_network_requests,results:(payload.results||[]).map((r:any)=>({match_no:r.match_no,status:r.status,source:r.source,issues:r.issues,error:r.error}))});
    }catch(e){independentRun.push({sale_day:saleDay,ok:false,error:String(e).slice(0,180)})}
   }
  }
@@ -149,3 +149,4 @@ Deno.serve(async(req:Request)=>{
   checked_at:new Date().toISOString()},{status:ok?200:503});
  }catch(e){return Response.json({ok:false,error:String(e)},{status:502})}
 });
+

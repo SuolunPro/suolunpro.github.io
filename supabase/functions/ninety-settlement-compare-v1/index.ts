@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.95.0";
 import { lotterySources } from "./lottery-results.ts";
+import { sevenmResults } from "./sevenm-results.ts";
 const out=(a:number,b:number)=>a>b?"胜":a===b?"平":"负";
 Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return Response.json({ok:false,error:"POST_REQUIRED"},{status:405});
@@ -24,16 +25,28 @@ Deno.serve(async(req:Request)=>{
  const evidence=regression?ms.filter((m:any)=>m.settlement?.scope==="90min_regular_ft"&&m.settlement?.ht&&m.settlement?.ft).map((m:any)=>({match_no:m.match_no,fotmob_match_id:m.fotmob_match_id,fotmob_ht:m.settlement.ht,fotmob_ft:m.settlement.ft,identity_verified:true})):a.data||[];
 
  const probe=body.verify_qiulaile_only===true;
+ const sevenmEnabled=independent && !probe && Deno.env.get("SEVENM_RESULTS_ENABLED")==="true";
+ const sevenm=sevenmResults(sevenmEnabled);
  if(independent||probe){
   const pending=ms.filter((m:any)=>(probe||!m.settlement) && m.prediction?.status==="PREDICTED" &&
+   !["OFFICIAL_VOID","OFFICIAL_CANCELLED"].includes(m.result_verification?.status) &&
    Date.now()>=Date.parse(String(m.kickoff).replace(" ","T")+"+08:00")+7200000 &&
    (probe||!evidence.some((e:any)=>String(e.match_no)===String(m.match_no))));
   if(pending.length){
-   const resolve = lotterySources(fetch, [], undefined, !probe);
+   const resolve = lotterySources(fetch, [], undefined, !probe, sevenmEnabled ? sevenm.resolve : undefined);
+   const existing=sevenmEnabled
+    ? await sb.schema("ninety_core").from("engine4_settlement_staging").select("match_no").eq("sale_day",day).eq("independent_verified",true)
+    : null;
+   if(existing?.error)return Response.json({ok:false,error:"STAGING_QUERY_FAILED"},{status:502});
    for (const m of pending) {
+    if(existing?.data?.some(row=>row.match_no===m.match_no)){
+     results.push({match_no:m.match_no,status:"INDEPENDENT_STAGED"});
+     continue;
+    }
     const { result, issues, deferred } = await resolve(day, m, probe);
     if (!result) {
      results.push({match_no:m.match_no,status:deferred||"LOTTERY_UNCONFIRMED",issues});
+     if(deferred==="SCORE_CONFLICT")console.warn(JSON.stringify({event:"settlement_score_conflict",sale_day:day,match_no:m.match_no,issues}));
      continue;
     }
     if (probe) {
@@ -93,5 +106,7 @@ Deno.serve(async(req:Request)=>{
   }
   results.push({match_no:e.match_no,status:diff.length||moduleDiff?"MISMATCH":"MATCH",ht:e.fotmob_ht,ft:e.fotmob_ft,compared:Object.keys(hits).length,module_parity:!moduleDiff,differences:diff.map(k=>({field:k,computed:hits[k],published:old[k]})),has_published_settlement:!!m.settlement,staging_eligible:!!(stage&&diff.length===0&&m.settlement?.ft===e.fotmob_ft&&m.settlement?.ht===e.fotmob_ht)});
  }
- return Response.json({ok:true,mode:regression?"published_score_regression_no_writes":"shadow_compare_no_writes",sale_day:day,total:results.length,matched:results.filter(x=>x.status==="MATCH").length,results});
+ if(independent)console.info(JSON.stringify({event:"sevenm_settlement",sale_day:day,enabled:sevenmEnabled,network_requests:sevenm.networkRequests}));
+ return Response.json({ok:true,sevenm_enabled:sevenmEnabled,sevenm_network_requests:sevenm.networkRequests,mode:regression?"published_score_regression_no_writes":"shadow_compare_no_writes",sale_day:day,total:results.length,matched:results.filter(x=>x.status==="MATCH").length,results});
 });
+

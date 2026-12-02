@@ -57,6 +57,7 @@ jobs:
         env:
           QIULAILE_CURRENT_FEED: ${{ runner.temp }}/qiulaile-current.json
           SETTLEMENT_RECEIPT: ${{ runner.temp }}/settlement-receipt.json
+          SEVENM_RESULTS_ENABLED: ${{ vars.SEVENM_RESULTS_ENABLED || 'false' }}
           RECOVERY_DAY: ${{ inputs.recovery_sale_day }}
           RECOVERY_MATCHES: ${{ inputs.recovery_matches }}
         run: |
@@ -105,10 +106,7 @@ jobs:
             fi
             publish_status=0
             if [[ -n "$RECOVERY_DAY" ]]; then
-              receipt="$RUNNER_TEMP/github-recovery-results.json"
-              python3 -m engine4.github_result_recovery "$RECOVERY_DAY" "$RECOVERY_MATCHES" "$receipt"
-              node scripts/publish-github-recovery.cjs "$receipt" || publish_status=$?
-              if [[ $publish_status != 0 ]]; then exit "$publish_status"; fi
+              node scripts/publish-github-recovery.cjs "$RECOVERY_DAY" "$RECOVERY_MATCHES" || publish_status=$?
             else
               node scripts/publish-supabase-settlement.cjs || publish_status=$?
             fi
@@ -154,3 +152,4 @@ jobs:
           if-no-files-found: ignore
 
 # Authorized publication replay 2026-11-18 11:33 CST: verified 2026-11-17 010 pending.
+
