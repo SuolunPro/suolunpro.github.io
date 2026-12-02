@@ -244,3 +244,15 @@ test('a successful primary skips 7M, while observed backup disagreements hold se
  assert.equal(conflict.result,null);
  assert.equal(conflict.deferred,'SCORE_CONFLICT');
 });
+
+test('officially rescheduled frozen fixture defers only until the new grace period',async t=>{
+ t.mock.method(Date,'now',()=>Date.parse('2026-12-08T18:45:00+01:00'));
+ let calls=0;
+ const resolve=lotterySources(async()=>{calls++;return new Response(null,{status:401})});
+ const fixture={match_no:'004',home:'芬洛',away:'瓦尔韦克',source_id:'502996570',kickoff:'2026-11-28 03:00'};
+ assert.equal((await resolve('2026-11-27',fixture)).deferred,'POSTPONED');
+ assert.equal(calls,0);
+ t.mock.method(Date,'now',()=>Date.parse('2026-12-09T03:46:00+08:00'));
+ assert.equal((await resolve('2026-11-27',fixture)).deferred,undefined);
+ assert.ok(calls>0);
+});

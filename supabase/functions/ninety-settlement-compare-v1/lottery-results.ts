@@ -20,6 +20,17 @@ const reviewedCupResults = new Map([
   ["2026-12-01/007/503094531", { ft: "1:0", ht: "1:0", evidence: "https://www.okooo.com/soccer/match/1348877/history/" }],
 ]);
 
+// The league confirmed this frozen fixture was rescheduled. Retry after the
+// new kickoff plus the normal grace period, keeping its original lottery identity.
+const reviewedPostponement = {
+  saleDay: "2026-11-27",
+  matchNo: "004",
+  sourceId: "502996570",
+  kickoff: "2026-11-28 03:00",
+  retryAt: Date.parse("2026-12-09T03:45:00+08:00"),
+  evidence: "https://keukenkampioendivisie.nl/nieuws/afgelaste-wedstrijden-keuken-kampioen-divisie-opnieuw-ingepland",
+};
+
 export function qiulaileResult(day: string, match: any, rows: any[], mirror: any[] = []) {
   const matched = findQiulaileFixture(day, match, rows, mirror);
   if (!matched) return null;
@@ -156,6 +167,12 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
   const official = new Map<string, Promise<any[]>>();
   return async (day: string, match: any, qiulaileOnly = false) => {
     const issues: string[] = [];
+    const postponed = reviewedPostponement;
+    if (day === postponed.saleDay && match.match_no === postponed.matchNo &&
+        String(match.source_id) === postponed.sourceId && match.kickoff === postponed.kickoff &&
+        match.home === "芬洛" && match.away === "瓦尔韦克" && Date.now() < postponed.retryAt) {
+      return { result: null, issues: ["LEAGUE_POSTPONEMENT: " + postponed.evidence], deferred: "POSTPONED" };
+    }
     const safe = (request: Promise<any[]>) => request.catch(error => {
       issues.push(String(error?.message || error).slice(0, 160));
       return [];
