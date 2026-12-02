@@ -1,0 +1,32 @@
+name: 7M independent connectivity acceptance
+on:
+  push:
+    branches: [ops/7m-connectivity-20261202]
+    paths: [.github/workflows/7m-connectivity-acceptance.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Fetch and validate public 7M responses
+        shell: bash
+        run: |
+          set -euo pipefail
+          probe() {
+            local url="$1" marker="$2" output
+            output="$(mktemp)"
+            curl --fail --silent --show-error --max-time 15 \
+              --output "$output" \
+              --write-out 'http=%{http_code} bytes=%{size_download} seconds=%{time_total}\n' \
+              "$url" || return 1
+            grep -Fq "$marker" "$output" || return 1
+            sha256sum "$output"
+            rm -f "$output"
+          }
+          failures=0
+          probe 'https://px-data.7mdt.com/result_data/2026-12-01/index_big.js' 'live_bh_Arr' || failures=$((failures + 1))
+          probe 'https://data.7mdt.com/goaldata/js/5196/5196892.js' 'var bh=5196892;' || failures=$((failures + 1))
+          probe 'https://data.7mdt.com/goaldata/jt/5196/5196892.js' '90分钟[1-1]' || failures=$((failures + 1))
+          test "$failures" -eq 0
