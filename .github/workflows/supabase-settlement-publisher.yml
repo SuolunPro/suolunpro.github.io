@@ -34,7 +34,7 @@ on:
     types: [completed]
     branches: [main]
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '3,13,23,33,43,53 * * * *'
 permissions:
   contents: write
   pages: write
@@ -63,6 +63,7 @@ jobs:
           RECOVERY_MATCHES: ${{ inputs.recovery_matches }}
         run: |
           set -euo pipefail
+          echo 'execution=started' >> "$GITHUB_STEP_SUMMARY"
           node --test scripts/publish-supabase-settlement.test.cjs
           git config user.name '90scale-settlement[bot]'
           git config user.email 'actions@users.noreply.github.com'
@@ -76,10 +77,12 @@ jobs:
               'https://qiulaile.vip/api/matches?matchType=0&mode=full' &&
               node -e 'const data = require(process.argv[1]); if (!Array.isArray(data.matches) || !data.matches.length) process.exit(1)' "$qiulaile_raw"; then
               cp "$qiulaile_raw" "$QIULAILE_CURRENT_FEED"
+              echo 'qiulaile_collection=valid_feed' >> "$GITHUB_STEP_SUMMARY"
             else
               echo '::warning::Qiulaile direct collection unavailable, using retained evidence'
               # An explicit empty feed tells the publisher this runner already attempted direct collection.
               printf '{"matches":[]}\n' > "$QIULAILE_CURRENT_FEED"
+              echo 'qiulaile_collection=unavailable' >> "$GITHUB_STEP_SUMMARY"
             fi
           fi
           for attempt in 1 2 3 4 5; do
@@ -133,6 +136,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --jq .status
+      - name: Summarize settlement outcome
+        if: always()
+        env:
+          SETTLEMENT_RECEIPT: ${{ runner.temp }}/settlement-receipt.json
+          PUBLISH_OUTCOME: ${{ steps.publish.outcome }}
+          PUBLISHED: ${{ steps.publish.outputs.published }}
+        run: |
+          echo "publisher_execution=$PUBLISH_OUTCOME" >> "$GITHUB_STEP_SUMMARY"
+          echo "data_commit_pushed=${PUBLISHED:-false}" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -s "$SETTLEMENT_RECEIPT" ]]; then
+            jq -r '"verified_settlements=\(.written)", "overdue_unresolved=\(.pending | length)", "conflicts=\(.conflicts | length)", "verified_unpublished=\(.missingVerified | length)", "sevenm_requests=\(.sevenm_network_requests)"' "$SETTLEMENT_RECEIPT" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'verified_settlements=unknown (no receipt)' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Record settlement evidence
         if: always()
         uses: actions/upload-artifact@v4
