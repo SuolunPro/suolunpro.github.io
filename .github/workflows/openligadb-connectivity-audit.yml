@@ -1,0 +1,16 @@
+name: OpenLigaDB connectivity audit
+on:
+  push:
+    branches: [audit/openligadb-connectivity-20261203]
+    paths: [.github/workflows/openligadb-connectivity-audit.yml]
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Request public result types
+        run: |
+          curl -sS --max-time 25 -A '90Scale Acceptance (+https://suolunpro.github.io/)' -D headers.txt -o body.json https://api.openligadb.de/getresulttypes
+          cat headers.txt body.json
+          jq -e 'type == "array" and length > 0' body.json
