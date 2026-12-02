@@ -101,7 +101,18 @@ jobs:
             git fetch origin main
             git reset --hard origin/main
             if test -s "$RUNNER_TEMP/finished.json"; then
-              cp "$RUNNER_TEMP/finished.json" data/engine4/qiulaile-finished.json
+              node --input-type=module - "$RUNNER_TEMP/finished.json" data/engine4/qiulaile-finished.json <<'JS'
+          import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+          const [incomingPath, mirrorPath] = process.argv.slice(2);
+          const incoming = JSON.parse(readFileSync(incomingPath, 'utf8')).matches;
+          const previous = existsSync(mirrorPath) ? JSON.parse(readFileSync(mirrorPath, 'utf8')).matches : [];
+          const cutoff = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+          const recentFinished = previous.filter(row =>
+            row.state === 'finished' && String(row.dayLabel ?? '').replace(/\s/g, '').slice(0, 10) >= cutoff);
+          const byId = new Map([...recentFinished, ...incoming].map(row => [String(row.id), row]));
+          const matches = [...byId.values()].sort((a,b) => String(a.id).localeCompare(String(b.id)));
+          writeFileSync(mirrorPath, JSON.stringify({matches}) + '\n');
+          JS
               git add data/engine4/qiulaile-finished.json
             fi
             publish_status=0
