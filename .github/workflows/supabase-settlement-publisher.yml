@@ -103,6 +103,10 @@ jobs:
             else
               echo '::warning::Could not update rolling hit rates; continuing settlement publication'
             fi
+            node scripts/publish-supabase-settlement.cjs --finished-mirror
+            if test -f data/engine4/verified-finished.json; then
+              git add data/engine4/verified-finished.json
+            fi
             git add data/engine4/sales data/engine4/latest.json
             if git diff --cached --quiet; then
               echo 'No new verified settlements or rolling hit rates'

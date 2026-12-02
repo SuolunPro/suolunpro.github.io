@@ -27,6 +27,28 @@ function writeSnapshot(file, doc){
  const json=JSON.stringify(doc,(_,value)=>Object.is(value,-0)?JSON.rawJSON('-0'):value,2);
  fs.writeFileSync(file,json+'\n');
 }
+function writeFinishedMirror(now = Date.now()) {
+ const beijingNow=now+8*3600000;
+ const newest=new Date(beijingNow).toISOString().slice(0,10);
+ const oldest=new Date(beijingNow-6*86400000).toISOString().slice(0,10);
+ const matches=[];
+ for(const day of dates.filter(day=>day>=oldest&&day<=newest)){
+  const archive=JSON.parse(fs.readFileSync(path.join(root,'data/engine4/sales',day+'.json'),'utf8'));
+  if(archive.sale_day!==day||!Array.isArray(archive.matches))throw Error('Invalid mirror archive '+day);
+  uniqueNumbers(archive.matches,day);
+  for(const match of archive.matches){
+   const {settlement,result_verification:verification}=match;
+   if(verification?.status!=='VERIFIED'||!settlement||
+      !/^\d{1,2}:\d{1,2}$/.test(settlement.ft)||!/^\d{1,2}:\d{1,2}$/.test(settlement.ht))continue;
+   const ft=settlement.ft.split(':').map(Number),ht=settlement.ht.split(':').map(Number);
+   if(ht.some((goals,index)=>goals>ft[index]))continue;
+   matches.push({sale_day:day,match_no:match.match_no,home:match.home,away:match.away,kickoff:match.kickoff,
+    source_id:match.source_id,sevenm_match_id:verification.sevenm_match_id,
+    source:verification.source,ft_90:settlement.ft,ht:settlement.ht});
+  }
+ }
+ if(matches.length)writeSnapshot(path.join(root,'data/engine4/verified-finished.json'),{matches});
+}
 function refreshMetrics(doc){
  const metrics=doc.metrics;
  if(!metrics)return;
@@ -231,6 +253,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
    if(!settlement)continue;
    m.settlement=settlement;
    m.result_verification={status:'VERIFIED',checked_at:x.calculated_at,source:x.source||source};
+   if(x.source===SEVENM_SOURCE)m.result_verification.sevenm_match_id=x.fixture_identity.sevenm_match_id;
    updated++;
   }
   for(const x of audit.results){
@@ -275,5 +298,8 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
  if(missingVerified.length){console.error('::error::Verified settlements not published:',missingVerified.join(', '));process.exitCode=2;}
 }
 module.exports={validateResults,main};
-if(require.main===module) main({recoverPending:true}).catch(e=>{console.error(e);process.exitCode=1});
+if(require.main===module){
+ if(process.argv[2]==='--finished-mirror')writeFinishedMirror();
+ else main({recoverPending:true}).catch(e=>{console.error(e);process.exitCode=1});
+}
 
