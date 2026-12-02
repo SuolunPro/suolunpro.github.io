@@ -26,7 +26,7 @@ Deno.serve(async(req:Request)=>{
  const older=new Set<string>();
  for(const row of holds.data||[]){
   if(older.size>=2)break;
-  if(["OFFICIAL_VOID","OFFICIAL_CANCELLED","VERIFIED_UNPUBLISHED","MATCHES_PUBLISHED"].includes(row.status)||
+  if(["OFFICIAL_VOID","OFFICIAL_CANCELLED","MATCHES_PUBLISHED"].includes(row.status)||
      now-Date.parse(row.last_checked_at)<21600000||urls.some(u=>u.includes("/"+row.sale_day+".json")))continue;
   older.add(row.sale_day);
  }
@@ -124,8 +124,10 @@ Deno.serve(async(req:Request)=>{
   const independent=independentRun.find((run:any)=>run.sale_day===doc.sale_day);
   const staged=independent?.results?.find((row:any)=>String(row.match_no)===String(m.match_no)&&row.status==="INDEPENDENT_STAGED");
   const deferred=independent?.results?.some((row:any)=>String(row.match_no)===String(m.match_no)&&row.status==="POSTPONED");
-  const status=staged?"VERIFIED_UNPUBLISHED":deferred?"POSTPONED":String(result.status);
-  if(deferred&&!staged)result.status="POSTPONED";
+  const providerStatus=independent?.results?.find((row:any)=>String(row.match_no)===String(m.match_no))?.status;
+  const status=staged?"VERIFIED_UNPUBLISHED":deferred?"POSTPONED":providerStatus||(independent?.ok===false?"SETTLEMENT_COMPARE_FAILED":String(result.status));
+  result.fotmob_status=result.status;
+  result.status=status;
   result.sale_day=doc.sale_day;
   const existing=await sb.schema("ninety_core").from("engine4_result_attempts").select("attempts").eq("sale_day",doc.sale_day).eq("match_no",String(m.match_no)).maybeSingle();
   if(existing.error){auditErrors.push({match_no:m.match_no,error:"ATTEMPT_READ: "+existing.error.message});continue}
