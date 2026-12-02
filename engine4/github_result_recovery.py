@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -11,6 +12,8 @@ from engine4.fotmob_results import result_for
 
 
 def verify(match):
+    if os.getenv("SETTLEMENT_FOTMOB_ENABLED") != "true":
+        return {"match_no": match["match_no"], "status": "PENDING", "reason": "FOTMOB_DISABLED"}
     result, error = result_for(match)
     if error:
         return {"match_no": match["match_no"], "status": "PENDING", "reason": error}
