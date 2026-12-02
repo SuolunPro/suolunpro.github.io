@@ -31,6 +31,11 @@ function normalizeTeam(label: string) {
   return TEAM_ALIASES[normalized] ?? normalized;
 }
 
+function normalizeLeague(label: string) {
+  const normalized = normalizeLabel(label);
+  return normalized === "意杯" ? "意大利杯" : normalized;
+}
+
 export function findQiulaileFixture(day: string, match: FrozenMatch, rows: QiulaileFixture[], mirrorRows: QiulaileFixture[] = []) {
   const no = String(match.match_no);
   if (!/^20\d{2}-\d{2}-\d{2}$/.test(day) || !/^\d{3}$/.test(no)) return null;
@@ -59,10 +64,10 @@ export function findQiulaileFixture(day: string, match: FrozenMatch, rows: Qiula
   const candidates = direct.length ? direct : mirrorRows.filter(inSlot);
   if (candidates.length !== 1) return null;
   const fixture = candidates[0];
-  const home = normalizeTeam(match.home), away = normalizeTeam(match.away), league = normalizeLabel(match.league);
+  const home = normalizeTeam(match.home), away = normalizeTeam(match.away), league = normalizeLeague(match.league);
   if (!home || !away || !league ||
       normalizeTeam(fixture.home) !== home || normalizeTeam(fixture.away) !== away ||
-      normalizeLabel(fixture.league) !== league) return null;
+      normalizeLeague(fixture.league) !== league) return null;
 
   const identity = exactId ? null : {
     sale_day: day,
