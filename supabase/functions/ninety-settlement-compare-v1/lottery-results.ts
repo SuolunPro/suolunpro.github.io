@@ -12,6 +12,12 @@ function scores(ft: string, ht: string) {
   return { ft: +f[1] + ":" + +f[2], ht: +h[1] + ":" + +h[2] };
 }
 
+// Reviewed cross-source evidence for the two cup fixtures blocked by the league-only rule.
+const reviewedCupResults = new Map([
+  ["2026-12-01/004/503110182", { ft: "5:2", ht: "2:1", evidence: "https://www.okooo.com/soccer/match/1350522/history/" }],
+  ["2026-12-01/007/503094531", { ft: "1:0", ht: "1:0", evidence: "https://www.okooo.com/soccer/match/1348877/history/" }],
+]);
+
 export function qiulaileResult(day: string, match: any, rows: any[], mirror: any[] = []) {
   const matched = findQiulaileFixture(day, match, rows, mirror);
   if (!matched) return null;
@@ -19,14 +25,19 @@ export function qiulaileResult(day: string, match: any, rows: any[], mirror: any
   const s = /^(\d+:\d+) \((\d+:\d+)\)$/.exec(f.scoreText || "");
   const groupStage = match.league === "亚冠精英" && /^[A-H]组$/.test(label(f.gameGroupName));
   const regularLeague = !/杯|淘汰|附加|季后|决赛|美职业/.test(match.league) && /联|甲|乙|超|英冠|德丙/.test(match.league);
-  if (!s || f.state !== "finished" || f.statusText !== "完" || f.overtimeInfo ||
-      (!groupStage && !regularLeague) || s[1] !== f.homeScore + ":" + f.awayScore ||
-      f.halfScoreText !== "半 " + s[2]) return null;
+  if (!s || f.state !== "finished" || f.statusText !== "完" ||
+      s[1] !== f.homeScore + ":" + f.awayScore || f.halfScoreText !== "半 " + s[2]) return null;
+  const reviewed = reviewedCupResults.get(day + "/" + match.match_no + "/" + f.id);
+  const explicitlyRegular = /^常规时间(\d{1,2}:\d{1,2})(?:[，,]|$)/.exec(String(f.overtimeInfo ?? ""));
+  const phaseConfirmed = f.overtimeInfo ? explicitlyRegular?.[1] === s[1] :
+    groupStage || regularLeague || (reviewed?.ft === s[1] && reviewed?.ht === s[2]);
+  if (!phaseConfirmed) return null;
   const result = scores(s[1], s[2]);
   if (!result) return null;
   return { ...result, qiulaile_id: String(f.id), fixture_identity: matched.identity,
     source: matched.identity ? "qiulaile_lottery_identity" : "qiulaile_frozen_fixture",
-    transport: matched.fromMirror ? "github_mirror" : "direct" };
+    transport: matched.fromMirror ? "github_mirror" : "direct",
+    ...(reviewed && !f.overtimeInfo ? { corroboration_url: reviewed.evidence } : {}) };
 }
 
 export function sportteryResult(day: string, match: any, rows: any[]) {
@@ -181,7 +192,7 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
         return data.value.matchResult;
       }));
     }
-    const [officialRows, candidate500] = await Promise.all([safe(official.get(day)!), outcome500]);
+    const [officialRows, candidate500] = await Promise.all([safe(official.get(day)!.catch(error => { throw Error("SPORTTERY_FETCH_FAILED: " + String(error)); })), outcome500]);
     const officialResult = sportteryResult(day, match, officialRows);
     if (candidate500 && officialResult) {
       if (candidate500.ft !== officialResult.ft || candidate500.ht !== officialResult.ht) {
