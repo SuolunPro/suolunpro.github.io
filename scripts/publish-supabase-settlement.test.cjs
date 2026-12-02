@@ -256,3 +256,20 @@ test('officially rescheduled frozen fixture defers only until the new grace peri
  assert.equal((await resolve('2026-11-27',fixture)).deferred,undefined);
  assert.ok(calls>0);
 });
+
+test('7M HTML detail uses only an explicit finished-list 90-minute score',async()=>{
+ for(const [extra,expected] of [[',1[1-1],2[11-10]','1:1'],['',null]]){
+  const mock=sevenmMock({extra});
+  const resolve=sevenmResults(true,async url=>{
+   if(url.includes('/goaldata/js/'))return new Response('<html>Unexpected page</html>');
+   if(!extra && url.includes('/result_data/')){
+    const response=await mock(url);
+    return new Response((await response.text()).replace('0[1-1]',''));
+   }
+   return mock(url);
+  }).resolve;
+  const result=await resolve(cupDay,cup);
+  assert.equal(result.result?.ft??null,expected);
+  assert.ok(result.issues.some(issue=>issue.includes('SEVENM_HTML_RESPONSE')));
+ }
+});

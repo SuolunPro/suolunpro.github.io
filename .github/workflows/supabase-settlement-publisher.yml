@@ -70,7 +70,7 @@ jobs:
             [[ "$GITHUB_REF" == refs/heads/main && -n "$RECOVERY_DAY" && -n "$RECOVERY_MATCHES" ]]
           else
             qiulaile_raw="$RUNNER_TEMP/qiulaile-response.json"
-            if curl --silent --show-error --fail-with-body --max-time 9 \
+            if curl --silent --show-error --fail-with-body --connect-timeout 4 --max-time 9 --retry 1 --retry-delay 1 --retry-max-time 10 \
               --header 'Accept: application/json' --output "$qiulaile_raw" \
               --write-out 'Qiulaile HTTP=%{http_code} DNS=%{time_namelookup} TCP=%{time_connect} TLS=%{time_appconnect} TTFB=%{time_starttransfer} total=%{time_total} bytes=%{size_download}\n' \
               'https://qiulaile.vip/api/matches?matchType=0&mode=full' &&
@@ -114,7 +114,7 @@ jobs:
               git commit -m 'data: publish verified settlement'
             fi
             if git push origin HEAD:main; then
-              echo 'Supabase settlements published'
+              echo 'Verified settlements published'
               echo published=true >> "$GITHUB_OUTPUT"
               exit "$publish_status"
             fi

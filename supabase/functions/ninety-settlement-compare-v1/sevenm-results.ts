@@ -48,14 +48,51 @@ export function parseFinished(body: string) {
 export function sevenmResults(enabled = false, fetcher: typeof fetch = fetch) {
   const requests = new Map<string, Promise<string>>();
   let networkRequests = 0;
+  let consecutiveFailures = 0;
+  let openUntil = 0;
+  let probeInFlight = false;
+  async function request(url: string) {
+    const host = new URL(url).hostname;
+    const started = performance.now();
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const signal = AbortSignal.timeout(attempt === 1 ? 4500 : 2500);
+      let status: number | null = null;
+      try {
+        networkRequests++;
+        const response = await fetcher(url, { signal, redirect: "error" });
+        status = response.status;
+        if (!response.ok) {
+          await response.body?.cancel();
+          throw Error("SEVENM_HTTP_" + status);
+        }
+        const body = await response.text();
+        if (/^\s*</.test(body)) throw Error("SEVENM_HTML_RESPONSE");
+        if (!/^\s*var\s+/.test(body)) throw Error("SEVENM_INVALID_BODY");
+        consecutiveFailures = 0;
+        openUntil = 0;
+        console.info(JSON.stringify({ event: "sevenm_fetch", host, attempt, status,
+          elapsed_ms: Math.round(performance.now() - started) }));
+        return body;
+      } catch (error) {
+        const cause = signal.aborted ? "SEVENM_TIMEOUT" : String(error);
+        console.warn(JSON.stringify({ event: "sevenm_fetch", host, attempt, status, cause,
+          elapsed_ms: Math.round(performance.now() - started) }));
+        if (attempt === 1 && (signal.aborted || error instanceof TypeError ||
+            [429, 502, 503, 504].includes(status ?? 0))) continue;
+        if (++consecutiveFailures >= 3) openUntil = Date.now() + 60000;
+        throw Error(cause);
+      }
+    }
+    throw Error("SEVENM_RETRY_EXHAUSTED");
+  }
   function read(url: string) {
     if (!requests.has(url)) {
-      networkRequests++;
-      requests.set(url, fetcher(url, { signal: AbortSignal.timeout(4500), redirect: "error" })
-        .then(response => {
-          if (!response.ok) throw Error("SEVENM_HTTP_" + response.status);
-          return response.text();
-        }));
+      if (Date.now() < openUntil || probeInFlight) return Promise.reject(Error("SEVENM_CIRCUIT_OPEN"));
+      const probing = openUntil > 0;
+      if (probing) probeInFlight = true;
+      requests.set(url, request(url).finally(() => {
+        if (probing) probeInFlight = false;
+      }));
     }
     return requests.get(url)!;
   }
@@ -87,10 +124,50 @@ export function sevenmResults(enabled = false, fetcher: typeof fetch = fetch) {
       if (ids.length !== 1) return { result: null, issues: [ids.length ? "SEVENM_AMBIGUOUS_FIXTURE" : "SEVENM_NO_FIXTURE"] };
       const [id] = ids;
       const suffix = id.slice(0, -3) + "/" + id + ".js";
-      const [detail, events] = await Promise.all([
+      const outcome = (ft: number[], ht: number[], issues: string[] = []) => ({
+        issues, result: { source: SEVENM_SOURCE, qiulaile_id: null, ft: ft.join(":"), ht: ht.join(":"),
+          fixture_identity: { sale_day: day, match_no: match.match_no, sevenm_match_id: id,
+            ...Object.fromEntries(keys.map(key => [key, match[key] ?? null])) } },
+      });
+      const [detailResponse, eventResponse] = await Promise.allSettled([
         read("https://data.7mdt.com/goaldata/js/" + suffix),
         read("https://data.7mdt.com/goaldata/jt/" + suffix),
       ]);
+      if (detailResponse.status === "rejected" || eventResponse.status === "rejected") {
+        const failures = [detailResponse, eventResponse].flatMap(response =>
+          response.status === "rejected" ? [String(response.reason).slice(0, 160)] : []);
+        // An explicit phase-0 marker in the historical results file identifies 90 minutes.
+        // Plain list goals alone have no independent phase or terminal status field.
+        const scores = candidates.map(row => {
+          const ft = score(/(?:^|,)0\[([\d\s:-]+)\]/.exec(row[7])?.[1]);
+          const ht = score(row[6]);
+          return !blocked.test(row[7]) && ft && ht && ht.every((goals, i) => goals <= ft[i]) ? { ft, ht } : null;
+        });
+        const first = scores[0];
+        if (scores.every(value => value) && scores.some(value => JSON.stringify(value) !== JSON.stringify(first))) {
+          return { result: null, issues: [...failures, "SEVENM_LIST_SCORE_CONFLICT"], deferred: "SCORE_CONFLICT" };
+        }
+        const detail = detailResponse.status === "fulfilled" ? detailResponse.value : null;
+        if (detail && (field(detail, "bh") !== id || field(detail, "st") !== "4" ||
+            time(field(detail, "start_time")) !== wantedTime)) {
+          return { result: null, issues: [...failures, "SEVENM_DETAIL_NOT_CONFIRMED"] };
+        }
+        const events = eventResponse.status === "fulfilled" ? eventResponse.value : null;
+        if (events && (team(field(events, "d_ta")) !== team(match.home) ||
+            team(field(events, "d_tb")) !== team(match.away) || blocked.test(field(events, "d_resume") ?? ""))) {
+          return { result: null, issues: [...failures, "SEVENM_EVENT_NOT_CONFIRMED"] };
+        }
+        const detailHt = detail && score(field(detail, "banc"));
+        const event90 = events && score(/90\s*分(?:钟|鐘)?\s*\[([\d\s:-]+)\]/.exec(field(events, "d_resume") ?? "")?.[1]);
+        if (first && ((detailHt && detailHt.join(":") !== first.ht.join(":")) ||
+            (event90 && event90.join(":") !== first.ft.join(":")))) {
+          return { result: null, issues: [...failures, "SEVENM_LIST_SCORE_CONFLICT"], deferred: "SCORE_CONFLICT" };
+        }
+        if (first && scores.every(value => value)) return outcome(first.ft, first.ht, [...failures, "SEVENM_FINISHED_LIST"]);
+        return { result: null, issues: [...failures, "SEVENM_LIST_PHASE_UNCONFIRMED"] };
+      }
+      const detail = detailResponse.value;
+      const events = eventResponse.value;
       if (field(detail, "bh") !== id || time(field(detail, "start_time")) !== wantedTime ||
           team(field(events, "d_ta")) !== team(match.home) || team(field(events, "d_tb")) !== team(match.away)) {
         return { result: null, issues: ["SEVENM_DETAIL_IDENTITY_MISMATCH"] };
@@ -120,9 +197,7 @@ export function sevenmResults(enabled = false, fetcher: typeof fetch = fetch) {
         const listHt = score(row[6]);
         return (listFt && listFt.join(":") !== ft.join(":")) || (listHt && listHt.join(":") !== ht.join(":"));
       })) return { result: null, issues: ["SEVENM_SCORE_CONFLICT"], deferred: "SCORE_CONFLICT" };
-      return { issues: [], result: { source: SEVENM_SOURCE, qiulaile_id: null, ft: ft.join(":"), ht: ht.join(":"),
-        fixture_identity: { sale_day: day, match_no: match.match_no, sevenm_match_id: id,
-          ...Object.fromEntries(keys.map(key => [key, match[key] ?? null])) } } };
+      return outcome(ft, ht);
     } catch (error) {
       return { result: null, issues: [String(error).slice(0, 160)] };
     }

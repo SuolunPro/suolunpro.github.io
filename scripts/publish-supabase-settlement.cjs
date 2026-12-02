@@ -157,34 +157,54 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
   const latest=JSON.parse(fs.readFileSync(latestFile,'utf8'));
   const live=latest.sale_day===day;
   if(![...doc.matches,...(live?latest.matches:[])].some(m=>m.predicted_at&&!m.settlement))continue;
-  let audit;
-  try{
-   const response=await fetchResults(url+'?sale_day='+day,{signal:AbortSignal.timeout(12000)});
-   if(!response.ok)throw Error('Supabase staging HTTP '+response.status);
-   audit=await response.json();
-   if(audit.mode!=='verified_staging_not_official'||audit.sale_day!==day||!Array.isArray(audit.results))throw Error('Invalid staging');
-  }catch(error){
-   if(!recoverPending)throw error;
-   primaryErrors.push({sale_day:day,error:error.message});
-   audit={results:[]};
-  }
+  const staging=(async()=>{
+   try{
+    const response=await fetchResults(url+'?sale_day='+day,{signal:AbortSignal.timeout(12000)});
+    if(!response.ok)throw Error('Supabase staging HTTP '+response.status);
+    const audit=await response.json();
+    if(audit.mode!=='verified_staging_not_official'||audit.sale_day!==day||!Array.isArray(audit.results))throw Error('Invalid staging');
+    return audit;
+   }catch(error){
+    if(!recoverPending)throw error;
+    primaryErrors.push({sale_day:day,error:error.message});
+    return {results:[]};
+   }
+  })();
+  const overdue=recoverPending?doc.matches.filter(m=>(!onlyMatches||onlyMatches.has(m.match_no)) &&
+   m.predicted_at && m.prediction?.status==='PREDICTED' && !m.settlement &&
+   !['OFFICIAL_VOID','OFFICIAL_CANCELLED'].includes(m.result_verification?.status) &&
+   now>=Date.parse(String(m.kickoff).replace(' ','T')+'+08:00')+2*3600000):[];
+  const local=(async()=>{
+   const rows=[];
+   for(const match of overdue){
+    const started=performance.now();
+    try{
+     rows.push({match,...await resolveLottery(day,match),elapsed_ms:Math.round(performance.now()-started)});
+    }catch(error){
+     recoveryErrors.push({sale_day:day,matches:[match.match_no],error:error.message});
+    }
+   }
+   return rows;
+  })();
+  const [audit,outcomes]=await Promise.all([staging,local]);
   if(recoverPending){
-   const staged=new Set(audit.results.filter(row=>row.independent_verified===true).map(row=>row.match_no));
-   const overdue=doc.matches.filter(m=>(!onlyMatches||onlyMatches.has(m.match_no)) && m.predicted_at && m.prediction?.status==='PREDICTED' && !m.settlement &&
-    !staged.has(m.match_no) && !['OFFICIAL_VOID','OFFICIAL_CANCELLED'].includes(m.result_verification?.status) &&
-    now>=Date.parse(String(m.kickoff).replace(' ','T')+'+08:00')+2*3600000);
    try{
     const remaining=[];
-    for(const match of overdue){
-     const {result,issues,deferred:status}=await resolveLottery(day,match);
-     if(issues.length)sourceIssues.push({sale_day:day,match_no:match.match_no,issues});
-     if(result) audit.results.push({...result,match_no:match.match_no,independent_verified:true,
-      calculated_at:new Date().toISOString()});
-     else if(status){
-      deferred.push({sale_day:day,match_no:match.match_no,status});
-      if(status==='SCORE_CONFLICT')conflicts.push(day+' '+match.match_no);
-     }
-     else remaining.push(match.match_no);
+    for(const {match,result,issues,deferred:status,elapsed_ms} of outcomes){
+     sourceIssues.push({sale_day:day,match_no:match.match_no,source:result?.source??null,
+      event:'github_result_resolution',elapsed_ms,issues});
+     const staged=audit.results.find(row=>row.independent_verified===true&&String(row.match_no)===String(match.match_no));
+     const disagreement=result&&staged&&(result.ft!==staged.ft||result.ht!==staged.ht);
+     if(disagreement||status==='SCORE_CONFLICT'||status==='OFFICIAL_CANCELLED'||status==='POSTPONED'){
+      audit.results=audit.results.filter(row=>String(row.match_no)!==String(match.match_no));
+      if(disagreement||status==='SCORE_CONFLICT')conflicts.push(day+' '+match.match_no);
+      deferred.push({sale_day:day,match_no:match.match_no,status:disagreement?'SCORE_CONFLICT':status});
+     }else if(result){
+      audit.results=audit.results.filter(row=>String(row.match_no)!==String(match.match_no));
+      audit.results.push({...result,match_no:match.match_no,independent_verified:true,
+       calculated_at:new Date().toISOString()});
+     }else if(status) deferred.push({sale_day:day,match_no:match.match_no,status});
+     else if(!staged) remaining.push(match.match_no);
     }
     for(const row of recover(day,remaining)){
      if(row.status==='VERIFIED' && row.independent_verified===true)

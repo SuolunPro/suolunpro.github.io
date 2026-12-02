@@ -201,7 +201,7 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
     if (fixture && !matched?.fromMirror && /取消|作废|腰斩|中止/.test(label(fixture.statusText))) {
       return { result: null, issues, deferred: "OFFICIAL_CANCELLED" };
     }
-    if (fixture && !matched?.fromMirror && fixture.state && fixture.state !== "finished") {
+    if (!firstBackup && fixture && !matched?.fromMirror && fixture.state && fixture.state !== "finished") {
       return { result: null, issues, deferred: "QIULAILE_NOT_FINISHED" };
     }
     issues.push("QIULAILE_UNCONFIRMED");
