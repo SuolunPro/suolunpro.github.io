@@ -192,7 +192,8 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
         return data.value.matchResult;
       }));
     }
-    const [officialRows, candidate500] = await Promise.all([safe(official.get(day)!.catch(error => { throw Error("SPORTTERY_FETCH_FAILED: " + String(error)); })), outcome500]);
+    const [officialRows, candidate500] = await Promise.all([safe(official.get(day)!.catch(error => { if (error instanceof Error && error.message.startsWith("SPORTTERY_")) throw error;
+      throw Error("SPORTTERY_FETCH_FAILED: " + String(error)); })), outcome500]);
     const officialResult = sportteryResult(day, match, officialRows);
     if (candidate500 && officialResult) {
       if (candidate500.ft !== officialResult.ft || candidate500.ht !== officialResult.ht) {
