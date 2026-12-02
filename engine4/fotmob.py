@@ -4,6 +4,7 @@ No live/current fixture xG, result fields, or legacy database is used.
 """
 import json
 import math
+import os
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -149,7 +150,10 @@ class FotmobXg:
         self.get=get
         self.cache={}
         self.by_teams={}
+        self.disabled = get is json_get and os.getenv('FOTMOB_XG_ENABLED') != 'true'
         self.error=None
+        if self.disabled:
+            return
         day=datetime.strptime(sale_day,'%Y-%m-%d')
         for date in (day,day+timedelta(days=1)):
             try:
@@ -172,6 +176,8 @@ class FotmobXg:
 
     def resolve_identity(self, match):
         """Persist an unambiguous FotMob fixture independently of historical xG."""
+        if self.disabled:
+            return None
         try:
             kickoff=datetime.fromisoformat(match['kickoff'].replace(' ','T')).replace(tzinfo=BJT)
         except (KeyError,ValueError,TypeError):
@@ -205,6 +211,8 @@ class FotmobXg:
 
     def collect(self,match):
         missing=lambda reason:{'status':'UNAVAILABLE','reason':reason,'source':'FotMob'}
+        if self.disabled:
+            return missing('FotMob独立xG采集已暂停')
         if self.error:
             return missing('FotMob赛程读取失败：'+self.error)
         home_id,away_id=TEAM_IDS.get(match['home']),TEAM_IDS.get(match['away'])
