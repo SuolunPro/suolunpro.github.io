@@ -14,8 +14,9 @@ function scores(ft: string, ht: string) {
   return { ft: +f[1] + ":" + +f[2], ht: +h[1] + ":" + +h[2] };
 }
 
-// Reviewed cross-source evidence for the two cup fixtures blocked by the league-only rule.
+// Reviewed cross-source evidence for cup fixtures blocked by the league-only rule.
 const reviewedCupResults = new Map([
+  ["2026-12-02/007/503110181", { ft: "5:2", ht: "1:0", evidence: "https://datencenter.dfb.de/en/data-center/dfb-pokal/2026-27/round-of-16/2431930" }],
   ["2026-12-01/004/503110182", { ft: "5:2", ht: "2:1", evidence: "https://www.okooo.com/soccer/match/1350522/history/" }],
   ["2026-12-01/007/503094531", { ft: "1:0", ht: "1:0", evidence: "https://www.okooo.com/soccer/match/1348877/history/" }],
 ]);
