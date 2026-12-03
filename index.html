@@ -1477,7 +1477,12 @@
     }
     function renderStandardModule(card,match){
       const data=match.prediction?.modules?.[active];
-      if(match.prediction?.status!=='PREDICTED'||!data)card.append(el('div','v4-verdict v4-error','暂无预测'));
+      const market=active==='胜平负'?'spf':active==='让球'?'rqspf':null;
+      const sp=market&&match.sp_evidence?.[market];
+      if(sp?.reason==='MARKET_NOT_ON_SALE')card.append(el('div','v4-verdict',active+'未开售'));
+      else if(sp?.reason==='SP_STALE_OR_OUTSIDE_SALE')card.append(el('div','v4-verdict','赛前SP已过期'));
+      else if(sp&&!sp.source&&!data?.top2?.length)card.append(el('div','v4-verdict',sp.reason==='IDENTITY_CONFLICT'||sp.reason==='HANDICAP_CONFLICT'?'SP待核对':'暂无已核验SP'));
+      else if(match.prediction?.status!=='PREDICTED'||!data)card.append(el('div','v4-verdict v4-error',match.prediction_status==='PREDICTION_FAILED'?'研判生成失败':'暂无预测'));
       else if(active==='胜平负'&&data.status==='NOT_ON_SALE')card.append(el('div','v4-verdict','本场暂无胜平负研判 · 可查看全场让球'));
       else if(active==='冷门预警'||active==='今日优选')special(card,match);
       else if(!(data.top2?.length||data.top3?.length||data.top4?.length))card.append(el('div','v4-verdict','本模块暂无预测'));
