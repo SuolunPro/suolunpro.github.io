@@ -1,6 +1,6 @@
 {
-  "run_id": "47094104280",
-  "checked_at": "2026-12-03T19:15:25.222247+08:00",
+  "run_id": "47096541391",
+  "checked_at": "2026-12-03T19:30:26.500303+08:00",
   "slot": "2026-12-03T19:12:00+08:00",
   "verified_live": {
     "503003978": [
@@ -28,16 +28,8 @@
   "source_event": "external_tick",
   "probe_checkpoint": null,
   "missing_forecasts": {
-    "latest": [
-      "002",
-      "003",
-      "004"
-    ],
-    "sales/2026-12-03": [
-      "002",
-      "003",
-      "004"
-    ]
+    "latest": [],
+    "sales/2026-12-03": []
   },
   "omitted_qualified": {
     "latest": [],
@@ -120,9 +112,9 @@
   },
   "sale_status": "sale_open",
   "new_sale_snapshot_missing": false,
-  "prediction_covered": false,
-  "covered": false,
-  "publication_status": "prediction_pending",
+  "prediction_covered": true,
+  "covered": true,
+  "publication_status": "verified",
   "snapshot_issues": {},
   "busy": false,
   "active_runs": [],
@@ -165,26 +157,30 @@
     }
   },
   "public_repository": {
-    "latest": "2026-12-03T10:50:48.191871+00:00",
-    "sales/2026-12-03": "2026-12-03T10:50:48.191871+00:00"
+    "latest": "2026-12-03T11:26:34.043089+00:00",
+    "sales/2026-12-03": "2026-12-03T11:26:34.043089+00:00"
   },
   "pages": {
-    "latest": "2026-12-03T10:50:48.191871+00:00",
-    "sales/2026-12-03": "2026-12-03T10:50:48.191871+00:00"
+    "latest": "2026-12-03T11:26:34.043089+00:00",
+    "sales/2026-12-03": "2026-12-03T11:26:34.043089+00:00"
   },
   "pages_errors": {},
-  "fresh_forecasts": [],
+  "fresh_forecasts": [
+    "002",
+    "003",
+    "004"
+  ],
   "build": {
-    "run_id": "47089254353",
+    "run_id": "47094172526",
     "sale_day": "2026-12-03",
-    "generated_at": "2026-12-03T10:50:48.191871+00:00",
+    "generated_at": "2026-12-03T11:26:34.043089+00:00",
     "event": "workflow_dispatch",
-    "planned_slot": "2026-12-03T18:42:00+08:00",
+    "planned_slot": "2026-12-03T19:12:00+08:00",
     "forecast_origin": "public_audit",
     "fresh": {
-      "002": "2026-12-03T10:48:42.852650+00:00",
-      "003": "2026-12-03T10:48:45.223917+00:00",
-      "004": "2026-12-03T10:48:47.547447+00:00"
+      "002": "2026-12-03T11:18:56.142155+00:00",
+      "003": "2026-12-03T11:19:39.207892+00:00",
+      "004": "2026-12-03T11:20:22.216130+00:00"
     },
     "rechecked": {},
     "numbers": [
@@ -199,7 +195,7 @@
       "003"
     ],
     "betfair_recovered": [],
-    "published_at": "2026-12-03T18:50:50.492337+08:00",
+    "published_at": "2026-12-03T19:26:36.494422+08:00",
     "mode": "forecast",
     "quarantined": []
   },
@@ -1321,9 +1317,89 @@
         ],
         "让球": []
       }
+    },
+    "2026-12-03T19:12:00+08:00": {
+      "automatic": true,
+      "run_id": "47094172526",
+      "audit_run_id": "47096541391",
+      "snapshot_run_id": "47094172526",
+      "checked_at": "2026-12-03T19:30:26.500303+08:00",
+      "generated_at": "2026-12-03T11:26:34.043089+00:00",
+      "forecast_generated_at": "2026-12-03T11:26:34.043089+00:00",
+      "main_published_at": "2026-12-03T19:26:36.494422+08:00",
+      "pages_observed_at": "2026-12-03T19:30:26.500303+08:00",
+      "forecast_timestamps": {
+        "002": {
+          "predicted_at": "2026-12-03T11:18:56.142155+00:00",
+          "collection_checked_at": "2026-12-03T11:18:12.781979+00:00",
+          "collection_status": null
+        },
+        "003": {
+          "predicted_at": "2026-12-03T11:19:39.207892+00:00",
+          "collection_checked_at": "2026-12-03T11:18:56.181785+00:00",
+          "collection_status": null
+        },
+        "004": {
+          "predicted_at": "2026-12-03T11:20:22.216130+00:00",
+          "collection_checked_at": "2026-12-03T11:19:39.222430+00:00",
+          "collection_status": null
+        }
+      },
+      "numbers": [
+        "001",
+        "002",
+        "003",
+        "004"
+      ],
+      "official_confirmed": false,
+      "betfair_verified": [
+        "002",
+        "003"
+      ],
+      "modules": {
+        "胜平负": [
+          "002",
+          "003"
+        ],
+        "让球": [
+          "002",
+          "003",
+          "004"
+        ],
+        "比分": [
+          "002",
+          "003",
+          "004"
+        ],
+        "总进球": [
+          "002",
+          "003",
+          "004"
+        ],
+        "半全场": [
+          "002",
+          "003",
+          "004"
+        ],
+        "冷门预警": [
+          "002",
+          "003",
+          "004"
+        ],
+        "单选参考": [
+          "002",
+          "003",
+          "004"
+        ]
+      },
+      "markets_withheld": {
+        "胜平负": [
+          "004"
+        ],
+        "让球": []
+      }
     }
   },
-  "decision": "dispatched",
-  "blocked_code_test_run": null,
-  "dispatch_receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/47094172526"
+  "decision": "held",
+  "blocked_code_test_run": null
 }
