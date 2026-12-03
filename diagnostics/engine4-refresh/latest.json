@@ -1,6 +1,6 @@
 {
-  "run_id": "47012080754",
-  "checked_at": "2026-12-03T09:30:25.069021+08:00",
+  "run_id": "47014161833",
+  "checked_at": "2026-12-03T09:45:31.122973+08:00",
   "slot": "2026-12-03T09:12:00+08:00",
   "verified_live": {
     "503003978": [
@@ -39,10 +39,6 @@
       "mirror_open": [],
       "rejections": [
         {
-          "number": "001",
-          "reason": "NO_CONFIRMED_OPEN_SOURCE"
-        },
-        {
           "number": "004",
           "reason": "NO_CONFIRMED_OPEN_SOURCE"
         }
@@ -56,7 +52,9 @@
         "002",
         "003"
       ],
-      "early_numbers": []
+      "early_numbers": [
+        "001"
+      ]
     },
     "main/latest": {
       "numbers": [
@@ -216,7 +214,26 @@
       "accepted": true,
       "source_event": "external_tick",
       "requested": "2026-12-03:002,003",
-      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/47012139377"
+      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/47012139377",
+      "result": {
+        "run_id": "47012139377",
+        "sale_day": "2026-12-03",
+        "requested": "2026-12-03:002,003",
+        "selected": [
+          "002",
+          "003"
+        ],
+        "verified": [],
+        "recovered_in_main": [],
+        "schedule_http_status": null,
+        "browser_fixture_checks": 3,
+        "outcomes": {
+          "002": "fixture_mapping_unavailable",
+          "003": "collection_failed"
+        }
+      },
+      "recovered_in_pages": [],
+      "lost_between_main_and_pages": []
     }
   ],
   "cycles": {
@@ -285,15 +302,5 @@
     }
   },
   "decision": "held",
-  "blocked_code_test_run": null,
-  "betfair_repair": {
-    "kind": "betfair",
-    "slot": "2026-12-03T09:12:00+08:00",
-    "checked_at": "2026-12-03T09:30:25.069021+08:00",
-    "run_id": "47012080754",
-    "accepted": true,
-    "source_event": "external_tick",
-    "requested": "2026-12-03:002,003",
-    "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/47012139377"
-  }
+  "blocked_code_test_run": null
 }
