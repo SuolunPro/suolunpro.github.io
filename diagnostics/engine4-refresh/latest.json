@@ -1,17 +1,62 @@
 {
-  "run_id": "47024210249",
-  "checked_at": "2026-12-03T11:00:25.248313+08:00",
-  "slot": "2026-12-03T09:12:00+08:00",
-  "verified_live": {},
+  "run_id": "47026195188",
+  "checked_at": "2026-12-03T11:15:23.691575+08:00",
+  "slot": "2026-12-03T11:12:00+08:00",
+  "verified_live": {
+    "503069056": [
+      "001",
+      "阿德莱德",
+      "巴吞联",
+      "2026-12-03 18:00",
+      "2026-12-03T18:00:00+08:00"
+    ],
+    "503003978": [
+      "002",
+      "热刺",
+      "富勒姆",
+      "2026-12-04 04:00",
+      "2026-12-03T22:00:00+08:00"
+    ],
+    "503094527": [
+      "003",
+      "尤文图斯",
+      "萨索洛",
+      "2026-12-04 04:00",
+      "2026-12-03T22:00:00+08:00"
+    ],
+    "sale-board:2026-12-03:004": [
+      "004",
+      "阿贾克斯",
+      "登博思",
+      "2026-12-04 04:00",
+      "2026-12-03T22:00:00+08:00"
+    ]
+  },
   "source_event": "external_tick",
   "probe_checkpoint": null,
   "missing_forecasts": {
-    "latest": [],
-    "sales/2026-12-03": []
+    "latest": [
+      "001",
+      "002",
+      "003",
+      "004"
+    ],
+    "sales/2026-12-03": [
+      "001",
+      "002",
+      "003",
+      "004"
+    ]
   },
   "omitted_qualified": {
-    "latest": [],
-    "sales/2026-12-03": []
+    "latest": [
+      "001",
+      "004"
+    ],
+    "sales/2026-12-03": [
+      "001",
+      "004"
+    ]
   },
   "integrity": {
     "sale_day": "2026-12-03",
@@ -26,15 +71,26 @@
         "004"
       ],
       "mirror_open": [],
+      "rejections": [
+        {
+          "number": "004",
+          "reason": "IDENTITY_CONFLICT"
+        }
+      ],
       "board_available": true,
-      "board_open": [],
-      "board_listed": [],
-      "early_numbers": [
+      "board_open": [
         "001",
         "002",
         "003",
         "004"
-      ]
+      ],
+      "board_listed": [
+        "001",
+        "002",
+        "003",
+        "004"
+      ],
+      "early_numbers": []
     },
     "main/latest": {
       "numbers": [
@@ -85,16 +141,21 @@
       "pending": []
     }
   },
-  "sale_status": "sale_unconfirmed",
+  "sale_status": "sale_open",
   "new_sale_snapshot_missing": false,
-  "prediction_covered": true,
+  "prediction_covered": false,
   "covered": false,
-  "publication_status": "sale_unconfirmed",
+  "publication_status": "prediction_pending",
   "snapshot_issues": {},
   "busy": false,
   "active_runs": [],
   "sp": {
-    "gaps": {},
+    "gaps": {
+      "004": {
+        "spf": "IDENTITY_CONFLICT",
+        "rqspf": "IDENTITY_CONFLICT"
+      }
+    },
     "repair_candidates": []
   },
   "betfair": {
@@ -105,7 +166,11 @@
         "003",
         "004"
       ],
-      "eligible_missing": []
+      "eligible_missing": [
+        "001",
+        "002",
+        "003"
+      ]
     },
     "pages/latest": {
       "missing": [
@@ -114,7 +179,11 @@
         "003",
         "004"
       ],
-      "eligible_missing": []
+      "eligible_missing": [
+        "001",
+        "002",
+        "003"
+      ]
     },
     "main/sales/2026-12-03": {
       "missing": [
@@ -123,7 +192,11 @@
         "003",
         "004"
       ],
-      "eligible_missing": []
+      "eligible_missing": [
+        "001",
+        "002",
+        "003"
+      ]
     },
     "pages/sales/2026-12-03": {
       "missing": [
@@ -132,7 +205,11 @@
         "003",
         "004"
       ],
-      "eligible_missing": []
+      "eligible_missing": [
+        "001",
+        "002",
+        "003"
+      ]
     }
   },
   "public_repository": {
@@ -144,12 +221,7 @@
     "sales/2026-12-03": "2026-12-03T02:04:50.070032+00:00"
   },
   "pages_errors": {},
-  "fresh_forecasts": [
-    "001",
-    "002",
-    "003",
-    "004"
-  ],
+  "fresh_forecasts": [],
   "build": {
     "run_id": "47016227663",
     "sale_day": "2026-12-03",
@@ -231,6 +303,14 @@
       "accepted": true,
       "source_event": "external_tick",
       "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/47016227663"
+    },
+    {
+      "kind": "forecast",
+      "slot": "2026-12-03T11:12:00+08:00",
+      "checked_at": "2026-12-03T11:15:23.691575+08:00",
+      "run_id": "47026195188",
+      "accepted": null,
+      "source_event": "external_tick"
     }
   ],
   "cycles": {
