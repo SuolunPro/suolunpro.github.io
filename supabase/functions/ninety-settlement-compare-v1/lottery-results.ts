@@ -16,6 +16,8 @@ function scores(ft: string, ht: string) {
 
 // Reviewed cross-source evidence for cup fixtures blocked by the league-only rule.
 const reviewedCupResults = new Map([
+  ["2026-12-03/003/503094527", { ft: "2:1", ht: "2:1", evidence: "https://en.wikipedia.org/wiki/2026%E2%80%9327_Coppa_Italia#Round_of_16" }],
+  ["2026-12-03/004/503110164", { ft: "5:2", ht: "3:1", evidence: "https://en.wikipedia.org/wiki/2026%E2%80%9327_KNVB_Cup" }],
   ["2026-12-02/007/503110181", { ft: "5:2", ht: "1:0", evidence: "https://datencenter.dfb.de/en/data-center/dfb-pokal/2026-27/round-of-16/2431930" }],
   ["2026-12-01/004/503110182", { ft: "5:2", ht: "2:1", evidence: "https://www.okooo.com/soccer/match/1350522/history/" }],
   ["2026-12-01/007/503094531", { ft: "1:0", ht: "1:0", evidence: "https://www.okooo.com/soccer/match/1348877/history/" }],
