@@ -192,6 +192,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
     return {results:[]};
    }
   })();
+  const recoveryReasons=new Map();
   const overdue=recoverPending?doc.matches.filter(m=>(!onlyMatches||onlyMatches.has(m.match_no)) &&
    m.predicted_at && m.prediction?.status==='PREDICTED' && !m.settlement &&
    !['OFFICIAL_VOID','OFFICIAL_CANCELLED'].includes(m.result_verification?.status) &&
@@ -231,7 +232,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
     for(const row of recover(day,remaining)){
      if(row.status==='VERIFIED' && row.independent_verified===true)
       audit.results.push({...row,source:'github_fotmob_independent'});
-     else pending.push({sale_day:day,match_no:row.match_no,reason:row.reason});
+     else recoveryReasons.set(row.match_no,row.reason);
     }
    }catch(error){
     recoveryErrors.push({sale_day:day,matches:overdue.map(m=>m.match_no),error:error.message});
@@ -263,6 +264,15 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
     missingVerified.push(day+' '+x.match_no);
    }
   }
+  for(const match of overdue){
+   if(match.settlement)continue;
+   const no=match.match_no;
+   const status=deferred.find(row=>row.sale_day===day&&row.match_no===no)?.status;
+   if(status==='POSTPONED'||status==='OFFICIAL_CANCELLED')continue;
+   const reason=blocked.has(String(no))?'VERIFICATION_CONFLICT':
+    status||recoveryReasons.get(no)||'NO_SETTLEMENT_AFTER_RECOVERY';
+   pending.push({sale_day:day,match_no:no,reason});
+  }
   if(updated){
    refreshMetrics(doc);
    writeSnapshot(file,doc);
@@ -292,7 +302,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
  const receipt={written,sevenm_enabled:sevenmEnabled,sevenm_network_requests:sevenm.networkRequests,conflicts,missingVerified,pending,primaryErrors,recoveryErrors,sourceIssues,deferred,checked_at:new Date().toISOString()};
  console.log(JSON.stringify(receipt));
  if(process.env.SETTLEMENT_RECEIPT)fs.writeFileSync(process.env.SETTLEMENT_RECEIPT,JSON.stringify(receipt,null,2)+'\n');
- for(const row of pending)console.warn('::warning::Overdue settlement '+row.sale_day+' '+row.match_no+' '+row.reason);
+ for(const row of pending)console.error('::error::Overdue settlement '+row.sale_day+' '+row.match_no+' '+row.reason);
  for(const row of [...primaryErrors,...recoveryErrors])console.warn('::warning::Settlement source failure '+row.sale_day+' '+row.error);
  if(pending.length||recoveryErrors.length||conflicts.length)process.exitCode=2;
  if(missingVerified.length){console.error('::error::Verified settlements not published:',missingVerified.join(', '));process.exitCode=2;}
