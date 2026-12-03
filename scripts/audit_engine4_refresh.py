@@ -10,7 +10,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.request import Request, urlopen
 
-from engine4_refresh_plan import fresh_numbers, pending_numbers, probe_checkpoint, slot_for, slots_for
+from engine4_refresh_plan import (fresh_numbers, missing_qualified_numbers, pending_numbers,
+                                  probe_checkpoint, slot_for, slots_for)
 from publish_engine4_forecast import BJT, local, locked
 from sync_engine4 import read
 
@@ -213,7 +214,7 @@ def sale_status(now, live, source):
 
 
 def choose_action(*, slot, now, live, busy, prediction_covered, candidates, pages_pending, actions,
-                  sp_candidates=(), new_sale_missing=False, day_actions=(), external_start=False):
+                  sp_candidates=(), new_sale_missing=False, day_actions=(), external_start=False, missing_qualified=()):
     if not live:
         return None
     if prediction_covered and pages_pending and not any(item["kind"] == "pages" for item in actions):
@@ -226,6 +227,12 @@ def choose_action(*, slot, now, live, busy, prediction_covered, candidates, page
                      and now - local(item["checked_at"]) < timedelta(minutes=20)
                      for item in day_actions)
         return None if recent or (slot and forecast_reserved) else "forecast"
+    if missing_qualified:
+        recent = any(item["kind"] in {"forecast", "sp", "betfair"}
+                     and now - local(item["checked_at"]) < timedelta(minutes=20)
+                     for item in day_actions)
+        if not recent:
+            return "forecast"
     if slot is None or not timedelta() <= now - slot <= timedelta(minutes=90):
         return None
     if not prediction_covered:
@@ -313,8 +320,12 @@ def run_audit():
     names = ("latest", f"sales/{day}")
     main = {name: read(DATA / (name + ".json")) for name in names}
     has_today = all(doc and doc.get("sale_day") == day and doc.get("matches") for doc in main.values())
-    early_missing = bool(early_numbers and not has_today)
-    new_sale_missing = bool(live and not has_today) or early_missing
+    qualified_numbers = {proof[0] for proof in qualified.values()}
+    omitted = {name: sorted(missing_qualified_numbers(doc or {}, day, qualified_numbers, quotes, live_numbers))
+               for name, doc in main.items()}
+    missing_qualified = set().union(*omitted.values())
+    early_missing = bool(early_numbers & missing_qualified)
+    new_sale_missing = bool(qualified and not has_today)
     source_run = read(Path("diagnostics/engine4-build/latest.json")) or {}
     active = active_build_runs()
     slots = [a for a in actions if a["slot"] == slot_id]
@@ -326,7 +337,7 @@ def run_audit():
         name: sorted(live_numbers - covered_numbers(doc, slot) - pending_numbers(doc or {}, quotes, live_numbers))
         for name, doc in main.items()
     }
-    prediction_covered = bool(latest_fresh and not any(missing_forecasts.values()))
+    prediction_covered = bool(latest_fresh and not missing_qualified and not any(missing_forecasts.values()))
     inventories, market_checks = {}, {}
     pages = {}
     errors = {}
@@ -384,7 +395,8 @@ def run_audit():
                          prediction_covered=prediction_covered, candidates=candidates,
                          pages_pending=bool(divergent) and repository_current, actions=slots,
                          sp_candidates=sp["repair_candidates"], new_sale_missing=new_sale_missing,
-                         day_actions=actions, external_start=origin == "external_tick")
+                         day_actions=actions, external_start=origin == "external_tick",
+                         missing_qualified=missing_qualified)
     # A new slot gets its own code-test attempt. An old failing run cannot
     # indefinitely block unattended recovery after the underlying code is fixed.
     blocked_test_run = failing_code_test_run() if kind in {"sp", "betfair"} else None
@@ -431,7 +443,7 @@ def run_audit():
         "run_id": run, "checked_at": now.isoformat(), "slot": slot_id,
         "verified_live": live, "source_event": origin,
         "probe_checkpoint": {"requested_at": probe[0].isoformat(), "forecast_slot": probe[1].isoformat()} if probe else None,
-        "missing_forecasts": missing_forecasts,
+        "missing_forecasts": missing_forecasts, "omitted_qualified": omitted,
         "integrity": {"sale_day": day, "source": source, **inventories},
         "sale_status": sales_status, "new_sale_snapshot_missing": new_sale_missing,
         "prediction_covered": prediction_covered, "covered": publication_status == "verified",
@@ -470,7 +482,7 @@ def run_audit():
                 args = ["-f", f"betfair_repair={action['requested']}"] if kind == "betfair" else []
                 if kind == "forecast":
                     args = ["-f", "recovery=true"]
-                    if slot_id:
+                    if slot_id and now - slot <= timedelta(minutes=90):
                         args += ["-f", f"planned_slot={slot_id}"]
                 if kind == "sp":
                     args = ["-f", f"sp_repair={action['requested']}"]
