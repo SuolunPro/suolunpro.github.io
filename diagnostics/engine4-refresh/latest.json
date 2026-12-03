@@ -1,6 +1,6 @@
 {
-  "run_id": "47089176501",
-  "checked_at": "2026-12-03T18:45:26.167924+08:00",
+  "run_id": "47091644433",
+  "checked_at": "2026-12-03T19:00:29.928035+08:00",
   "slot": "2026-12-03T18:42:00+08:00",
   "verified_live": {
     "503003978": [
@@ -28,16 +28,8 @@
   "source_event": "external_tick",
   "probe_checkpoint": null,
   "missing_forecasts": {
-    "latest": [
-      "002",
-      "003",
-      "004"
-    ],
-    "sales/2026-12-03": [
-      "002",
-      "003",
-      "004"
-    ]
+    "latest": [],
+    "sales/2026-12-03": []
   },
   "omitted_qualified": {
     "latest": [],
@@ -120,9 +112,9 @@
   },
   "sale_status": "sale_open",
   "new_sale_snapshot_missing": false,
-  "prediction_covered": false,
-  "covered": false,
-  "publication_status": "prediction_pending",
+  "prediction_covered": true,
+  "covered": true,
+  "publication_status": "verified",
   "snapshot_issues": {},
   "busy": false,
   "active_runs": [],
@@ -165,26 +157,30 @@
     }
   },
   "public_repository": {
-    "latest": "2026-12-03T10:23:29.385969+00:00",
-    "sales/2026-12-03": "2026-12-03T10:23:29.385969+00:00"
+    "latest": "2026-12-03T10:50:48.191871+00:00",
+    "sales/2026-12-03": "2026-12-03T10:50:48.191871+00:00"
   },
   "pages": {
-    "latest": "2026-12-03T10:23:29.385969+00:00",
-    "sales/2026-12-03": "2026-12-03T10:23:29.385969+00:00"
+    "latest": "2026-12-03T10:50:48.191871+00:00",
+    "sales/2026-12-03": "2026-12-03T10:50:48.191871+00:00"
   },
   "pages_errors": {},
-  "fresh_forecasts": [],
+  "fresh_forecasts": [
+    "002",
+    "003",
+    "004"
+  ],
   "build": {
-    "run_id": "47084266898",
+    "run_id": "47089254353",
     "sale_day": "2026-12-03",
-    "generated_at": "2026-12-03T10:23:29.385969+00:00",
+    "generated_at": "2026-12-03T10:50:48.191871+00:00",
     "event": "workflow_dispatch",
-    "planned_slot": "2026-12-03T18:12:00+08:00",
+    "planned_slot": "2026-12-03T18:42:00+08:00",
     "forecast_origin": "public_audit",
     "fresh": {
-      "002": "2026-12-03T10:18:04.271923+00:00",
-      "003": "2026-12-03T10:18:26.265435+00:00",
-      "004": "2026-12-03T10:18:47.980549+00:00"
+      "002": "2026-12-03T10:48:42.852650+00:00",
+      "003": "2026-12-03T10:48:45.223917+00:00",
+      "004": "2026-12-03T10:48:47.547447+00:00"
     },
     "rechecked": {},
     "numbers": [
@@ -199,7 +195,7 @@
       "003"
     ],
     "betfair_recovered": [],
-    "published_at": "2026-12-03T18:23:32.491158+08:00",
+    "published_at": "2026-12-03T18:50:50.492337+08:00",
     "mode": "forecast",
     "quarantined": []
   },
@@ -588,6 +584,15 @@
       "accepted": true,
       "source_event": "external_tick",
       "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/47089254353"
+    },
+    {
+      "kind": "betfair",
+      "slot": "2026-12-03T18:42:00+08:00",
+      "checked_at": "2026-12-03T19:00:29.928035+08:00",
+      "run_id": "47091644433",
+      "accepted": null,
+      "source_event": "external_tick",
+      "requested": "2026-12-03:004"
     }
   ],
   "cycles": {
@@ -1204,9 +1209,98 @@
         ],
         "让球": []
       }
+    },
+    "2026-12-03T18:42:00+08:00": {
+      "automatic": true,
+      "run_id": "47089254353",
+      "audit_run_id": "47091644433",
+      "snapshot_run_id": "47089254353",
+      "checked_at": "2026-12-03T19:00:29.928035+08:00",
+      "generated_at": "2026-12-03T10:50:48.191871+00:00",
+      "forecast_generated_at": "2026-12-03T10:50:48.191871+00:00",
+      "main_published_at": "2026-12-03T18:50:50.492337+08:00",
+      "pages_observed_at": "2026-12-03T19:00:29.928035+08:00",
+      "forecast_timestamps": {
+        "002": {
+          "predicted_at": "2026-12-03T10:48:42.852650+00:00",
+          "collection_checked_at": "2026-12-03T10:48:21.390792+00:00",
+          "collection_status": null
+        },
+        "003": {
+          "predicted_at": "2026-12-03T10:48:45.223917+00:00",
+          "collection_checked_at": "2026-12-03T10:48:42.872783+00:00",
+          "collection_status": null
+        },
+        "004": {
+          "predicted_at": "2026-12-03T10:48:47.547447+00:00",
+          "collection_checked_at": "2026-12-03T10:48:45.235211+00:00",
+          "collection_status": null
+        }
+      },
+      "numbers": [
+        "001",
+        "002",
+        "003",
+        "004"
+      ],
+      "official_confirmed": false,
+      "betfair_verified": [
+        "002",
+        "003"
+      ],
+      "modules": {
+        "胜平负": [
+          "002",
+          "003"
+        ],
+        "让球": [
+          "002",
+          "003",
+          "004"
+        ],
+        "比分": [
+          "002",
+          "003",
+          "004"
+        ],
+        "总进球": [
+          "002",
+          "003",
+          "004"
+        ],
+        "半全场": [
+          "002",
+          "003",
+          "004"
+        ],
+        "冷门预警": [
+          "002",
+          "003",
+          "004"
+        ],
+        "单选参考": [
+          "002",
+          "003",
+          "004"
+        ]
+      },
+      "markets_withheld": {
+        "胜平负": [
+          "004"
+        ],
+        "让球": []
+      }
     }
   },
-  "decision": "dispatched",
+  "decision": "held",
   "blocked_code_test_run": null,
-  "dispatch_receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/47089254353"
+  "betfair_repair": {
+    "kind": "betfair",
+    "slot": "2026-12-03T18:42:00+08:00",
+    "checked_at": "2026-12-03T19:00:29.928035+08:00",
+    "run_id": "47091644433",
+    "accepted": null,
+    "source_event": "external_tick",
+    "requested": "2026-12-03:004"
+  }
 }
