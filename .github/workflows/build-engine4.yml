@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/publish_engine4_forecast.py'
+      - 'scripts/engine4_refresh_plan.py'
+      - 'engine4/market_bridge.py'
       - 'scripts/aggregate_engine4_inventory.py'
       - '.github/workflows/build-engine4.yml'
   repository_dispatch:
@@ -117,7 +119,12 @@ jobs:
             success = system('bash', '-eo', 'pipefail', '-c', script, out: File::NULL)
             seconds = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
             puts "ENGINE4_TIMING stage=#{prefix.inspect} elapsed_seconds=#{format('%.3f', seconds)} success=#{success == true}"
-            abort "Failed: #{prefix}" unless success
+            unless success
+              File.open(ENV.fetch('GITHUB_STEP_SUMMARY'), 'a') do |file|
+                file.puts "Forecast failed at **#{prefix}**. See the calculation step for the original error."
+              end
+              abort "Failed: #{prefix}"
+            end
             if prefix == 'Install browser fallback' && ENV.fetch('CHROMIUM_CACHE_HIT') != 'true'
               File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') { |file| file.puts 'chromium_installed=true' }
             end
@@ -137,9 +144,9 @@ jobs:
             File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') { |f| f.puts "predict=#{!targets.empty?}" }
           elsif repair
             abort 'Betfair repair gate failed' unless system('python', '-m', 'ops.engine4_betfair_repair', 'gate')
-          elsif ENV.fetch('GITHUB_EVENT_NAME') == 'schedule' || ENV.fetch('PUBLIC_RECOVERY') == 'true'
+          elsif %w[schedule push].include?(ENV.fetch('GITHUB_EVENT_NAME')) || ENV.fetch('PUBLIC_RECOVERY') == 'true'
             ENV['PYTHONPATH'] = Dir.pwd
-            origin = ENV.fetch('PUBLIC_RECOVERY') == 'true' ? 'public_audit' : 'schedule'
+            origin = ENV.fetch('PUBLIC_RECOVERY') == 'true' ? 'public_audit' : ENV.fetch('GITHUB_EVENT_NAME')
             abort 'Public forecast gate failed' unless system(
               'python', '../website/scripts/engine4_refresh_plan.py', '../website/data/engine4',
               ENV.fetch('PUBLIC_PLANNED_SLOT'), origin)

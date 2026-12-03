@@ -1,9 +1,13 @@
+import json
+import os
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from audit_engine4_refresh import BJT, choose_action, deferred_checkpoint, failing_code_test_run, preview_document, sale_status
-from engine4_refresh_plan import fresh_numbers, probe_checkpoint, slot_for
+from engine4_refresh_plan import fresh_numbers, probe_checkpoint, run_gate, slot_for
 
 
 class PublicRefreshAuditTests(unittest.TestCase):
@@ -19,6 +23,35 @@ class PublicRefreshAuditTests(unittest.TestCase):
             with self.subTest(accepted=accepted):
                 inputs = self.inputs | {"actions": [{"kind": "forecast", "accepted": accepted}]}
                 self.assertIsNone(choose_action(**inputs))
+
+    def test_recovery_with_a_missing_fixture_keeps_every_verified_fixture_in_scope(self):
+        now = self.inputs["now"]
+        slot = self.inputs["slot"]
+        day = now.date().isoformat()
+        kickoff = f"{day} 20:00"
+        proof = {n: [n, "主队", "客队", kickoff, f"{day}T20:00:00+08:00"]
+                 for n in ("001", "004")}
+        prior = dict(sale_day=day, generated_at=(slot - timedelta(hours=1)).isoformat(),
+                     matches=[dict(match_no="001", kickoff=kickoff,
+                                   predicted_at=(slot - timedelta(hours=1)).isoformat(),
+                                   prediction={"status": "PREDICTED"})])
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "sales").mkdir()
+            for path in (root / "latest.json", root / "sales" / f"{day}.json"):
+                path.write_text(json.dumps(prior))
+            output = root / "output"
+            with (patch("engine4_refresh_plan.datetime") as clock,
+                  patch("ops.engine4_live_sale.eligible", return_value=proof),
+                  patch("engine4_refresh_plan.Path") as temp_path,
+                  patch.dict(os.environ, GITHUB_OUTPUT=str(output))):
+                clock.now.return_value = now
+                clock.fromisoformat.side_effect = datetime.fromisoformat
+                temp_path.side_effect = lambda path: root / Path(path).name
+                run_gate(root, slot.isoformat(), "public_audit")
+            self.assertIn("predict=true", output.read_text())
+            self.assertEqual(json.loads((root / "engine4-repair.json").read_text()), [])
+            self.assertEqual(json.loads((root / "live-sale.json").read_text()), proof)
 
     def test_betfair_can_follow_a_completed_forecast_but_cannot_duplicate(self):
         for kind in ("forecast", "sp", "betfair"):

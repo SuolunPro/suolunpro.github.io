@@ -98,14 +98,15 @@ def run_gate(public_data, requested_slot, origin):
         )
     )
     Path("/tmp/live-sale.json").write_text(json.dumps(qualified))
-    targets = sorted(missing) if missing and not no_today and origin == "public_audit" else []
-    Path("/tmp/engine4-repair.json").write_text(json.dumps(targets))
+    # A regular refresh must include every eligible fixture. Only the separate
+    # SP and Betfair repair entry points may narrow the calculation.
+    Path("/tmp/engine4-repair.json").write_text("[]")
     with open(os.environ["GITHUB_OUTPUT"], "a") as handle:
         handle.write(f"predict={str(due).lower()}\n")
         if slot:
             handle.write(f"planned_slot={slot.isoformat()}\n")
         handle.write(f"forecast_origin={origin}\n")
-    print(f"Public prediction gate: slot={slot}, live={len(numbers)}, due={due}, origin={origin}")
+    print(f"Public prediction gate: slot={slot}, live={len(numbers)}, due={due}, missing={sorted(missing)}, origin={origin}")
 
 
 if __name__ == "__main__":
