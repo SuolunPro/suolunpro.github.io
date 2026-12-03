@@ -91,7 +91,7 @@ def run_gate(public_data, requested_slot, origin):
     qualified_numbers = {str(proof[0]) for proof in qualified.values()}
     missing = set().union(*(missing_qualified_numbers(doc, day, qualified_numbers, quotes, numbers)
                             for doc in docs))
-    due = missing or bool(qualified and no_today) or bool(
+    due = bool(missing or (qualified and no_today)) or bool(
         numbers and slot and now - slot <= timedelta(minutes=90) and any(
             numbers - fresh_numbers(doc, slot, now, numbers) - pending_numbers(doc, quotes, numbers)
             for doc in docs
