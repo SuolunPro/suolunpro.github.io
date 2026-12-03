@@ -63,6 +63,17 @@ def pending_numbers(doc, quotes, on_sale):
     }
 
 
+def missing_qualified_numbers(doc, day, numbers, quotes, on_sale):
+    if doc.get("sale_day") != day:
+        return set(numbers)
+    predicted = {
+        str(row["match_no"]) for row in doc.get("matches", [])
+        if row.get("predicted_at") and (row.get("prediction") or {}).get("status") == "PREDICTED"
+        and (str(row["match_no"]) not in on_sale or not row.get("early_sale_preview"))
+    }
+    return set(numbers) - predicted - pending_numbers(doc, quotes, numbers)
+
+
 def run_gate(public_data, requested_slot, origin):
     from ops.engine4_live_sale import eligible
 
@@ -77,14 +88,18 @@ def run_gate(public_data, requested_slot, origin):
     docs = [json.loads(path.read_text()) if path.is_file() else {} for path in
             (public_data / "latest.json", public_data / "sales" / f"{day}.json")]
     no_today = any(doc.get("sale_day") != day or not doc.get("matches") for doc in docs)
-    due = bool(qualified and no_today) or bool(
+    qualified_numbers = {str(proof[0]) for proof in qualified.values()}
+    missing = set().union(*(missing_qualified_numbers(doc, day, qualified_numbers, quotes, numbers)
+                            for doc in docs))
+    due = missing or bool(qualified and no_today) or bool(
         numbers and slot and now - slot <= timedelta(minutes=90) and any(
             numbers - fresh_numbers(doc, slot, now, numbers) - pending_numbers(doc, quotes, numbers)
             for doc in docs
         )
     )
     Path("/tmp/live-sale.json").write_text(json.dumps(qualified))
-    Path("/tmp/engine4-repair.json").write_text("[]")
+    targets = sorted(missing) if missing and not no_today and origin == "public_audit" else []
+    Path("/tmp/engine4-repair.json").write_text(json.dumps(targets))
     with open(os.environ["GITHUB_OUTPUT"], "a") as handle:
         handle.write(f"predict={str(due).lower()}\n")
         if slot:
