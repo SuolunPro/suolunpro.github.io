@@ -24,6 +24,24 @@ class PublicRefreshAuditTests(unittest.TestCase):
                 inputs = self.inputs | {"actions": [{"kind": "forecast", "accepted": accepted}]}
                 self.assertIsNone(choose_action(**inputs))
 
+    def test_missing_fixture_cannot_dispatch_twice_for_one_slot(self):
+        inputs = self.inputs | {"now": self.inputs["slot"] + timedelta(minutes=45),
+                                "missing_qualified": {"004"},
+                                "actions": [{"kind": "forecast", "accepted": None}]}
+        self.assertIsNone(choose_action(**inputs))
+
+    def test_completed_failed_forecast_keeps_dispatch_and_execution_outcomes(self):
+        from audit_engine4_refresh import REPO, record_forecast_failure
+        action = {"kind": "forecast", "accepted": True,
+                  "receipt": f"https://github.com/{REPO}/actions/runs/123"}
+        jobs = {"jobs": [{"steps": [{"name": "Verify and publish public snapshot",
+                                     "conclusion": "failure"}]}]}
+        with patch("audit_engine4_refresh.gh", return_value=json.dumps(jobs)):
+            record_forecast_failure([action], {"workflow_run": {"id": 123, "conclusion": "failure"}})
+        self.assertTrue(action["accepted"])
+        self.assertEqual(action["result"], {"run_id": 123, "conclusion": "failure",
+                                            "failed_steps": ["Verify and publish public snapshot"]})
+
     def test_recovery_with_a_missing_fixture_keeps_every_verified_fixture_in_scope(self):
         now = self.inputs["now"]
         slot = self.inputs["slot"]

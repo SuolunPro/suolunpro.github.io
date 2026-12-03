@@ -231,7 +231,7 @@ def choose_action(*, slot, now, live, busy, prediction_covered, candidates, page
         recent = any(item["kind"] in {"forecast", "sp", "betfair"}
                      and now - local(item["checked_at"]) < timedelta(minutes=20)
                      for item in day_actions)
-        if not recent:
+        if not recent and not forecast_reserved:
             return "forecast"
     if slot is None or not timedelta() <= now - slot <= timedelta(minutes=90):
         return None
@@ -286,6 +286,24 @@ def failing_code_test_run():
     return None
 
 
+def record_forecast_failure(actions, event):
+    completed = event.get("workflow_run") or {}
+    run_id = completed.get("id")
+    if type(run_id) is not int or completed.get("conclusion") != "failure":
+        return
+    for action in actions:
+        if action["kind"] != "forecast" or action.get("receipt") != f"https://github.com/{REPO}/actions/runs/{run_id}":
+            continue
+        result = {"run_id": run_id, "conclusion": "failure"}
+        action["result"] = result
+        try:
+            jobs = json.loads(gh("api", f"repos/{REPO}/actions/runs/{run_id}/jobs"))["jobs"]
+            result["failed_steps"] = [step["name"] for job in jobs for step in job.get("steps", [])
+                                      if step.get("conclusion") == "failure"]
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+            print(f"::warning::Failed step details unavailable for forecast run {run_id}")
+
+
 def run_audit():
     # Only the sale evidence adapter is imported from the read-only engine checkout.
     from ops.engine4_live_sale import eligible
@@ -306,6 +324,8 @@ def run_audit():
     slot_id = slot.isoformat() if slot else None
     old = read(Path(AUDIT)) or {}
     actions = [item for item in old.get("actions", []) if item.get("checked_at", "").startswith(day)]
+    if origin == "workflow_run":
+        record_forecast_failure(actions, read(Path(os.environ["GITHUB_EVENT_PATH"])) or {})
     source, fallback, quotes = {}, {}, {}
     qualified = eligible(now, official_fallback=fallback, evidence=source, verified_quotes=quotes, allow_early=True)
     early_numbers = set(source.get("early_numbers", []))
