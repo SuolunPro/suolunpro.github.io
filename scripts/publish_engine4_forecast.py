@@ -13,7 +13,7 @@ import sync_engine4
 
 BJT = timezone(timedelta(hours=8))
 FROZEN_FIELDS = ("prediction", "predicted_at", "single_pick", "bifa",
-                 "spf", "rqspf", "handicap", "sp_evidence", "data_quality")
+                 "spf", "rqspf", "handicap", "sp_evidence", "data_quality", "module_retention")
 RESULT_FIELDS = ("settlement", "result_verification")
 RESULT_IDENTITY_FIELDS = ("ft", "ht", "fotmob_match_id", "qiulaile_id")
 
@@ -81,7 +81,85 @@ def reuse_unchanged(row, old):
         row.pop("pair_probability_change", None)
 
 
-def prepare_forecast(incoming, previous, now, eligible, conflicts):
+PICK_FIELDS = {"胜平负": "top2", "让球": "top2", "比分": "top4", "总进球": "top3", "半全场": "top3"}
+SP_FIELDS = {"胜平负": "spf", "让球": "rqspf"}
+SP_FAILURES = {"BOTH_QUOTES_UNAVAILABLE", "PRIMARY_UNAVAILABLE_NO_BACKUP"}
+
+
+def preserve_failed_modules(row, candidates, day, now):
+    prediction = row.get("prediction") or {}
+    modules = prediction.get("modules") or {}
+    market = row.get("market") or {}
+    sp = row.get("sp_evidence") or {}
+    if any((sp.get(k) or {}).get("reason") == "IDENTITY_CONFLICT" for k in ("spf", "rqspf")):
+        return
+    odds_failed = market.get("requests_succeeded") == 0 or any(
+        "timed out" in str(a.get("reason", "")).lower()
+        for a in (market.get("william_audit") or {}).get("attempts", []))
+    retained = {}
+    for name, field in (*PICK_FIELDS.items(), ("冷门预警", None), ("必发", None)):
+        current = modules.get(name) or {}
+        sp_field = SP_FIELDS.get(name)
+        transient = ((sp.get(sp_field) or {}).get("reason") in SP_FAILURES if sp_field else odds_failed)
+        if name == "必发":
+            transient = (row.get("bifa_collection") or {}).get("status") == "STALE"
+        if not transient:
+            continue
+        if field and (current.get(field) or current.get("status") == "NOT_ON_SALE"):
+            continue
+        if sp_field == "rqspf" and (sp.get(sp_field) or {}).get("reason") == "HANDICAP_CONFLICT":
+            continue
+        if name == "冷门预警" and current.get("status") not in (None, "NOT_EVALUATED", "INSUFFICIENT_DATA"):
+            continue
+        for old in candidates:
+            if sync_engine4.key(old) != sync_engine4.key(row):
+                continue
+            prior = ((old.get("prediction") or {}).get("modules") or {}).get(name) or {}
+            if field and not prior.get(field):
+                continue
+            if name == "冷门预警" and prior.get("triggered") is not True:
+                continue
+            old_bifa = old.get("bifa") or {}
+            if name == "必发" and old_bifa.get("prematch_verified") is not True:
+                continue
+            if name == "让球" and (type(row.get("handicap")) is not int or prior.get("handicap") != row["handicap"]):
+                continue
+            original = (old.get("module_retention") or {}).get(name)
+            evidence = ((old.get("sp_evidence") or {}).get(sp_field) or {}) if sp_field else {}
+            capture = ((prior.get("quote_captured_at") or prior.get("market_captured_at")
+                        or prior.get("asian_handicap_captured_at") or evidence.get("captured_at")
+                        or ((old.get("market") or {}).get("captured_at") if name != "必发" else old_bifa.get("captured_at"))))
+            if original:
+                capture = original.get("captured_at")
+            try:
+                source_stamp = local((original or {}).get("predicted_at") or old["predicted_at"])
+                capture_stamp = local(capture)
+                if not capture_stamp <= source_stamp <= now or locked(old, day, source_stamp):
+                    continue
+            except (TypeError, ValueError, KeyError):
+                continue
+            expiry = capture_stamp + timedelta(minutes=25 if sp_field else 30)
+            retained[name] = {"predicted_at": source_stamp.isoformat(), "captured_at": capture_stamp.isoformat(),
+                              "expires_at": expiry.isoformat(),
+                              "status": "EXPIRED" if now >= expiry else "RETAINED",
+                              "source": (original or {}).get("source") or prior.get("source") or
+                                        evidence.get("source_url") or (old.get("market") or {}).get("source"),
+                              "evidence": (original or {}).get("evidence") or
+                                          (evidence if sp_field else {
+                                              "market": old.get("market"),
+                                              "bifa": old_bifa if name == "必发" else None})}
+            if name == "必发":
+                row["bifa"] = old_bifa
+            else:
+                modules[name] = prior
+            break
+    if retained:
+        prediction.update(status="PREDICTED", modules=modules)
+        row["prediction"] = prediction
+        row["module_retention"] = retained
+
+
+def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=()):
     """Apply forecast changes without accepting settlement data from the engine."""
     day = incoming["sale_day"]
     current = index(incoming)
@@ -115,6 +193,7 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts):
         if locked(old, day, now) or (eligible is not None and number not in eligible):
             current[number] = old
         elif eligible is None or number in eligible:
+            preserve_failed_modules(row, [old, *(m for m in archive if m.get("match_no") == number)], day, now)
             reuse_unchanged(row, old)
     for number, row in current.items():
         old = prior.get(number, {})
@@ -190,10 +269,11 @@ def fresh_predictions(doc, previous, now):
         if (row.get("prediction") or {}).get("status") != "PREDICTED":
             raise ValueError(f"Missing prediction payload for {number}")
         module = (((row.get("prediction") or {}).get("modules") or {}).get("半全场") or {})
-        if module.get("selection_rule") == "ASIAN_DEEP_FIXED_V1" and not valid_fixed_htft(row, module):
+        if (module.get("selection_rule") == "ASIAN_DEEP_FIXED_V1"
+                and "半全场" not in (row.get("module_retention") or {}) and not valid_fixed_htft(row, module)):
             raise ValueError(f"Invalid fixed half/full-time selection or market evidence for {number}")
         score = (row['prediction'].get('modules') or {}).get('比分') or {}
-        if score.get('selection_rule') == 'WILLIAM_OU_SCORE_B_V1':
+        if score.get('selection_rule') == 'WILLIAM_OU_SCORE_B_V1' and '比分' not in (row.get('module_retention') or {}):
             market = row.get('market') or {}
             audit = market.get('william_audit') or {}
             picks = score.get('top4') or []
@@ -226,6 +306,11 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
         names.append(tomorrow)
     previous = {name: sync_engine4.read(site / name) for name in names}
     conflicts = set()
+    archives = []
+    for history_file in sorted((site / "history").glob(day.replace("-", "") + "T*.json"), reverse=True)[:32]:
+        snapshot = sync_engine4.read(history_file)
+        if snapshot and snapshot.get("sale_day") == day:
+            archives.extend(snapshot.get("matches", []))
     with tempfile.TemporaryDirectory() as temporary:
         staged = Path(temporary)
         (staged / "sales").mkdir()
@@ -235,7 +320,7 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
             if name == "latest.json" and (not baseline or baseline.get("sale_day") != day):
                 baseline = previous[names[1]]
             prepared = prepare_forecast(sync_engine4.read(raw_root / name), baseline,
-                                        now, set(expected) if fixture_day else None, conflicts)
+                                        now, set(expected) if fixture_day else None, conflicts, archives if fixture_day else ())
             (staged / name).write_text(json.dumps(prepared, ensure_ascii=False), encoding="utf-8")
         sync_engine4.main(staged, site)
     docs = {name: sync_engine4.read(site / name) for name in names}
@@ -260,7 +345,7 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
         raise ValueError("No fresh or reverified prematch forecasts survived publication checks")
     if repair and set(fresh) - set(repair):
         raise ValueError("Forecast changed outside the targeted repair")
-    verified = [n for n, row in latest.items() if (row.get("bifa") or {}).get("prematch_verified") is True]
+    verified = [n for n, row in latest.items() if (row.get("bifa") or {}).get("prematch_verified") is True and "必发" not in (row.get("module_retention") or {})]
     for name, doc in docs.items():
         sync_engine4.reconcile_metrics(doc)
         (site / name).write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -272,6 +357,11 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
         "planned_slot": os.environ.get("ENGINE4_PLANNED_SLOT") or None,
         "forecast_origin": os.environ.get("ENGINE4_FORECAST_ORIGIN") or None,
         "fresh": {n: latest[n]["predicted_at"] for n in fresh}, "rechecked": rechecked,
+        "retained_modules": {n: list(row["module_retention"]) for n, row in latest.items() if row.get("module_retention")},
+        "fresh_modules": {n: [name for name, module in latest[n]["prediction"]["modules"].items()
+                             if name not in (latest[n].get("module_retention") or {})
+                             and (module.get("top2") or module.get("top3") or module.get("top4")
+                                  or module.get("triggered") is True)] for n in fresh},
         "numbers": sorted(latest), "betfair_verified": verified,
         "betfair_recovered": sorted(set(verified) & set(repair)) if repair and repair_kind == "betfair" else [],
         "published_at": now.isoformat(), "mode": repair_kind if repair else "forecast",
@@ -315,5 +405,6 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(raw).resolve().parents[1]))
     publish(Path(raw), Path(website), json.loads(Path(expected).read_text()), run,
             json.loads(Path(repair).read_text()) if repair else [], *repair_kind)
+
 
 

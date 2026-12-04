@@ -1480,7 +1480,7 @@
         if(active==='高赔挑战'){highOddsCard(card,match,report.sale_day);cards.append(card);continue;}
         if(active==='绿色场次'){greenCard(card,match);cards.append(card);continue;}
         if(active==='大小球研判'){ouCard(card,match);cards.append(card);continue;}
-        if(marginPicks){marginCard(card,match,marginPicks.get(match));cards.append(card);continue;}
+        if(marginPicks){retainedModuleNote(card,match,"比分");marginCard(card,match,marginPicks.get(match));cards.append(card);continue;}
         renderStandardModule(card,match);
         const hint=handicapHints?.get(match);
         if(hint)card.append(el('div','v4-note',hint));
@@ -1488,7 +1488,17 @@
       }
       root.append(cards);
     }
+    function retainedModuleNote(card,match,name){
+      const saved=match.module_retention?.[name];
+      if(!saved)return;
+      const stamp=new Date(saved.predicted_at);
+      const expired=saved.status==='EXPIRED'||(!match.settlement&&Date.now()>=Date.parse(saved.expires_at));
+      if(Number.isFinite(stamp.getTime()))card.append(el('div','v4-note',
+        (expired?'上次预测 · 数据已过期':'沿用上次预测')+' · '+
+        stamp.toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})));
+    }
     function renderStandardModule(card,match){
+      retainedModuleNote(card,match,active);
       const data=match.prediction?.modules?.[active];
       const market=active==='胜平负'?'spf':active==='让球'?'rqspf':null;
       const sp=market&&match.sp_evidence?.[market];
@@ -1843,6 +1853,7 @@
   </script>
 </body>
 </html>
+
 
 
 

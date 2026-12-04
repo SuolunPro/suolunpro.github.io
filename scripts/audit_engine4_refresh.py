@@ -147,6 +147,8 @@ def module_evidence(doc, fresh):
             ("胜平负", 2, "top2"), ("让球", 2, "top2"), ("比分", 4, "top4"),
             ("总进球", 3, "top3"), ("半全场", 3, "top3"),
         ):
+            if name in (row.get("module_retention") or {}):
+                continue
             data = predictions.get(name) or {}
             if data.get("status") == "NOT_ON_SALE" or (
                 name == "让球" and data.get("status") in {"PENDING_OFFICIAL_SP", "本模块暂无预测"}
@@ -533,4 +535,5 @@ def run_audit():
 
 if __name__ == "__main__":
     run_audit()
+
 
