@@ -732,6 +732,14 @@
       if(score.source==='FotMob历史完赛xG'&&
          !(match.fotmob_xg?.status==='AVAILABLE'&&marginTime(match.fotmob_xg.captured_at)<=predicted))return [];
       if(score.source==='William Hill'&&!(marginTime(match.market?.captured_at)<=predicted))return [];
+      if(score.selection_rule==='WILLIAM_OU_SCORE_B_V1'){
+        if(!(marginTime(score.market_captured_at)<=predicted&&marginTime(score.william_captured_at)<=predicted))return [];
+        const probabilities=score.margin_probabilities;
+        return [
+          {homeSide:true,label:'主队最多输 1 球',probability:probabilities?.home},
+          {homeSide:false,label:'客队最多输 1 球',probability:probabilities?.away}
+        ].filter(pick=>Number.isFinite(pick.probability)&&pick.probability>=0.85&&pick.probability<=1);
+      }
       const rates=[score.home_expected_goals,score.away_expected_goals];
       if(!rates.every(rate=>Number.isFinite(rate)&&rate>=0&&rate<=20))return [];
 
@@ -1507,6 +1515,7 @@
           if(Number.isFinite(stamp.getTime()))card.append(el('div','v4-note','沿用赛前数据 · '+stamp.toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})));
         }
         if(active==='比分'){
+          if(data.selection_rule==='WILLIAM_OU_SCORE_B_V1')card.append(el('div','v4-note','威廉欧赔备用模型'));
           const home=data.home_expected_goals;
           const away=data.away_expected_goals;
           // Display only the frozen score module's own verified numerical inputs.
@@ -1835,5 +1844,6 @@
   </script>
 </body>
 </html>
+
 
 

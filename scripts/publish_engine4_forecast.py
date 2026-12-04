@@ -192,6 +192,20 @@ def fresh_predictions(doc, previous, now):
         module = (((row.get("prediction") or {}).get("modules") or {}).get("半全场") or {})
         if module.get("selection_rule") == "ASIAN_DEEP_FIXED_V1" and not valid_fixed_htft(row, module):
             raise ValueError(f"Invalid fixed half/full-time selection or market evidence for {number}")
+        score = (row['prediction'].get('modules') or {}).get('比分') or {}
+        if score.get('selection_rule') == 'WILLIAM_OU_SCORE_B_V1':
+            market = row.get('market') or {}
+            audit = market.get('william_audit') or {}
+            picks = score.get('top4') or []
+            probs = score.get('probabilities') or {}
+            if (len(picks) != 4 or len(set(picks)) != 4 or set(picks) != set(probs)
+                    or not all(type(p) in (int, float) and 0 < p <= 1 for p in probs.values())
+                    or audit.get('status') != 'VERIFIED'
+                    or market.get('captured_at') != score.get('market_captured_at')
+                    or audit.get('captured_at') != score.get('william_captured_at')
+                    or not local(score['market_captured_at']) <= stamp
+                    or not local(score['william_captured_at']) <= stamp):
+                raise ValueError(f"Invalid William O/U score forecast for {number}")
         fresh.append(number)
     return fresh
 
@@ -301,4 +315,5 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(raw).resolve().parents[1]))
     publish(Path(raw), Path(website), json.loads(Path(expected).read_text()), run,
             json.loads(Path(repair).read_text()) if repair else [], *repair_kind)
+
 

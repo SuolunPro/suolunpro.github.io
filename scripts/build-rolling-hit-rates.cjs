@@ -68,6 +68,7 @@ function build(asOf) {
   );
   totals['高赔挑战'].high_hit=0;
   const seen = new Set();
+  const backup = {eligible:0, predicted:0, score_top4:{hit:0,total:0}, margin:{hit:0,total:0}};
   function record(name,hit) {
     if (typeof hit !== 'boolean') return;
     totals[name].total++;
@@ -86,6 +87,11 @@ function build(asOf) {
       const predicted=time(m.predicted_at);
       if (!/^\d{3}$/.test(fixtureNo(m)) || !m.home || !m.away || !(predicted<ko) ||
           (m.sale_end && !(predicted<=time(m.sale_end))) || m.prediction?.status!=='PREDICTED') continue;
+      const backupScore=m.prediction.modules?.['比分']?.selection_rule==='WILLIAM_OU_SCORE_B_V1';
+      if (predicted>=Date.parse('2026-12-04T04:28:00Z') && !(Array.isArray(m.spf)&&m.spf.length===3&&m.spf.every(p=>typeof p==='number'&&p>1&&p<1000))) {
+        backup.eligible++;
+        backup.predicted+=Number(backupScore);
+      }
       if (m.result_verification?.status!=='VERIFIED' || m.settlement?.scope!=='90min_regular_ft' ||
           !(time(m.settlement.verified_at)>ko)) continue;
       const ft=parseScore(m.settlement.ft);
@@ -106,6 +112,17 @@ function build(asOf) {
       const margin=frozen?.margin ?? rules.marginPrediction(pre);
       const score=margin.length ? rules.marginScore(m) : null;
       if (score) record('分差研判',margin.every(p=>rules.marginHit(p,score)));
+      if (backupScore) {
+        const hit=rankedHit(m,'比分',4,ft);
+        if (typeof hit==='boolean') {
+          backup.score_top4.total++;
+          backup.score_top4.hit+=Number(hit);
+        }
+        if (score) {
+          backup.margin.total++;
+          backup.margin.hit+=Number(margin.every(p=>rules.marginHit(p,score)));
+        }
+      }
       const picks=rules.highOddsPicks(pre,day<rules.HIGH_ODDS_WARNING_GUARD_START?rules.HIGH_ODDS_WARNING_GUARD_START:day);
       const pick=frozen && Object.hasOwn(frozen,'high') ? frozen.high : (picks.find(p=>p.play==='胜平负') ?? picks[0]);
       if (pick) {
@@ -115,7 +132,7 @@ function build(asOf) {
       }
     }
   }
-  return {version:1, as_of:asOf, modules:totals};
+  return {version:1, as_of:asOf, modules:totals, score_margin_backup:backup};
 }
 
 if (require.main===module) {
@@ -130,3 +147,4 @@ if (require.main===module) {
 }
 
 module.exports={build,productionRules,withoutResult};
+
