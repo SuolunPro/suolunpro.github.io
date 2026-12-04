@@ -5673,70 +5673,191 @@
           },
           "market_previous_at": "2026-12-03T06:25:53.978812+00:00"
         }
+      },
+      "settlement": {
+        "ht": "1:1",
+        "ft": "2:2",
+        "verified_at": "2026-12-04T22:15:31.736Z",
+        "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+        "qiulaile_id": "503013782",
+        "scope": "90min_regular_ft",
+        "hits": {
+          "胜平负Top1": false,
+          "胜平负Top2": true,
+          "让球Top1": true,
+          "让球Top2": true,
+          "比分Top1": false,
+          "比分Top3": false,
+          "比分Top4": false,
+          "总进球Top1": false,
+          "总进球Top3": false,
+          "半全场Top1": false,
+          "半全场Top3": true,
+          "今日优选Top1": null,
+          "今日优选Top2": null,
+          "冷门预警": null,
+          "单选精选": null,
+          "今日优选": null
+        },
+        "module_results": {
+          "胜平负": {
+            "actual": "平",
+            "picks": [
+              "胜",
+              "平"
+            ],
+            "hits": {
+              "Top1": false,
+              "Top2": true
+            },
+            "status": "HIT"
+          },
+          "让球": {
+            "actual": "让负",
+            "picks": [
+              "让负",
+              "让平"
+            ],
+            "hits": {
+              "Top1": true,
+              "Top2": true
+            },
+            "status": "HIT"
+          },
+          "比分": {
+            "actual": "2:2",
+            "picks": [
+              "1:0",
+              "0:0",
+              "1:1",
+              "2:0"
+            ],
+            "hits": {
+              "Top1": false,
+              "Top3": false,
+              "Top4": false
+            },
+            "status": "MISS"
+          },
+          "总进球": {
+            "actual": 4,
+            "picks": [
+              2,
+              1,
+              3
+            ],
+            "hits": {
+              "Top1": false,
+              "Top3": false
+            },
+            "status": "MISS"
+          },
+          "半全场": {
+            "actual": "平-平",
+            "picks": [
+              "胜-胜",
+              "平-平",
+              "平-胜"
+            ],
+            "hits": {
+              "Top1": false,
+              "Top3": true
+            },
+            "status": "HIT"
+          },
+          "今日优选": {
+            "actual": "平",
+            "picks": [],
+            "hits": {
+              "Top1": null,
+              "Top2": null
+            },
+            "hit": null,
+            "status": "NO_FORMAL_SELECTION"
+          },
+          "冷门预警": {
+            "actual": "平",
+            "direction": null,
+            "upset_occurred": null,
+            "hit": null,
+            "status": "NO_FORMAL_TRIGGER"
+          },
+          "单选精选": {
+            "actual": "平",
+            "direction": null,
+            "hit": null,
+            "status": "NO_FORMAL_SELECTION"
+          }
+        }
+      },
+      "result_verification": {
+        "status": "VERIFIED",
+        "checked_at": "2026-12-04T22:15:31.736Z",
+        "source": "qiulaile_frozen_fixture"
       }
     }
   ],
   "generated_at": "2026-12-04T13:27:38.391525+00:00",
   "metrics": {
     "total": 10,
-    "settled": 9,
-    "pending": 1,
-    "top1_hit_rate": 0.375,
+    "settled": 10,
+    "pending": 0,
+    "top1_hit_rate": 0.3333,
     "module_hits": {
       "胜平负Top1": {
         "hit": 3,
-        "total": 8,
-        "rate": 0.375
+        "total": 9,
+        "rate": 0.3333
       },
       "胜平负Top2": {
-        "hit": 5,
-        "total": 8,
-        "rate": 0.625
-      },
-      "让球Top1": {
         "hit": 6,
         "total": 9,
         "rate": 0.6667
       },
-      "让球Top2": {
+      "让球Top1": {
         "hit": 7,
-        "total": 9,
-        "rate": 0.7778
+        "total": 10,
+        "rate": 0.7
+      },
+      "让球Top2": {
+        "hit": 8,
+        "total": 10,
+        "rate": 0.8
       },
       "比分Top1": {
         "hit": 1,
-        "total": 9,
-        "rate": 0.1111
+        "total": 10,
+        "rate": 0.1
       },
       "比分Top3": {
         "hit": 3,
-        "total": 9,
-        "rate": 0.3333
+        "total": 10,
+        "rate": 0.3
       },
       "比分Top4": {
         "hit": 4,
-        "total": 9,
-        "rate": 0.4444
+        "total": 10,
+        "rate": 0.4
       },
       "总进球Top1": {
         "hit": 1,
-        "total": 9,
-        "rate": 0.1111
+        "total": 10,
+        "rate": 0.1
       },
       "总进球Top3": {
         "hit": 6,
-        "total": 9,
-        "rate": 0.6667
+        "total": 10,
+        "rate": 0.6
       },
       "半全场Top1": {
         "hit": 3,
-        "total": 9,
-        "rate": 0.3333
+        "total": 10,
+        "rate": 0.3
       },
       "半全场Top3": {
-        "hit": 5,
-        "total": 9,
-        "rate": 0.5556
+        "hit": 6,
+        "total": 10,
+        "rate": 0.6
       },
       "今日优选Top1": {
         "hit": 0,
@@ -5767,79 +5888,8 @@
     "module_stats": {
       "胜平负": {
         "predicted": 9,
-        "verified": 8,
-        "pending": 1,
-        "evaluation": {
-          "hit": 5,
-          "total": 8,
-          "rate": 0.625
-        },
-        "rates": {
-          "Top1": {
-            "hit": 3,
-            "total": 8,
-            "rate": 0.375
-          },
-          "Top2": {
-            "hit": 5,
-            "total": 8,
-            "rate": 0.625
-          }
-        }
-      },
-      "让球": {
-        "predicted": 10,
         "verified": 9,
-        "pending": 1,
-        "evaluation": {
-          "hit": 7,
-          "total": 9,
-          "rate": 0.7778
-        },
-        "rates": {
-          "Top1": {
-            "hit": 6,
-            "total": 9,
-            "rate": 0.6667
-          },
-          "Top2": {
-            "hit": 7,
-            "total": 9,
-            "rate": 0.7778
-          }
-        }
-      },
-      "比分": {
-        "predicted": 10,
-        "verified": 9,
-        "pending": 1,
-        "evaluation": {
-          "hit": 4,
-          "total": 9,
-          "rate": 0.4444
-        },
-        "rates": {
-          "Top1": {
-            "hit": 1,
-            "total": 9,
-            "rate": 0.1111
-          },
-          "Top3": {
-            "hit": 3,
-            "total": 9,
-            "rate": 0.3333
-          },
-          "Top4": {
-            "hit": 4,
-            "total": 9,
-            "rate": 0.4444
-          }
-        }
-      },
-      "总进球": {
-        "predicted": 10,
-        "verified": 9,
-        "pending": 1,
+        "pending": 0,
         "evaluation": {
           "hit": 6,
           "total": 9,
@@ -5847,36 +5897,107 @@
         },
         "rates": {
           "Top1": {
-            "hit": 1,
+            "hit": 3,
             "total": 9,
-            "rate": 0.1111
+            "rate": 0.3333
           },
-          "Top3": {
+          "Top2": {
             "hit": 6,
             "total": 9,
             "rate": 0.6667
           }
         }
       },
+      "让球": {
+        "predicted": 10,
+        "verified": 10,
+        "pending": 0,
+        "evaluation": {
+          "hit": 8,
+          "total": 10,
+          "rate": 0.8
+        },
+        "rates": {
+          "Top1": {
+            "hit": 7,
+            "total": 10,
+            "rate": 0.7
+          },
+          "Top2": {
+            "hit": 8,
+            "total": 10,
+            "rate": 0.8
+          }
+        }
+      },
+      "比分": {
+        "predicted": 10,
+        "verified": 10,
+        "pending": 0,
+        "evaluation": {
+          "hit": 4,
+          "total": 10,
+          "rate": 0.4
+        },
+        "rates": {
+          "Top1": {
+            "hit": 1,
+            "total": 10,
+            "rate": 0.1
+          },
+          "Top3": {
+            "hit": 3,
+            "total": 10,
+            "rate": 0.3
+          },
+          "Top4": {
+            "hit": 4,
+            "total": 10,
+            "rate": 0.4
+          }
+        }
+      },
+      "总进球": {
+        "predicted": 10,
+        "verified": 10,
+        "pending": 0,
+        "evaluation": {
+          "hit": 6,
+          "total": 10,
+          "rate": 0.6
+        },
+        "rates": {
+          "Top1": {
+            "hit": 1,
+            "total": 10,
+            "rate": 0.1
+          },
+          "Top3": {
+            "hit": 6,
+            "total": 10,
+            "rate": 0.6
+          }
+        }
+      },
       "半全场": {
         "predicted": 10,
-        "verified": 9,
-        "pending": 1,
+        "verified": 10,
+        "pending": 0,
         "evaluation": {
-          "hit": 5,
-          "total": 9,
-          "rate": 0.5556
+          "hit": 6,
+          "total": 10,
+          "rate": 0.6
         },
         "rates": {
           "Top1": {
             "hit": 3,
-            "total": 9,
-            "rate": 0.3333
+            "total": 10,
+            "rate": 0.3
           },
           "Top3": {
-            "hit": 5,
-            "total": 9,
-            "rate": 0.5556
+            "hit": 6,
+            "total": 10,
+            "rate": 0.6
           }
         }
       },
