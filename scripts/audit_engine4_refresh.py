@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 
 from engine4_refresh_plan import (fresh_numbers, missing_qualified_numbers, pending_numbers,
                                   probe_checkpoint, slot_for, slots_for)
-from publish_engine4_forecast import BJT, local, locked
+from publish_engine4_forecast import BJT, local, locked, valid_fixed_htft
 from sync_engine4 import read
 
 DATA = Path("data/engine4")
@@ -156,6 +156,10 @@ def module_evidence(doc, fresh):
                 continue
             probs = data.get("probabilities") or {}
             picks = data.get(field) or []
+            if name == "半全场" and data.get("selection_rule") == "ASIAN_DEEP_FIXED_V1":
+                if valid_fixed_htft(row, data):
+                    modules[name].append(n)
+                continue
             if (isinstance(picks, list) and len(set(picks)) == amount and set(map(str, picks)) <= probs.keys()
                     and all(isinstance(p, (int, float)) and math.isfinite(p) and 0 <= p <= 1 for p in probs.values())):
                 modules[name].append(n)
@@ -529,3 +533,4 @@ def run_audit():
 
 if __name__ == "__main__":
     run_audit()
+

@@ -972,13 +972,16 @@
     function choices(card,match,items,probabilities){
       const grid=el('div','triplet'+(active==='比分'?' score-four':items.length===2?' pair':''));
       const result=match.settlement?.module_results?.[active];
+      const fixedHTFT=active==='半全场'&&match.prediction?.modules?.['半全场']?.selection_rule==='ASIAN_DEEP_FIXED_V1';
       items.forEach((value,index)=>{
         const actualHit=result&&String(result.actual)===String(value),cell=el('div','datum'+(actualHit?' hit':index===0?' primary':''));
-        cell.append(el('span','',`Top${index+1}`),el('b','',label(value)),el('span','v4-prob',pct(probabilities?.[String(value)],active==='比分'?2:0)));
+        cell.append(el('span','',`Top${index+1}`),el('b','',label(value)));
+        if(!fixedHTFT||probabilities)cell.append(el('span','v4-prob',pct(probabilities?.[String(value)],active==='比分'?2:0)));
         if(actualHit)cell.append(el('span','hit-check','✓'));grid.append(cell)
       });
       const analysis=el('div','analysis');analysis.append(grid);
-      if(active==='半全场'){
+      if(fixedHTFT)analysis.append(el('div','v4-note',probabilities?'深盘固定三选':'深盘固定三选 · 暂无概率'));
+      if(active==='半全场'&&!fixedHTFT){
         const shadow=match.prediction?.modules?.['半全场']?.william_calibration;
         if(['SHADOW','APPLIED'].includes(shadow?.status)&&Array.isArray(shadow.top3)&&shadow.top3.length===3&&shadow.probabilities){
           const toggle=el('button','','市场校准 ▾');
@@ -1832,4 +1835,5 @@
   </script>
 </body>
 </html>
+
 

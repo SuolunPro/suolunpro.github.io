@@ -1,5 +1,6 @@
 """Publish verified public-runner forecasts using the website's existing merge."""
 import json
+import math
 import os
 import re
 import shutil
@@ -150,6 +151,30 @@ def verify(incoming, previous, now):
     return current
 
 
+def valid_fixed_htft(row, module):
+    line = module.get("asian_handicap")
+    if type(line) not in (int, float) or not math.isfinite(line) or abs(line) < 1.5:
+        return False
+    expected = ["胜-胜", "平-胜", "平-平"] if line < 0 else ["负-负", "平-负", "平-平"]
+    if module.get("top3") != expected:
+        return False
+    market = row.get("market") or {}
+    captured = module.get("asian_handicap_captured_at")
+    try:
+        if (market.get("source") != "qiulaile.vip/match/odds" or captured != market.get("captured_at")
+                or not local(captured) <= local(row["predicted_at"]) < local(row["kickoff"])):
+            return False
+    except (KeyError, ValueError, TypeError):
+        return False
+    probs = module.get("probabilities")
+    if module.get("probability_status") == "UNAVAILABLE":
+        return probs is None
+    return (module.get("probability_status") == "AVAILABLE" and isinstance(probs, dict)
+            and set(probs) == {f"{half}-{full}" for half in "胜平负" for full in "胜平负"}
+            and all(type(p) in (int, float) and 0 <= p <= 1 for p in probs.values())
+            and abs(sum(probs.values()) - 1) < .002)
+
+
 def fresh_predictions(doc, previous, now):
     prior = {str(row["match_no"]): row.get("predicted_at")
              for row in (previous or {}).get("matches", [])
@@ -164,6 +189,9 @@ def fresh_predictions(doc, previous, now):
             raise ValueError(f"Invalid prematch prediction time for {number}: {value}")
         if (row.get("prediction") or {}).get("status") != "PREDICTED":
             raise ValueError(f"Missing prediction payload for {number}")
+        module = (((row.get("prediction") or {}).get("modules") or {}).get("半全场") or {})
+        if module.get("selection_rule") == "ASIAN_DEEP_FIXED_V1" and not valid_fixed_htft(row, module):
+            raise ValueError(f"Invalid fixed half/full-time selection or market evidence for {number}")
         fresh.append(number)
     return fresh
 
@@ -273,3 +301,4 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(raw).resolve().parents[1]))
     publish(Path(raw), Path(website), json.loads(Path(expected).read_text()), run,
             json.loads(Path(repair).read_text()) if repair else [], *repair_kind)
+
