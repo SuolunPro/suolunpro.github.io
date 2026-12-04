@@ -1,7 +1,7 @@
 {
-  "run_id": "47321140604",
-  "checked_at": "2026-12-04T19:00:34.368816+08:00",
-  "slot": "2026-12-04T18:42:00+08:00",
+  "run_id": "47323515108",
+  "checked_at": "2026-12-04T19:15:23.658971+08:00",
+  "slot": "2026-12-04T19:12:00+08:00",
   "verified_live": {
     "503019209": [
       "002",
@@ -71,10 +71,26 @@
   "probe_checkpoint": null,
   "missing_forecasts": {
     "latest": [
-      "005"
+      "002",
+      "003",
+      "004",
+      "005",
+      "006",
+      "007",
+      "008",
+      "009",
+      "010"
     ],
     "sales/2026-12-04": [
-      "005"
+      "002",
+      "003",
+      "004",
+      "005",
+      "006",
+      "007",
+      "008",
+      "009",
+      "010"
     ]
   },
   "omitted_qualified": {
@@ -272,16 +288,7 @@
     "sales/2026-12-04": "2026-12-04T10:51:50.425830+00:00"
   },
   "pages_errors": {},
-  "fresh_forecasts": [
-    "002",
-    "003",
-    "004",
-    "006",
-    "007",
-    "008",
-    "009",
-    "010"
-  ],
+  "fresh_forecasts": [],
   "build": {
     "run_id": "47318923542",
     "sale_day": "2026-12-04",
@@ -831,7 +838,34 @@
       "accepted": true,
       "source_event": "external_tick",
       "requested": "2026-12-04:002,009",
-      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/47321243749"
+      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/47321243749",
+      "result": {
+        "run_id": "47321243749",
+        "sale_day": "2026-12-04",
+        "requested": "2026-12-04:002,009",
+        "selected": [
+          "002",
+          "009"
+        ],
+        "verified": [],
+        "recovered_in_main": [],
+        "schedule_http_status": 200,
+        "browser_fixture_checks": 6,
+        "outcomes": {
+          "002": "fixture_mapping_unavailable",
+          "009": "identity_or_timestamp_not_verified"
+        }
+      },
+      "recovered_in_pages": [],
+      "lost_between_main_and_pages": []
+    },
+    {
+      "kind": "forecast",
+      "slot": "2026-12-04T19:12:00+08:00",
+      "checked_at": "2026-12-04T19:15:23.658971+08:00",
+      "run_id": "47323515108",
+      "accepted": null,
+      "source_event": "external_tick"
     }
   ],
   "cycles": {
@@ -1356,15 +1390,5 @@
     }
   },
   "decision": "held",
-  "blocked_code_test_run": null,
-  "betfair_repair": {
-    "kind": "betfair",
-    "slot": "2026-12-04T18:42:00+08:00",
-    "checked_at": "2026-12-04T19:00:34.368816+08:00",
-    "run_id": "47321140604",
-    "accepted": true,
-    "source_event": "external_tick",
-    "requested": "2026-12-04:002,009",
-    "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/47321243749"
-  }
+  "blocked_code_test_run": null
 }
