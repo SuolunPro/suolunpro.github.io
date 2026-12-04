@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.95.0";
 import { lotterySources } from "./lottery-results.ts";
 import { sevenmResults } from "./sevenm-results.ts";
+import { fotmobPublic } from "./fotmob-public.ts";
 const out=(a:number,b:number)=>a>b?"胜":a===b?"平":"负";
 Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return Response.json({ok:false,error:"POST_REQUIRED"},{status:405});
@@ -27,6 +28,9 @@ Deno.serve(async(req:Request)=>{
  const probe=body.verify_qiulaile_only===true;
  const sevenmEnabled=independent && !probe && Deno.env.get("SEVENM_RESULTS_ENABLED")==="true";
  const sevenm=sevenmResults(sevenmEnabled);
+ const fotmobEnabled=independent && !probe && Deno.env.get("FOTMOB_RESULTS_ENABLED")==="true" &&
+  Deno.env.get("FOTMOB_PUBLIC_PRIMARY_AUTHORIZED")==="true";
+ const fotmob=fotmobPublic(fotmobEnabled);
  if(independent||probe){
   const pending=ms.filter((m:any)=>(probe||!m.settlement) && m.prediction?.status==="PREDICTED" &&
    !["OFFICIAL_VOID","OFFICIAL_CANCELLED"].includes(m.result_verification?.status) &&
@@ -34,18 +38,43 @@ Deno.serve(async(req:Request)=>{
    (probe||!evidence.some((e:any)=>String(e.match_no)===String(m.match_no))));
   if(pending.length){
    const resolve = lotterySources(fetch, [], undefined, !probe, sevenmEnabled ? sevenm.resolve : undefined);
-   const existing=sevenmEnabled
+   const existing=(sevenmEnabled||fotmobEnabled)
     ? await sb.schema("ninety_core").from("engine4_settlement_staging").select("match_no").eq("sale_day",day).eq("independent_verified",true)
     : null;
    if(existing?.error)return Response.json({ok:false,error:"STAGING_QUERY_FAILED"},{status:502});
+   const missingTeams=[...new Set<string>(pending.flatMap((m:any)=>[
+    ...(!m.fotmob_home_team_id?[String(m.home)]:[]),...(!m.fotmob_away_team_id?[String(m.away)]:[])
+   ]))];
+   const aliases=fotmobEnabled&&missingTeams.length
+    ? await sb.schema("ninety_core").from("hao_team_alias_full_v01").select("jc_team,league_cn,fotmob_team_id").in("jc_team",missingTeams)
+    : null;
+   const aliasId=(name:string,league:string)=>{
+    const rows=(aliases?.data??[]).filter(row=>row.jc_team===name&&Number(row.fotmob_team_id)>0);
+    const exact=rows.filter(row=>row.league_cn===league);
+    const ids=[...new Set((exact.length?exact:rows).map(row=>Number(row.fotmob_team_id)))];
+    return ids.length===1?ids[0]:null;
+   };
    for (const m of pending) {
     if(existing?.data?.some(row=>row.match_no===m.match_no)){
      results.push({match_no:m.match_no,status:"INDEPENDENT_STAGED"});
      continue;
     }
+    const primary=await fotmob.resolve(m,aliasId);
+    if(primary.result){
+     const r=primary.result;
+     evidence.push({match_no:m.match_no,...r,identity_verified:true,
+      fixture_identity:{...r.fixture_identity,sale_day:day,match_no:String(m.match_no),
+       source_id:m.source_id,home:m.home,away:m.away,kickoff:m.kickoff},
+      audit_status:"VERIFIED_UNPUBLISHED",fotmob_ft:r.ft,fotmob_ht:r.ht});
+     continue;
+    }
+    if(primary.issue?.includes("SCORE_CONFLICT")){
+     results.push({match_no:m.match_no,status:"SCORE_CONFLICT",issues:[primary.issue]});
+     continue;
+    }
     const { result, issues, deferred } = await resolve(day, m, probe);
     if (!result) {
-     results.push({match_no:m.match_no,status:deferred||"LOTTERY_UNCONFIRMED",issues});
+     results.push({match_no:m.match_no,status:deferred||"LOTTERY_UNCONFIRMED",issues:fotmobEnabled?[primary.issue,...(issues??[])]:issues});
      if(deferred==="SCORE_CONFLICT")console.warn(JSON.stringify({event:"settlement_score_conflict",sale_day:day,match_no:m.match_no,issues}));
      continue;
     }
@@ -107,6 +136,7 @@ Deno.serve(async(req:Request)=>{
   results.push({match_no:e.match_no,status:diff.length||moduleDiff?"MISMATCH":"MATCH",ht:e.fotmob_ht,ft:e.fotmob_ft,compared:Object.keys(hits).length,module_parity:!moduleDiff,differences:diff.map(k=>({field:k,computed:hits[k],published:old[k]})),has_published_settlement:!!m.settlement,staging_eligible:!!(stage&&diff.length===0&&m.settlement?.ft===e.fotmob_ft&&m.settlement?.ht===e.fotmob_ht)});
  }
  if(independent)console.info(JSON.stringify({event:"sevenm_settlement",sale_day:day,enabled:sevenmEnabled,network_requests:sevenm.networkRequests}));
- return Response.json({ok:true,sevenm_enabled:sevenmEnabled,sevenm_network_requests:sevenm.networkRequests,mode:regression?"published_score_regression_no_writes":"shadow_compare_no_writes",sale_day:day,total:results.length,matched:results.filter(x=>x.status==="MATCH").length,results});
+ return Response.json({ok:true,fotmob_public_enabled:fotmobEnabled,fotmob_public_requests:fotmob.requests,fotmob_public_cache_hits:fotmob.hits,sevenm_enabled:sevenmEnabled,sevenm_network_requests:sevenm.networkRequests,mode:regression?"published_score_regression_no_writes":"shadow_compare_no_writes",sale_day:day,total:results.length,matched:results.filter(x=>x.status==="MATCH").length,results});
 });
+
 
