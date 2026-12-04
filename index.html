@@ -1616,7 +1616,7 @@
       const out=(a,b)=>a>b?'胜':a===b?'平':'负',sp=out(...ft),hs=out(...ht)+'-'+sp,score=x.ft;
       const mod=m.prediction.modules||{},arr=(name,key)=>Array.isArray(mod[name]?.[key])?mod[name][key]:null;
       const t2=arr('胜平负','top2'),rq=Number.isInteger(m.handicap)?'让'+out(ft[0]+m.handicap,ft[1]):null,hand=arr('让球','top2'),sc3=arr('比分','top3'),sc4=arr('比分','top4'),g3=arr('总进球','top3'),half=arr('半全场','top3');
-      const first=(a,v)=>a?a[0]===v:null,inc=(a,v,n)=>a&&a.length>=n?a.slice(0,n).includes(v):null;
+      const first=(a,v)=>a?.length?a[0]===v:null,inc=(a,v,n)=>a&&a.length>=n?a.slice(0,n).includes(v):null;
       const total=ft[0]+ft[1],goals=total>=7?'7+':total;
       const selection=mod['今日优选']?.selection,sel=Array.isArray(selection)?selection:selection==null?[]:[selection];
       const cold=mod['冷门预警']||{},coldActual=cold.direction==='主队不胜'?sp!=='胜':cold.direction==='主队不败'?sp!=='负':null;
