@@ -809,6 +809,12 @@
       const blockedRegular=report.sale_day>='2026-11-21'&&m.single_pick?.play==='胜平负'&&gate?.status==='BLOCKED';
       return !withdrawn&&!blockedRegular&&['SELECTED','HISTORICAL_COHORT'].includes(m.single_pick?.status);
     }
+    function isFormalColdWarning(warning){
+      return warning?.status==='TRIGGERED'&&warning.triggered===true&&['主队不败','主队不胜'].includes(warning.direction);
+    }
+    function isPublishedColdWarning(match){
+      return !!match.manual_cold_warning||isFormalColdWarning(match.prediction?.modules?.['冷门预警']);
+    }
     function stats(marginPicks){
       const updateNotice=$('review-update-notice');if(updateNotice)updateNotice.style.display=active==='独立研判'?'block':'none';
       $('hit-rate-label').textContent=active==='独立研判'?'当天精选场次命中率':'当日评测命中率';
@@ -899,10 +905,7 @@
       if(active==='冷门预警'){
         // Customer-facing combined score; internally keep model and manual warnings distinct.
         // Only count a verified 90-minute FT outcome, never a provisional score.
-        const warnings=report.matches.filter(m=>{
-          const w=m.prediction?.modules?.['冷门预警'];
-          return !!m.manual_cold_warning||(w?.status==='TRIGGERED'&&w.triggered===true&&['主队不败','主队不胜'].includes(w.direction));
-        });
+        const warnings=report.matches.filter(isPublishedColdWarning);
         let hit=0,total=0;
         for(const m of warnings){
           const verified=m.result_verification?.status==='VERIFIED';
@@ -1422,7 +1425,7 @@
       if(active==='双平预警'){renderRadar();return;}
       const isReviewSelected=isIndependentFeatured;
       const focus=marginPicks?report.matches.filter(m=>marginPicks.get(m).length):active==='高赔挑战'?report.matches.filter(m=>highOddsPicks(m,report.sale_day).length):active==='绿色场次'?report.matches.filter(visibleGreenPrediction):active==='单选精选'?report.matches.filter(isPublishedSinglePick):
-        active==='独立研判'?report.matches:active==='冷门预警'?report.matches.filter(match=>{const warning=match.prediction?.modules?.[active];return !!match.manual_cold_warning||(match.prediction?.william_missing_sp_shadow&&warning?.missing?.length)||(warning?.status==='TRIGGERED'&&warning.triggered===true&&['主队不败','主队不胜'].includes(warning.direction))}):
+        active==='独立研判'?report.matches:active==='冷门预警'?report.matches.filter(isPublishedColdWarning):
         active==='今日优选'?report.matches.filter(match=>match.prediction?.modules?.[active]?.status==='SELECTED'):report.matches;
       const visiblePreview=!report.matches.length||['胜平负','让球','比分','总进球','半全场'].includes(active)?previewMatches:[];
       $('section-title').textContent=visiblePreview.length&&!focus.length
@@ -1436,7 +1439,7 @@
         const selected=focus.filter(m=>isIndependentFeatured(m)).length;
         cards.append(el('div','intel-summary',`全池 ${focus.length} 场 · 已完成 ${completed} 场 · 最终精选 ${selected} 场 · 其余待复核或未入选`));
       }
-      if(!focus.length&&!visiblePreview.length){cards.append(el('div','empty',active==='单选精选'?'今日暂无单选参考':active==='独立研判'?'当前日期暂无赛事':active==='今日优选'?'今日暂无优选场次':active==='冷门预警'?'今日暂无正式冷门预警':active==='绿色场次'?'当日暂无绿色场次':active==='分差研判'?'当日暂无分差参考场次':'暂无赛事数据'));root.append(cards);return}
+      if(!focus.length&&!visiblePreview.length){cards.append(el('div','empty',active==='单选精选'?'今日暂无单选参考':active==='独立研判'?'当前日期暂无赛事':active==='今日优选'?'今日暂无优选场次':active==='冷门预警'?'暂无冷门预警':active==='绿色场次'?'当日暂无绿色场次':active==='分差研判'?'当日暂无分差参考场次':'暂无赛事数据'));root.append(cards);return}
       const previewSet=new Set(visiblePreview);
       for(const match of matchesByNumber([...focus,...visiblePreview])){
         if(previewSet.has(match)){
@@ -1482,8 +1485,7 @@
       const picks=data?.top2?.length||data?.top3?.length||data?.top4?.length;
       const statuses={NOT_ON_SALE:'未开售',COLLECTION_FAILED:'采集失败',INSUFFICIENT_DATA:'数据不足',NO_PREDICTION:'数据不足'};
       if(active==='冷门预警'){
-        if(match.manual_cold_warning||data?.triggered===true)special(card,match);
-        if(data?.missing?.length)card.append(el('div','v4-verdict','部分通道未评估'));
+        if(isPublishedColdWarning(match))special(card,match);
         return;
       }
       if(active==='今日优选'){special(card,match);return;}

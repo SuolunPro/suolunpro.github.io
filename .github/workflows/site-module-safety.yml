@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'index.html'
+      - 'scripts/customer-cold-warning.test.cjs'
       - 'engine-validation.html'
       - 'cloudflare/vip/src/index.js'
       - '.github/workflows/site-module-safety.yml'
@@ -46,6 +47,8 @@ jobs:
           assert(test.includes("['胜平负'"),'validation page missing');
           console.log('PASS: 4.0 shell, hidden daily picks, member code gate, notices');
           JS
+      - name: Test customer cold-warning list and statistics
+        run: node --test scripts/customer-cold-warning.test.cjs
       - name: Check published snapshots
         run: |
           python - <<'PY'
