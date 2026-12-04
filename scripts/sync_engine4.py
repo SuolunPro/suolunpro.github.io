@@ -42,6 +42,26 @@ def reconcile_metrics(doc):
         statuses = [s for s in statuses if s in ("HIT", "MISS")]
         hit, total = statuses.count("HIT"), len(statuses)
         stat["verified"] = total
+        # Recount published module picks after merge, including retained forecasts.
+        # Retention freshness is separate from awaiting result verification.
+        fields = {"比分": ("top4", 4), "半全场": ("top3", 3)}
+        if name in fields:
+            field, count = fields[name]
+            def published(m):
+                module = ((m.get("prediction") or {}).get("modules") or {}).get(name) or {}
+                picks = module.get(field)
+                return (module.get("status") not in {"NOT_ON_SALE", "COLLECTION_FAILED", "INSUFFICIENT_DATA", "NO_PREDICTION"}
+                        and isinstance(picks, list) and len(picks) == count
+                        and all(isinstance(p, str) and p for p in picks)
+                        and len(set(picks)) == count)
+            stat["predicted"] = sum(published(m) or
+                (m.get("settlement") or {}).get("module_results", {}).get(name, {}).get("status") in ("HIT", "MISS")
+                for m in matches)
+        elif name == "冷门预警":
+            stat["predicted"] = sum(
+                (((m.get("prediction") or {}).get("modules") or {}).get(name) or {}).get("triggered") is True
+                or (m.get("settlement") or {}).get("module_results", {}).get(name, {}).get("status") in ("HIT", "MISS")
+                for m in matches)
         stat["pending"] = max(0, (stat.get("predicted") or 0) - total)
         stat["evaluation"] = {"hit": hit, "total": total,
                               "rate": round(hit / total, 4) if total else None}
