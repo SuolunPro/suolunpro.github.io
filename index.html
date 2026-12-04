@@ -1491,14 +1491,12 @@
     function retainedModuleNote(card,match,name){
       const saved=match.module_retention?.[name];
       if(!saved)return;
-      const stamp=new Date(saved.predicted_at);
       const expired=saved.status==='EXPIRED'||(!match.settlement&&Date.now()>=Date.parse(saved.expires_at));
-      if(Number.isFinite(stamp.getTime()))card.append(el('div','v4-note',
-        (expired?'上次预测 · 数据已过期':'沿用上次预测')+' · '+
-        stamp.toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})));
+      if(expired&&!match.settlement)card.append(el('div','v4-note','待更新'));
+      return expired&&!match.settlement;
     }
     function renderStandardModule(card,match){
-      retainedModuleNote(card,match,active);
+      const awaitingUpdate=retainedModuleNote(card,match,active);
       const data=match.prediction?.modules?.[active];
       const market=active==='胜平负'?'spf':active==='让球'?'rqspf':null;
       const sp=market&&match.sp_evidence?.[market];
@@ -1517,14 +1515,13 @@
       }
       else{
         if(active==='让球')card.append(el('div','v4-note',`官方让球：主队 ${data.handicap>0?'+':''}${label(data.handicap)} 球`));
-        card.append(el('div','v4-note','已预测'));
+        if(!awaitingUpdate)card.append(el('div','v4-note','已预测'));
         const lastGood=sp?.reason==='REUSED_LAST_GOOD'?sp.captured_at:data.collection_status==='REUSED_LAST_GOOD'?data.quote_captured_at:null;
         if(lastGood){
           const stamp=new Date(lastGood);
           if(Number.isFinite(stamp.getTime()))card.append(el('div','v4-note','沿用赛前数据 · '+stamp.toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})));
         }
         if(active==='比分'){
-          if(data.selection_rule==='WILLIAM_OU_SCORE_B_V1')card.append(el('div','v4-note','威廉欧赔备用模型'));
           const home=data.home_expected_goals;
           const away=data.away_expected_goals;
           // Display only the frozen score module's own verified numerical inputs.
