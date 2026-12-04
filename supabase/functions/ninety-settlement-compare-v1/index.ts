@@ -23,7 +23,7 @@ Deno.serve(async(req:Request)=>{
  const numbers=ms.map((m:any)=>String(m.match_no));
  if(new Set(numbers).size!==numbers.length)return Response.json({ok:false,error:"DUPLICATE_FROZEN_NUMBERS"},{status:502});
  const results:any[]=[];
- const evidence=regression?ms.filter((m:any)=>m.settlement?.scope==="90min_regular_ft"&&m.settlement?.ht&&m.settlement?.ft).map((m:any)=>({match_no:m.match_no,fotmob_match_id:m.fotmob_match_id,fotmob_ht:m.settlement.ht,fotmob_ft:m.settlement.ft,identity_verified:true})):a.data||[];
+ const evidence=regression?ms.filter((m:any)=>m.settlement?.scope==="90min_regular_ft"&&m.settlement?.ht&&m.settlement?.ft).map((m:any)=>({match_no:m.match_no,fotmob_match_id:m.fotmob_match_id??m.settlement.fotmob_match_id,fotmob_ht:m.settlement.ht,fotmob_ft:m.settlement.ft,identity_verified:true})):a.data||[];
 
  const probe=body.verify_qiulaile_only===true;
  const sevenmEnabled=independent && !probe && Deno.env.get("SEVENM_RESULTS_ENABLED")==="true";
