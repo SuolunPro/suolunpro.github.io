@@ -988,7 +988,6 @@
         if(actualHit)cell.append(el('span','hit-check','✓'));grid.append(cell)
       });
       const analysis=el('div','analysis');analysis.append(grid);
-      if(fixedHTFT)analysis.append(el('div','v4-note',probabilities?'深盘固定三选':'深盘固定三选 · 暂无概率'));
       if(active==='半全场'&&!fixedHTFT){
         const shadow=match.prediction?.modules?.['半全场']?.william_calibration;
         if(['SHADOW','APPLIED'].includes(shadow?.status)&&Array.isArray(shadow.top3)&&shadow.top3.length===3&&shadow.probabilities){
