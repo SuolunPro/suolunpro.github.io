@@ -184,8 +184,10 @@ def sp_health(doc, day, live, quotes, now):
             formal = modules.get(name) or {}
             source = evidence.get("source")
             reason = evidence.get("reason")
-            if source and (not formal.get("top2") or not formal.get("quote_source")):
-                reason = "VALID_SP_WITHOUT_FORMAL_PREDICTION" if not formal.get("top2") else "SP_SOURCE_UNRECORDED"
+            top2 = formal.get("top2")
+            complete = isinstance(top2, list) and len(set(top2)) == 2
+            if source and (not complete or not formal.get("quote_source")):
+                reason = "VALID_SP_WITHOUT_FORMAL_PREDICTION" if not complete else "SP_SOURCE_UNRECORDED"
             elif (row or {}).get(field) and not formal.get("top2") and not saved and reason not in {
                 "IDENTITY_CONFLICT", "HANDICAP_CONFLICT", "MARKET_NOT_ON_SALE"
             }:

@@ -61,7 +61,10 @@ def reuse_unchanged(row, old):
         return
     market, old_market = row.get("market") or {}, old.get("market") or {}
     verified_quote = any((evidence or {}).get("source") for evidence in (row.get("sp_evidence") or {}).values())
-    if not verified_quote and not market.get("william"):
+    modules = (row.get("prediction") or {}).get("modules") or {}
+    verified_ou = (modules.get("总进球") or {}).get("market_calibration_version") == "OU-v2-two-sided-no-vig"
+    verified_xg = (modules.get("比分") or {}).get("xg_status") == "AVAILABLE"
+    if not (verified_quote or market.get("william") or verified_ou or verified_xg):
         return
     if any(row.get(field) != old.get(field) for field in ("spf", "rqspf", "handicap", "bifa", "fotmob_xg")):
         return
