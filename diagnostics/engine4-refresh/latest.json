@@ -1,21 +1,21 @@
 {
-  "run_id": "47499419951",
-  "checked_at": "2026-12-05T16:30:24.599869+08:00",
+  "run_id": "47500401852",
+  "checked_at": "2026-12-05T16:41:43.328033+08:00",
   "slot": "2026-12-05T16:12:00+08:00",
   "verified_live": {
-    "503041405": [
-      "004",
-      "西悉尼",
-      "珀斯",
-      "2026-12-05 16:40",
-      "2026-12-05T16:40:00+08:00"
-    ],
     "503003982": [
       "005",
       "切尔西",
       "利物浦",
       "2026-12-05 20:30",
       "2026-12-05T20:30:00+08:00"
+    ],
+    "503013788": [
+      "006",
+      "桑坦德竞技",
+      "拉科鲁尼亚",
+      "2026-12-05 21:00",
+      "2026-12-05T21:00:00+08:00"
     ],
     "502993892": [
       "007",
@@ -87,6 +87,20 @@
       "2026-12-05 23:00",
       "2026-12-05T23:00:00+08:00"
     ],
+    "502993888": [
+      "017",
+      "弗洛西诺尼",
+      "国际米兰",
+      "2026-12-06 01:00",
+      "2026-12-05T23:00:00+08:00"
+    ],
+    "503018888": [
+      "018",
+      "法兰克福",
+      "不莱梅",
+      "2026-12-06 01:30",
+      "2026-12-05T23:00:00+08:00"
+    ],
     "503023546": [
       "019",
       "圣克拉拉",
@@ -121,31 +135,13 @@
       "曼城",
       "2026-12-06 04:00",
       "2026-12-05T23:00:00+08:00"
-    ],
-    "sale-board:2026-12-05:006": [
-      "006",
-      "桑坦德",
-      "拉科",
-      "2026-12-05 21:00",
-      "2026-12-05T21:00:00+08:00"
-    ],
-    "sale-board:2026-12-05:017": [
-      "017",
-      "弗洛西诺",
-      "国际米兰",
-      "2026-12-06 01:00",
-      "2026-12-05T23:00:00+08:00"
-    ],
-    "sale-board:2026-12-05:018": [
-      "018",
-      "法兰克福",
-      "不来梅",
-      "2026-12-06 01:30",
-      "2026-12-05T23:00:00+08:00"
     ]
   },
-  "source_event": "external_tick",
-  "probe_checkpoint": null,
+  "source_event": "push",
+  "probe_checkpoint": {
+    "requested_at": "2026-12-05T16:22:00+08:00",
+    "forecast_slot": "2026-12-05T16:12:00+08:00"
+  },
   "missing_forecasts": {
     "latest": [
       "006",
@@ -193,21 +189,12 @@
       "mirror_open": [],
       "rejections": [
         {
-          "number": "006",
-          "reason": "IDENTITY_CONFLICT"
-        },
-        {
-          "number": "017",
-          "reason": "IDENTITY_CONFLICT"
-        },
-        {
-          "number": "018",
-          "reason": "IDENTITY_CONFLICT"
+          "number": "004",
+          "reason": "SALE_BOARD_CLOSED"
         }
       ],
       "board_available": true,
       "board_open": [
-        "004",
         "005",
         "006",
         "007",
@@ -389,20 +376,7 @@
   "busy": false,
   "active_runs": [],
   "sp": {
-    "gaps": {
-      "006": {
-        "spf": "IDENTITY_CONFLICT",
-        "rqspf": "IDENTITY_CONFLICT"
-      },
-      "017": {
-        "spf": "IDENTITY_CONFLICT",
-        "rqspf": "IDENTITY_CONFLICT"
-      },
-      "018": {
-        "spf": "IDENTITY_CONFLICT",
-        "rqspf": "IDENTITY_CONFLICT"
-      }
-    },
+    "gaps": {},
     "repair_candidates": []
   },
   "betfair": {
@@ -1013,7 +987,24 @@
       "accepted": true,
       "source_event": "external_tick",
       "requested": "2026-12-05:006",
-      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/47499464819"
+      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/47499464819",
+      "result": {
+        "run_id": "47499464819",
+        "sale_day": "2026-12-05",
+        "requested": "2026-12-05:006",
+        "selected": [
+          "006"
+        ],
+        "verified": [],
+        "recovered_in_main": [],
+        "schedule_http_status": null,
+        "browser_fixture_checks": 2,
+        "outcomes": {
+          "006": "collection_failed"
+        }
+      },
+      "recovered_in_pages": [],
+      "lost_between_main_and_pages": []
     }
   ],
   "cycles": {
@@ -1340,15 +1331,5 @@
     }
   },
   "decision": "held",
-  "blocked_code_test_run": null,
-  "betfair_repair": {
-    "kind": "betfair",
-    "slot": "2026-12-05T16:12:00+08:00",
-    "checked_at": "2026-12-05T16:30:24.599869+08:00",
-    "run_id": "47499419951",
-    "accepted": true,
-    "source_event": "external_tick",
-    "requested": "2026-12-05:006",
-    "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/47499464819"
-  }
+  "blocked_code_test_run": null
 }
