@@ -97,6 +97,7 @@ jobs:
         working-directory: source
         env:
           ENGINE4_SKIP_RESULT_LOOKUP: '1'
+          ENGINE4_PUBLIC_FIXTURE_AUDIT: ../website/diagnostics/engine4-refresh/latest.json
           ENGINE4_ALLOW_EARLY: ${{ !inputs.sp_repair && !inputs.betfair_repair && '1' || '0' }}
           ENGINE4_BETFAIR_REPAIR: ${{ inputs.betfair_repair || '' }}
           ENGINE4_SP_REPAIR: ${{ inputs.sp_repair || '' }}
