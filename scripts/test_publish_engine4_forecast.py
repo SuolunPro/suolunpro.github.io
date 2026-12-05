@@ -70,3 +70,38 @@ class ForecastPublicationTests(unittest.TestCase):
         self.assertEqual(current["predicted_at"], old["predicted_at"])
         self.assertEqual(current["collection_status"], "REUSED_UNCHANGED")
         self.assertEqual(current["sp_evidence"]["spf"]["captured_at"], "11:00")
+
+
+    def test_outage_retains_verified_market_and_warning_and_veto(self):
+        from publish_engine4_forecast import preserve_market_and_warning
+
+        day = "2026-12-05"
+        now = datetime(2026, 12, 5, 18, tzinfo=BJT)
+        market = {"william": {"initial": "2/3/4"}, "asia": {"澳门": {"current": "0.9 0 0.9"}},
+                  "captured_at": f"{day}T16:00:00+08:00"}
+        warning = {"status": "TRIGGERED", "triggered": True, "channels": ["K"],
+                   "checked": ["A", "D"], "missing": []}
+        old = {"match_no": "020", "source_id": "123", "home": "A", "away": "B",
+               "kickoff": f"{day} 20:00", "predicted_at": f"{day}T16:01:00+08:00",
+               "market": market, "prediction": {"modules": {"冷门预警": warning}}}
+        outage = {"status": "NOT_TRIGGERED", "triggered": False, "checked": ["A"]}
+        current = dict(old, identity_status="PENDING_VERIFICATION", market={"requests_succeeded": 0},
+                       prediction={"modules": {"冷门预警": outage}}, single_pick={"status": "SELECTED"})
+        preserve_market_and_warning(current, [old], day, now)
+        self.assertEqual(current["market"], market)
+        self.assertEqual(current["market_retention"]["captured_at"], market["captured_at"])
+        self.assertEqual(current["prediction"]["modules"]["冷门预警"], warning)
+        self.assertNotIn("single_pick", current)
+        self.assertNotIn("identity_status", current)
+
+        complete = dict(outage, checked=["A", "D"], missing=[])
+        current = dict(old, prediction={"modules": {"冷门预警": complete}})
+        preserve_market_and_warning(current, [old], day, now)
+        self.assertEqual(current["prediction"]["modules"]["冷门预警"], complete)
+        self.assertTrue(current["prediction"]["cold_cycle_featured_excluded"])
+
+        wrong = dict(old, away="Wrong", market={"requests_succeeded": 0},
+                     prediction={"modules": {"冷门预警": outage}})
+        preserve_market_and_warning(wrong, [old], day, now)
+        self.assertFalse(wrong.get("market_retention"))
+        self.assertEqual(wrong["prediction"]["modules"]["冷门预警"]["status"], "NOT_EVALUATED")

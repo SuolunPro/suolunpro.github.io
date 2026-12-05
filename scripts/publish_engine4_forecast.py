@@ -218,11 +218,11 @@ def preserve_market_and_warning(row, candidates, day, now):
                 and (old.get("market") or {}).get("william") and (old.get("market") or {}).get("asia")):
             prior_warning = (old, warning)
 
-    if current:
+    if current or (modules and prior_warning):
         coverage_lost = prior_warning and (
             not set(prior_warning[1].get("checked", ())) <= set(current.get("checked", ()))
             or not set(current.get("missing", ())) <= set(prior_warning[1].get("missing", ())))
-        insufficient = (pending or failed or bool(coverage_lost)
+        insufficient = (not current or pending or failed or bool(coverage_lost)
                         or current.get("status") in {"NOT_EVALUATED", "INSUFFICIENT_DATA"})
         if insufficient and prior_warning:
             old, warning = prior_warning
