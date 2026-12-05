@@ -97,7 +97,7 @@ def preserve_failed_modules(row, candidates, day, now):
         "timed out" in str(a.get("reason", "")).lower()
         for a in (market.get("william_audit") or {}).get("attempts", []))
     retained = {}
-    for name, field in (*PICK_FIELDS.items(), ("冷门预警", None), ("必发", None)):
+    for name, field in (*PICK_FIELDS.items(), ("必发", None)):
         current = modules.get(name) or {}
         sp_field = SP_FIELDS.get(name)
         transient = ((sp.get(sp_field) or {}).get("reason") in SP_FAILURES if sp_field else odds_failed)
@@ -109,15 +109,11 @@ def preserve_failed_modules(row, candidates, day, now):
             continue
         if sp_field == "rqspf" and (sp.get(sp_field) or {}).get("reason") == "HANDICAP_CONFLICT":
             continue
-        if name == "冷门预警" and current.get("status") not in (None, "NOT_EVALUATED", "INSUFFICIENT_DATA"):
-            continue
         for old in candidates:
             if sync_engine4.key(old) != sync_engine4.key(row):
                 continue
             prior = ((old.get("prediction") or {}).get("modules") or {}).get(name) or {}
             if field and not prior.get(field):
-                continue
-            if name == "冷门预警" and prior.get("triggered") is not True:
                 continue
             old_bifa = old.get("bifa") or {}
             if name == "必发" and old_bifa.get("prematch_verified") is not True:
@@ -159,6 +155,96 @@ def preserve_failed_modules(row, candidates, day, now):
         row["module_retention"] = retained
 
 
+def same_identity_alias(row, old, day):
+    from ops.engine4_live_sale import same_sale_fixture
+
+    return same_sale_fixture(row, old, day)
+
+
+def prematch_candidates(row, candidates, day, now):
+    matched = []
+    for old in candidates:
+        try:
+            predicted = local(old["predicted_at"])
+            if (predicted <= now and not locked(old, day, predicted)
+                    and (sync_engine4.key(row) == sync_engine4.key(old)
+                         or same_identity_alias(row, old, day))):
+                matched.append(old)
+        except (KeyError, TypeError, ValueError):
+            continue
+    return sorted(matched, key=lambda old: local(old["predicted_at"]), reverse=True)
+
+
+def preserve_market_and_warning(row, candidates, day, now):
+    matching = prematch_candidates(row, candidates, day, now)
+    prediction = row.get("prediction") or {}
+    modules = prediction.get("modules") or {}
+    current = modules.get("冷门预警") or {}
+    current_market = row.get("market") or {}
+    pending = row.get("identity_status") == "PENDING_VERIFICATION"
+    failed = (current_market.get("requests_succeeded") == 0
+              or any(attempt.get("reason") == "NO_VERIFIED_ODDS_FIXTURE"
+                     for attempt in (current_market.get("william_audit") or {}).get("attempts", [])))
+    market_prior = next((old for old in matching if (old.get("market") or {}).get("william")
+                         and (old.get("market") or {}).get("asia")
+                         and not old.get("market_retention")), None)
+    if market_prior and (pending or failed) and not (current_market.get("william") and current_market.get("asia")):
+        row["market"] = market_prior["market"]
+        row["market_retention"] = {"status": "LAST_VERIFIED", "predicted_at": market_prior["predicted_at"],
+                                   "captured_at": market_prior["market"].get("captured_at"),
+                                   "latest_attempt": current_market}
+    if pending:
+        identity = next((old for old in matching if old.get("identity_status") != "PENDING_VERIFICATION"
+                         and ((str(old.get("source_id", "")).isdigit())
+                              or (old.get("market") or {}).get("william"))), None)
+        if identity:
+            for field in ("identity_status", "pool_verification"):
+                if field in identity:
+                    row[field] = identity[field]
+                else:
+                    row.pop(field, None)
+            row["identity_retention"] = {"status": "LAST_VERIFIED", "predicted_at": identity["predicted_at"]}
+
+    prior_warning = None
+    ever_triggered = current.get("triggered") is True or prediction.get("cold_cycle_featured_excluded") is True
+    for old in matching:
+        old_prediction = old.get("prediction") or {}
+        warning = (old_prediction.get("modules") or {}).get("冷门预警") or {}
+        ever_triggered |= warning.get("triggered") is True or old_prediction.get("cold_cycle_featured_excluded") is True
+        if (prior_warning is None and warning.get("status") in {"TRIGGERED", "NOT_TRIGGERED", "WATCH"}
+                and not old.get("market_retention")
+                and "冷门预警" not in (old.get("module_retention") or {})
+                and old.get("identity_status") != "PENDING_VERIFICATION"
+                and (old.get("market") or {}).get("william") and (old.get("market") or {}).get("asia")):
+            prior_warning = (old, warning)
+
+    if current:
+        coverage_lost = prior_warning and (
+            not set(prior_warning[1].get("checked", ())) <= set(current.get("checked", ()))
+            or not set(current.get("missing", ())) <= set(prior_warning[1].get("missing", ())))
+        insufficient = (pending or failed or bool(coverage_lost)
+                        or current.get("status") in {"NOT_EVALUATED", "INSUFFICIENT_DATA"})
+        if insufficient and prior_warning:
+            old, warning = prior_warning
+            modules["冷门预警"] = warning
+            row.setdefault("module_retention", {})["冷门预警"] = {
+                "status": "RETAINED", "predicted_at": old["predicted_at"],
+                "captured_at": warning.get("market_captured_at") or old["market"].get("captured_at"),
+                "latest_attempt_status": "NOT_EVALUATED"}
+        elif insufficient:
+            modules["冷门预警"] = dict(current, status="NOT_EVALUATED", triggered=False,
+                                      level="数据不足", direction=None, channels=[])
+
+    if ever_triggered:
+        prediction["cold_cycle_featured_excluded"] = True
+        reason = "赛前冷门预警已触发，销售日内持续排除"
+        prediction["single_pick_risk_gate"] = {"status": "BLOCKED", "reason": reason}
+        row.pop("single_pick", None)
+        if "今日优选" in modules:
+            modules["今日优选"] = dict(modules["今日优选"], status="BLOCKED",
+                                     selection=None, candidate=None, top2=[], reason=reason)
+
+
 def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=()):
     """Apply forecast changes without accepting settlement data from the engine."""
     day = incoming["sale_day"]
@@ -193,7 +279,9 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=()):
         if locked(old, day, now) or (eligible is not None and number not in eligible):
             current[number] = old
         elif eligible is None or number in eligible:
-            preserve_failed_modules(row, [old, *(m for m in archive if m.get("match_no") == number)], day, now)
+            candidates = [old, *(m for m in archive if m.get("match_no") == number)]
+            preserve_failed_modules(row, candidates, day, now)
+            preserve_market_and_warning(row, candidates, day, now)
             reuse_unchanged(row, old)
     for number, row in current.items():
         old = prior.get(number, {})
@@ -307,7 +395,7 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     previous = {name: sync_engine4.read(site / name) for name in names}
     conflicts = set()
     archives = []
-    for history_file in sorted((site / "history").glob(day.replace("-", "") + "T*.json"), reverse=True)[:32]:
+    for history_file in sorted((site / "history").glob(day.replace("-", "") + "T*.json"), reverse=True):
         snapshot = sync_engine4.read(history_file)
         if snapshot and snapshot.get("sale_day") == day:
             archives.extend(snapshot.get("matches", []))
