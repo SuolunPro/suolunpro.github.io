@@ -1241,6 +1241,15 @@
           }
           analysis.append(blocks);
         }
+        const direction=match.manual_cold_warning?.direction||data.direction;
+        const actual=match.settlement?.module_results?.['胜平负']?.actual||match.settlement?.module_results?.['冷门预警']?.actual;
+        const settled=match.result_verification?.status==='VERIFIED'&&['胜','平','负'].includes(actual)&&['主队不胜','主队不败'].includes(direction);
+        if(settled){
+          const hit=direction==='主队不胜'?actual!=='胜':actual!=='负';
+          const verdict=el('div','v4-verdict'+(hit?' hit':' miss'));
+          verdict.append(el('b','',hit?'评测成功':'评测失败'));
+          analysis.append(verdict);
+        }
         /* Internal warning channels are not rendered to customers. */
       }
       card.append(analysis)
