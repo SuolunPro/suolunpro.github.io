@@ -54,12 +54,22 @@ Deno.serve(async(req:Request)=>{
     const ids=[...new Set((exact.length?exact:rows).map(row=>Number(row.fotmob_team_id)))];
     return ids.length===1?ids[0]:null;
    };
+   const attempts=fotmobEnabled
+    ? await sb.schema("ninety_core").from("engine4_result_attempts").select("match_no,detail").eq("sale_day",day)
+    : null;
+   if(attempts?.error)return Response.json({ok:false,error:"ATTEMPTS_QUERY_FAILED"},{status:502});
    for (const m of pending) {
     if(existing?.data?.some(row=>row.match_no===m.match_no)){
      results.push({match_no:m.match_no,status:"INDEPENDENT_STAGED"});
      continue;
     }
-    const primary=await fotmob.resolve(m,aliasId);
+    const prior=attempts?.data?.find(row=>row.match_no===String(m.match_no))?.detail?.fixture_timing;
+    const binding=prior?.fotmob_match_id&&prior?.fotmob_league_id>0&&
+     prior.original_kickoff===new Date(Date.parse(String(m.kickoff).replace(" ","T")+"+08:00")).toISOString()&&
+     prior.fotmob_home_team_id===Number(m.fotmob_home_team_id||aliasId(m.home,m.league))&&
+     prior.fotmob_away_team_id===Number(m.fotmob_away_team_id||aliasId(m.away,m.league))
+     ? {fotmob_match_id:prior.fotmob_match_id,fotmob_league_id:prior.fotmob_league_id} : {};
+    const primary=await fotmob.resolve({...binding,...m,fotmob_match_id:m.fotmob_match_id||binding.fotmob_match_id},aliasId);
     if(primary.result){
      const r=primary.result;
      evidence.push({match_no:m.match_no,...r,identity_verified:true,
@@ -68,13 +78,17 @@ Deno.serve(async(req:Request)=>{
       audit_status:"VERIFIED_UNPUBLISHED",fotmob_ft:r.ft,fotmob_ht:r.ht});
      continue;
     }
+    if(primary.issue&&["NOT_DUE","SOURCE_POSTPONED","SOURCE_CANCELLED"].includes(primary.issue)){
+     results.push({match_no:m.match_no,status:primary.issue,fixture_timing:primary.timing});
+     continue;
+    }
     if(primary.issue?.includes("SCORE_CONFLICT")){
      results.push({match_no:m.match_no,status:"SCORE_CONFLICT",issues:[primary.issue]});
      continue;
     }
     const { result, issues, deferred } = await resolve(day, m, probe);
     if (!result) {
-     results.push({match_no:m.match_no,status:deferred||"LOTTERY_UNCONFIRMED",issues:fotmobEnabled?[primary.issue,...(issues??[])]:issues});
+     results.push({match_no:m.match_no,status:deferred||"LOTTERY_UNCONFIRMED",fixture_timing:primary.timing??prior,issues:fotmobEnabled?[primary.issue,...(issues??[])]:issues});
      if(deferred==="SCORE_CONFLICT")console.warn(JSON.stringify({event:"settlement_score_conflict",sale_day:day,match_no:m.match_no,issues}));
      continue;
     }
@@ -130,7 +144,7 @@ Deno.serve(async(req:Request)=>{
    if(safe){
     const write=await sb.schema("ninety_core").from("engine4_settlement_staging").upsert({sale_day:day,match_no:String(e.match_no),fotmob_match_id:e.source?null:Number(e.fotmob_match_id),qiulaile_id:e.qiulaile_id||null,source:e.source||"supabase_verified_audit",fixture_identity:e.fixture_identity??null,ht:e.fotmob_ht,ft:e.fotmob_ft,hits,module_results,independent_verified:true,published_settlement_present:!!m.settlement,compared_to_published:!!m.settlement,discrepancies:[]},{onConflict:"sale_day,match_no",ignoreDuplicates:true});
     if(write.error){results.push({match_no:e.match_no,status:"INDEPENDENT_WRITE_FAILED",error:write.error.code});continue;}
-    results.push({match_no:e.match_no,status:"INDEPENDENT_STAGED",source:e.source||"supabase_verified_audit",ht:e.fotmob_ht,ft:e.fotmob_ft,published:!!m.settlement,hit_fields:Object.keys(hits).length,module_fields:Object.keys(module_results).length,module_parity:!moduleDiff});continue;
+    results.push({match_no:e.match_no,status:"INDEPENDENT_STAGED",source:e.source||"supabase_verified_audit",fixture_timing:e.fixture_identity,ht:e.fotmob_ht,ft:e.fotmob_ft,published:!!m.settlement,hit_fields:Object.keys(hits).length,module_fields:Object.keys(module_results).length,module_parity:!moduleDiff});continue;
    }
   }
   results.push({match_no:e.match_no,status:diff.length||moduleDiff?"MISMATCH":"MATCH",ht:e.fotmob_ht,ft:e.fotmob_ft,compared:Object.keys(hits).length,module_parity:!moduleDiff,differences:diff.map(k=>({field:k,computed:hits[k],published:old[k]})),has_published_settlement:!!m.settlement,staging_eligible:!!(stage&&diff.length===0&&m.settlement?.ft===e.fotmob_ft&&m.settlement?.ht===e.fotmob_ht)});

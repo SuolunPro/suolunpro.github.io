@@ -58,6 +58,7 @@ jobs:
         env:
           QIULAILE_CURRENT_FEED: ${{ runner.temp }}/qiulaile-current.json
           SETTLEMENT_RECEIPT: ${{ runner.temp }}/settlement-receipt.json
+          SETTLEMENT_FOTMOB_ENABLED: ${{ vars.SETTLEMENT_FOTMOB_ENABLED || 'false' }}
           SEVENM_RESULTS_ENABLED: ${{ vars.SEVENM_RESULTS_ENABLED || 'false' }}
           RECOVERY_DAY: ${{ inputs.recovery_sale_day }}
           RECOVERY_MATCHES: ${{ inputs.recovery_matches }}

@@ -6,6 +6,9 @@ const known: Record<number, string> = {
   6545818: '/matches/bayer-leverkusen-vs-rb-leipzig/803a6n9',
 };
 const validId = (id: unknown) => Number.isSafeInteger(Number(id)) && Number(id) > 0;
+const nearby = 24 * 3600000;
+const verificationDelay = 120 * 60000;
+const leagueIds: Record<string, number> = {英超: 47, 英冠: 48, 西甲: 87, 德甲: 54, 意甲: 55, 法甲: 53};
 const timeMatch = (time: string, utc: number) => Math.abs(Date.parse(time) - utc) <= 600000;
 
 function score(home: unknown, away: unknown): Score {
@@ -87,32 +90,57 @@ export function fotmobPublic(enabled: boolean, fetcher: Fetcher = fetch) {
   }
   return {
     get requests(){return requests;}, get hits(){return hits;},
-    async resolve(m: any, aliasId: (name: string, league: string) => number | null) {
+    async resolve(m: any, aliasId: (name: string, league: string) => number | null, now = Date.now()) {
       if (!enabled) return {result:null,issue:'DISABLED'};
+      let timing: { original_kickoff: string; actual_kickoff: string | null; postponement_status: string; fotmob_match_id: number; fotmob_home_team_id: number; fotmob_away_team_id: number; fotmob_league_id: number } | undefined;
       try {
         const home=Number(m.fotmob_home_team_id || aliasId(m.home,m.league));
         const away=Number(m.fotmob_away_team_id || aliasId(m.away,m.league));
         const kickoff=Date.parse(String(m.kickoff).replace(' ','T')+'+08:00');
         if(!validId(home)||!validId(away)||!Number.isFinite(kickoff)) throw Error('IDENTITY_MISSING');
+        const league = Number(m.fotmob_league_id || leagueIds[m.league]);
         let id=Number(m.fotmob_match_id), path: string | undefined;
-        if(!validId(id)){
+        const bound=validId(id);
+        if(!bound){
           const team=await page('/teams/'+home+'/fixtures');
           const rows=team.fallback?.['team-'+home] ?? team;
-          const candidates=new Map<number,string|undefined>();
+          const candidates=new Map<number,{path?: string; time: number}>();
           for(const f of rows.fixtures?.allFixtures?.fixtures ?? []){
-            if(validId(f.id)&&Number(f.home?.id)===home&&Number(f.away?.id)===away&&timeMatch(f.status?.utcTime,kickoff))
-              candidates.set(Number(f.id), typeof f.pageUrl==='string' ? f.pageUrl : undefined);
+            if(!validId(f.id)||Number(f.home?.id)!==home||Number(f.away?.id)!==away) continue;
+            const time=Date.parse(f.status?.utcTime);
+            if(!Number.isFinite(time)||Math.abs(time-kickoff)>nearby) continue;
+            const listedLeague=Number(f.leagueId ?? f.tournament?.leagueId ?? f.tournamentId);
+            if(validId(league)&&validId(listedLeague)&&listedLeague!==league) continue;
+            if(!validId(league)&&!timeMatch(f.status?.utcTime,kickoff)) continue;
+            candidates.set(Number(f.id), {time,path:typeof f.pageUrl==='string'?f.pageUrl:undefined});
           }
           if(candidates.size!==1)throw Error(candidates.size?'FIXTURE_AMBIGUOUS':'FIXTURE_MISSING');
-          [[id,path]]=[...candidates];
+          const [[candidate, row]]=[...candidates];
+          id=candidate;
+          path=row.path;
         }
         const resolvedPath=known[id] ?? path ?? '/match/'+id;
         const detail=await page(resolvedPath);
-        const phases=readScore(detail,id,home,away,kickoff);
+        const g=detail.general, status=detail.header?.status;
+        const actual=Date.parse(g?.matchTimeUTCDate);
+        const actualLeague=Number(g?.leagueId);
+        if(Number(g?.matchId)!==id||Number(g?.homeTeam?.id)!==home||Number(g?.awayTeam?.id)!==away||
+          Number(detail.header?.teams?.[0]?.id)!==home||Number(detail.header?.teams?.[1]?.id)!==away||
+          !Number.isFinite(actual)||(validId(league)&&actualLeague!==league)||
+          (!timeMatch(g?.matchTimeUTCDate,kickoff)&&(!validId(league)||(!bound&&Math.abs(actual-kickoff)>nearby))))
+          throw Error('IDENTITY_MISMATCH');
+        const cancelled=status?.cancelled===true||['CANC','CAN'].includes(status?.reason?.short);
+        const postponed=['PP','POSTP','POSTPONED'].includes(status?.reason?.short);
+        timing={fotmob_match_id:id,fotmob_home_team_id:home,fotmob_away_team_id:away,fotmob_league_id:actualLeague,original_kickoff:new Date(kickoff).toISOString(),
+          actual_kickoff:cancelled||postponed||(!status?.started&&!status?.finished)?null:new Date(actual).toISOString(),
+          postponement_status:cancelled?'CANCELLED':postponed?'POSTPONED':actual!==kickoff?'RESCHEDULED':'AS_SCHEDULED'};
+        if(cancelled||postponed||now<actual+verificationDelay)
+          return {result:null,issue:cancelled?'SOURCE_CANCELLED':postponed?'SOURCE_POSTPONED':'NOT_DUE',timing};
+        const phases=readScore(detail,id,home,away,actual);
         return {result:{fotmob_match_id:id,ht:phases.ht,ft:phases.ft,
           fixture_identity:{verification_method:'fotmob_public_pages',source_url:new URL(resolvedPath,origin).href,
-            fotmob_home_team_id:home,fotmob_away_team_id:away,aet:phases.aet,penalties:phases.penalties}}};
-      } catch(error) { return {result:null,issue:String(error).slice(0,140)}; }
+            ...timing,aet:phases.aet,penalties:phases.penalties}}};
+      } catch(error) { return {result:null,issue:String(error).slice(0,140),timing}; }
     },
   };
 }

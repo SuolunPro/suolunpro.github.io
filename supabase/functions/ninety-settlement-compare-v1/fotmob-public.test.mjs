@@ -45,3 +45,42 @@ test('001 regular time and a missing halftime marker',()=>{
  game.content.matchFacts.events.events.shift();
  assert.throws(()=>readScore(game,id,home,away,utc),/PERIOD_UNVERIFIED/);
 });
+
+test('delayed fixture crosses Beijing midnight and uses the revised verification window',async()=>{
+ const original=Date.parse('2026-12-05T15:00:00Z');
+ const actual=original+95*60000;
+ const game=structuredClone(doc);
+ game.general.leagueId=47;
+ game.general.matchTimeUTCDate=new Date(actual).toISOString();
+ const row={id,home:{id:home},away:{id:away},tournament:{leagueId:47},status:{utcTime:game.general.matchTimeUTCDate}};
+ const match={...fixture,league:'英超',kickoff:'2026-12-05 23:00',fotmob_match_id:null};
+ const provider=(rows)=>fotmobPublic(true,async url=>url.pathname.startsWith('/teams/')
+   ?html({fixtures:{allFixtures:{fixtures:rows}}}):html(game));
+ const waiting=await provider([row]).resolve(match,()=>null,actual+119*60000);
+ assert.equal(waiting.issue,'NOT_DUE');
+ assert.equal(waiting.timing.postponement_status,'RESCHEDULED');
+ const verified=await provider([row]).resolve(match,()=>null,actual+120*60000);
+ assert.equal(verified.result.fixture_identity.original_kickoff,new Date(original).toISOString());
+ assert.equal(verified.result.fixture_identity.actual_kickoff,new Date(actual).toISOString());
+ const repeated={...row,id:id+1,status:{utcTime:new Date(original).toISOString()}};
+ assert.match((await provider([row,repeated]).resolve(match,()=>null)).issue,/AMBIGUOUS/);
+ assert.equal((await provider([row,{...repeated,tournament:{leagueId:48}}]).resolve(match,()=>null)).result.fotmob_match_id,id);
+ game.general.leagueId=48;
+ assert.match((await provider([row]).resolve(match,()=>null)).issue,/IDENTITY_MISMATCH/);
+});
+
+test('long delays require an identity binding and cancelled fixtures never yield scores',async()=>{
+ const game=structuredClone(doc);
+ game.general.leagueId=47;
+ game.general.matchTimeUTCDate=new Date(utc+14*86400000).toISOString();
+ const row={id,home:{id:home},away:{id:away},tournament:{leagueId:47},status:{utcTime:game.general.matchTimeUTCDate}};
+ const match={...fixture,league:'英超'};
+ const provider=()=>fotmobPublic(true,async url=>url.pathname.startsWith('/teams/')
+  ?html({fixtures:{allFixtures:{fixtures:[row]}}}):html(game));
+ assert.match((await provider().resolve({...match,fotmob_match_id:null},()=>null)).issue,/FIXTURE_MISSING/);
+ assert.equal((await provider().resolve(match,()=>null,utc+15*86400000)).result.ft,ft);
+ game.header.status.cancelled=true;
+ const cancelled=await provider().resolve(match,()=>null,utc+15*86400000);
+ assert.equal(cancelled.result,null);
+ assert.equal(cancelled.timing.postponement_status,'CANCELLED');
+});

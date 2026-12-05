@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // Public-repository settlement publisher: no private Actions minutes or external PAT.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const {execFileSync}=require('node:child_process');
-const os=require('node:os');
+const {fotmobPublic}=require('../supabase/functions/ninety-settlement-compare-v1/fotmob-public.ts');
 const {lotterySources}=require('../supabase/functions/ninety-settlement-compare-v1/lottery-results.ts');
 const {sevenmResults,sevenmIdentity,SEVENM_SOURCE}=require('../supabase/functions/ninety-settlement-compare-v1/sevenm-results.ts');
 const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
@@ -135,25 +134,19 @@ function validateResults(day, matches, results) {
  }
  return blocked;
 }
-function recoverFixtures(day, numbers) {
- if(!numbers.length)return [];
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'90scale-results-'));
- const file=path.join(dir,'receipt.json');
- try{
-  const results=[];
-  for(let offset=0;offset<numbers.length;offset+=8){
-   const batch=numbers.slice(offset,offset+8);
-   execFileSync('python3',['-m','engine4.github_result_recovery',day,batch.join(','),file],
-    {cwd:root,timeout:65000});
-   const receipt=JSON.parse(fs.readFileSync(file,'utf8'));
-   if(receipt.sale_day!==day || receipt.results.length!==batch.length ||
-      !batch.every((no,i)=>receipt.results[i].match_no===no))throw Error('Unexpected recovery receipt '+day);
-   results.push(...receipt.results);
-  }
-  return results;
- }finally{
-  fs.rmSync(dir,{recursive:true,force:true});
+async function recoverFixtures(day, numbers, matches, now) {
+ const provider=fotmobPublic(process.env.SETTLEMENT_FOTMOB_ENABLED==='true');
+ const rows=[];
+ for(const no of numbers){
+  const match=matches.find(item=>item.match_no===no);
+  const {result,issue,timing}=await provider.resolve(match,()=>null,now);
+  rows.push(result?{...result,match_no:no,status:'VERIFIED',independent_verified:true,
+   fotmob_home_team_id:result.fixture_identity.fotmob_home_team_id,
+   fotmob_away_team_id:result.fixture_identity.fotmob_away_team_id,
+   fixture:{source_id:match.source_id,home:match.home,away:match.away,kickoff:match.kickoff},
+   calculated_at:new Date(now).toISOString()}:{match_no:no,status:'PENDING',reason:issue,fixture_timing:timing});
  }
+ return rows;
 }
 async function main({saleDays=dates, fetchResults=fetch, source='supabase_independent',
  recoverPending=false, recover=recoverFixtures, resolveLottery, onlyMatches, now=Date.now()}={}){
@@ -229,10 +222,10 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
      }else if(status) deferred.push({sale_day:day,match_no:match.match_no,status});
      else if(!staged) remaining.push(match.match_no);
     }
-    for(const row of recover(day,remaining)){
+    for(const row of await recover(day,remaining,overdue,now)){
      if(row.status==='VERIFIED' && row.independent_verified===true)
       audit.results.push({...row,source:'github_fotmob_independent'});
-     else recoveryReasons.set(row.match_no,row.reason);
+     else recoveryReasons.set(row.match_no,row);
     }
    }catch(error){
     recoveryErrors.push({sale_day:day,matches:overdue.map(m=>m.match_no),error:error.message});
@@ -255,6 +248,12 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
    m.settlement=settlement;
    m.result_verification={status:'VERIFIED',checked_at:x.calculated_at,source:x.source||source};
    if(x.source===SEVENM_SOURCE)m.result_verification.sevenm_match_id=x.fixture_identity.sevenm_match_id;
+   const timing=x.fixture_identity;
+   if(timing?.verification_method==='fotmob_public_pages'){
+    const {original_kickoff,actual_kickoff,postponement_status,source_url}=timing;
+    Object.assign(m.result_verification,{original_kickoff,actual_kickoff,postponement_status,source_url,
+     fotmob_match_id:x.fotmob_match_id});
+   }
    updated++;
   }
   for(const x of audit.results){
@@ -270,8 +269,8 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
    const status=deferred.find(row=>row.sale_day===day&&row.match_no===no)?.status;
    if(status==='POSTPONED'||status==='OFFICIAL_CANCELLED')continue;
    const reason=blocked.has(String(no))?'VERIFICATION_CONFLICT':
-    status||recoveryReasons.get(no)||'NO_SETTLEMENT_AFTER_RECOVERY';
-   pending.push({sale_day:day,match_no:no,reason});
+    status||recoveryReasons.get(no)?.reason||'NO_SETTLEMENT_AFTER_RECOVERY';
+   pending.push({sale_day:day,match_no:no,reason,fixture_timing:recoveryReasons.get(no)?.fixture_timing});
   }
   if(updated){
    refreshMetrics(doc);
