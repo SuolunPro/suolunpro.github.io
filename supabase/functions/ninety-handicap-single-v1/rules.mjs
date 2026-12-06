@@ -46,10 +46,12 @@ export function settlement(row, match) {
   const result = match?.settlement;
   const verified = stamp(result?.verified_at);
   const kickoff = stamp(match?.kickoff);
-  if (!match || match.home !== row.home || match.away !== row.away ||
+  if (!match || match.match_no !== row.match_no || match.handicap_conflict ||
+      (match.handicap != null && match.handicap !== row.handicap) || match.home !== row.home || match.away !== row.away ||
       String(match.source_id) !== row.source_id || /PENDING|CONFLICT/i.test(match.identity_status ?? '') ||
       match.result_verification?.status !== 'VERIFIED' || result?.scope !== '90min_regular_ft' ||
-      !/^\d{1,2}:\d{1,2}$/.test(result.ft) ||
+      !/^\d{1,2}:\d{1,2}$/.test(result.ft) || !/^\d{1,2}:\d{1,2}$/.test(result.ht) ||
+      result.ht.split(':').some((goals, i) => Number(goals) > Number(result.ft.split(':')[i])) ||
       !(verified > kickoff && verified > stamp(row.kickoff))) return null;
-  return {ft:result.ft, verified_at:iso(verified)};
+  return {ht:result.ht, ft:result.ft, verified_at:iso(verified)};
 }

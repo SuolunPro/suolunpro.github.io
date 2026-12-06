@@ -11,7 +11,7 @@ const reply=(body:unknown,status=200)=>Response.json(body,{status,headers});
 const options={auth:{persistSession:false,autoRefreshToken:false}};
 const issuer='https://token.actions.githubusercontent.com';
 const githubKeys=createRemoteJWKSet(new URL(issuer+'/.well-known/jwks'));
-async function forecastPublisher(req:Request) {
+async function workflowAuthorized(req:Request, workflow:string) {
   const token=/^Bearer ([^\s]+)$/i.exec(req.headers.get('Authorization')??'')?.[1];
   if(!token)return false;
   try{
@@ -19,7 +19,7 @@ async function forecastPublisher(req:Request) {
       algorithms:['RS256'],maxTokenAge:'5 minutes'});
     return payload.repository_id==='1377071077' && payload.repository_owner_id==='331251693' &&
       payload.ref==='refs/heads/main' &&
-      payload.workflow_ref==='SuolunPro/suolunpro.github.io/.github/workflows/build-engine4.yml@refs/heads/main';
+      payload.workflow_ref===`SuolunPro/suolunpro.github.io/.github/workflows/${workflow}@refs/heads/main`;
   }catch{return false;}
 }
 async function json(url:string) {
@@ -42,7 +42,7 @@ async function sync(db:any) {
     if(at<start||at<cursor||at>now)continue;
     groups.set(at,[...(groups.get(at)??[]),'history/'+name]);
   }
-  let inserted=0, processed=0, settled=0;
+  let inserted=0, processed=0;
   for(const [at,paths] of [...groups].sort((a,b)=>a[0]-b[0]).slice(0,24)){
     const docs=await Promise.all(paths.sort().map(async path=>({path,doc:await json(raw+path)})));
     const rows=new Map();
@@ -67,36 +67,46 @@ async function sync(db:any) {
     if(checkpoint.error)throw checkpoint.error;
     processed+=paths.length;
   }
-  const overdue=await db.from(table).select('sale_day').is('ft',null).lt('kickoff',iso(now-7200000)).order('kickoff');
-  if(overdue.error)throw overdue.error;
-  const days=[...new Set<string>(overdue.data.map((row:any)=>row.sale_day))];
-  // Rotate older unresolved sale days while always polling recently active days.
-  const recent=days.filter(day=>day>=bjtDay(now-3*86400000));
-  const older=days.filter(day=>!recent.includes(day));
-  const offset=Math.floor(now/600000)*3;
-  const scheduled=[...recent,...older.slice(0,Math.min(older.length,3)).map((_,i)=>older[(offset+i)%older.length])];
-  const errors=[];
-  for(const day of scheduled){
-    try{
-      const doc=await json(raw+'sales/'+day+'.json');
-      if(doc.sale_day!==day||!Array.isArray(doc.matches))throw Error('INVALID_SETTLEMENT_ARCHIVE');
-      const pending=await db.from(table).select('sale_day,match_no,source_id,home,away,kickoff').eq('sale_day',day).is('ft',null);
-      if(pending.error)throw pending.error;
-      for(const row of pending.data){
-        const matches=doc.matches.filter((m:any)=>m.match_no===row.match_no);
-        if(matches.length!==1)continue;
-        const proof=settlement(row,matches[0]);
-        if(!proof)continue;
-        const saved=await db.from(table).update(proof).eq('sale_day',day).eq('match_no',row.match_no).is('ft',null).select('match_no');
-        if(saved.error)throw saved.error;
-        settled+=saved.data.length;
-      }
-    }catch{errors.push(day);}
-  }
-  const receipt={ok:errors.length===0,processed,inserted,settled,unresolved_days:days.length,source_errors:errors};
+  const receipt={ok:true,processed,inserted};
   const saved=await db.from(state).update({checked_at:iso(now),receipt}).eq('singleton',true);
   if(saved.error)throw saved.error;
   return receipt;
+}
+
+// Run from the shared settlement publisher after the archive commit is on main.
+async function settlePublished(db:any, revision:string) {
+  const rows=await db.from(table).select('sale_day,match_no,source_id,home,away,kickoff,handicap')
+    .is('ht',null).lt('kickoff',iso(Date.now())).order('sale_day').order('match_no');
+  if(rows.error)throw rows.error;
+  const byDay=new Map<string,any[]>();
+  for(const row of rows.data){
+    if(!byDay.has(row.sale_day))byDay.set(row.sale_day,[]);
+    byDay.get(row.sale_day)!.push(row);
+  }
+  const days=[...byDay];
+  const errors:string[]=[];
+  let settled=0;
+  for(let offset=0;offset<days.length;offset+=8){
+    await Promise.all(days.slice(offset,offset+8).map(async ([day,pending])=>{
+      try{
+        const doc=await json(raw.replace('/main/', '/'+revision+'/')+'sales/'+day+'.json');
+        if(doc.sale_day!==day||!Array.isArray(doc.matches))throw Error('INVALID_SETTLEMENT_ARCHIVE');
+        for(const row of pending){
+          const matches=doc.matches.filter((m:any)=>m.match_no===row.match_no);
+          const proof=matches.length===1?settlement(row,matches[0]):null;
+          if(!proof)continue;
+          const saved=await db.from(table).update(proof).eq('sale_day',day)
+            .eq('match_no',row.match_no).is('ht',null).select('match_no');
+          if(saved.error)throw saved.error;
+          settled+=saved.data.length;
+        }
+      }catch(error){
+        console.error('handicap_single_settlement',day,error);
+        errors.push(day);
+      }
+    }));
+  }
+  return {ok:errors.length===0,settled,source_errors:errors};
 }
 
 Deno.serve(async(req:Request)=>{
@@ -106,10 +116,17 @@ Deno.serve(async(req:Request)=>{
     const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const db=createClient(url,service,options).schema(schema);
     if(req.method==='POST'){
+      const revision=new URL(req.url).searchParams.get('settlement_revision');
+      if(revision!==null){
+        if(!/^[a-f0-9]{40}$/.test(revision))return reply({error:'INVALID_REVISION'},400);
+        if(!await workflowAuthorized(req,'supabase-settlement-publisher.yml'))return reply({error:'UNAUTHORIZED'},403);
+        const receipt=await settlePublished(db,revision);
+        return reply(receipt,receipt.ok?200:502);
+      }
       const collector=req.headers.get('x-ninety-collector-token');
       const allowed=collector
         ? await db.rpc('check_collector_token',{p_token:collector}).then(({data,error})=>!error&&data===true)
-        : await forecastPublisher(req);
+        : await workflowAuthorized(req,'build-engine4.yml');
       if(!allowed)return reply({error:'UNAUTHORIZED'},403);
       const receipt=await sync(db);
       return reply(receipt,receipt.ok?200:502);
@@ -119,7 +136,7 @@ Deno.serve(async(req:Request)=>{
     const day=new URL(req.url).searchParams.get('sale_day')??bjtDay(Date.now());
     if(!datePattern.test(day)||!Number.isFinite(Date.parse(day))||iso(Date.parse(day)).slice(0,10)!==day)
       return reply({error:'INVALID_SALE_DAY'},400);
-    const records=db.from(table).select('sale_day,match_no,home,away,league,kickoff,handicap,sp,direction,ft,hit,cohort')
+    const records=db.from(table).select('sale_day,match_no,source_id,home,away,league,kickoff,handicap,sp,direction,ht,ft,hit,cohort')
       .eq('sale_day',day).order('match_no');
     const summaries=['historical','prospective'].map(async cohort=>{
       const found=await Promise.all([true,false].map(hit=>db.from(table).select('match_no',{count:'exact',head:true})

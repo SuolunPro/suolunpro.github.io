@@ -1347,6 +1347,11 @@
       return response.json();
     }
 
+    function handicapSingleActual(row){
+      const [home,away]=row.ft.split(':').map(Number);
+      const margin=home+row.handicap-away;
+      return margin>0?'让胜':margin<0?'让负':'让平';
+    }
     async function renderHandicapSingle(){
       $('hit-rate-label').textContent='当日单选命中率';
       const day=report.sale_day,sequence=++handicapAdminRequest;
@@ -1364,10 +1369,20 @@
       try{
         const data=await handicapPreviewData(day);
         if(!current())return;
-        const {records}=data;
+        const dailyFixtures=new Map(report.matches.map(match=>[String(match.match_no),match]));
+        const records=data.records.map(row=>{
+          const match=dailyFixtures.get(String(row.match_no));
+          const result=match?.settlement;
+          if(String(match?.source_id)!==row.source_id||match?.home!==row.home||match?.away!==row.away||
+             match?.handicap_conflict||(match?.handicap!=null&&match.handicap!==row.handicap)||
+             /PENDING|CONFLICT/i.test(match?.identity_status??'')||
+             match?.result_verification?.status!=='VERIFIED'||result?.scope!=='90min_regular_ft'||
+             !/^\d{1,2}:\d{1,2}$/.test(result.ft)||!/^\d{1,2}:\d{1,2}$/.test(result.ht))return row;
+          const settled={...row,ht:result.ht,ft:result.ft};
+          return {...settled,hit:handicapSingleActual(settled)===row.direction};
+        });
         const hits=records.filter(row=>row.hit===true).length;
         const evaluated=hits+records.filter(row=>row.hit===false).length;
-        const dailyFixtures=new Map(report.matches.map(match=>[String(match.match_no),match]));
         $('section-title').textContent='让球单选 · '+records.length+'场';
         $('pool-count').textContent='当日入选 '+records.length+' 场';
         $('hit-rate').textContent=evaluated?(100*hits/evaluated).toFixed(2)+'%':'—';
@@ -1382,12 +1397,12 @@
           fixture(card,{...row,
             fotmob_home_team_id:sameFixture?match.fotmob_home_team_id:null,
             fotmob_away_team_id:sameFixture?match.fotmob_away_team_id:null,
-            kickoff:stamp(row.kickoff),settlement:row.ft?{ft:row.ft}:null
+            kickoff:stamp(row.kickoff),settlement:row.ft?{ft:row.ft,ht:row.ht}:null
           });
           const grid=el('div','triplet');
           for(const [caption,value] of [
             ['官方让球',row.handicap>0?'+'+row.handicap:row.handicap],
-            ['单选方向',row.direction],['SP',row.sp],['全场比分',row.ft||'—']
+            ['单选方向',row.direction],['SP',row.sp],['实际让球结果',row.ft?handicapSingleActual(row):'—']
           ]){
             const item=el('div','datum');item.append(el('span','',caption),el('b','',value));grid.append(item);
           }

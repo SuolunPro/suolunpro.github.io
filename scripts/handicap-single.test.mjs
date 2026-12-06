@@ -37,10 +37,11 @@ test('A alone, invalid identity, stale or future SP and late snapshots produce n
 test('settlement requires verified regulation time and exact fixture identity',()=>{
   const m=fixture(),row=prediction(day,m,'test',pub);
   m.kickoff='2026-12-08 01:00';
-  m.settlement={ft:'1:1',scope:'90min_regular_ft',verified_at:'2026-12-07T19:30:00Z'};
+  m.settlement={ht:'0:0',ft:'1:1',scope:'90min_regular_ft',verified_at:'2026-12-07T19:30:00Z'};
   m.result_verification={status:'VERIFIED'};
-  assert.deepEqual(settlement(row,m),{ft:'1:1',verified_at:'2026-12-07T19:30:00.000Z'});
-  for(const patch of [{source_id:'other'},{result_verification:{status:'PENDING'}},
+  assert.deepEqual(settlement(row,m),{ht:'0:0',ft:'1:1',verified_at:'2026-12-07T19:30:00.000Z'});
+  for(const patch of [{source_id:'other'},{handicap:1},{match_no:'013'},
+      {settlement:{...m.settlement,ht:'2:0'}},{result_verification:{status:'PENDING'}},
       {settlement:{...m.settlement,scope:'120min'}},{settlement:{...m.settlement,ft:'bad'}}]){
     assert.equal(settlement(row,{...m,...patch}),null);
   }
