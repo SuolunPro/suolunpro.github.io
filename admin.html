@@ -52,7 +52,7 @@
 </div>
 <p class="statusline" id="updated">等待更新…</p>
 <button id="refresh">刷新统计</button><button id="logout">退出</button>
-</section><p><a href="./review.html">前往邀请审核后台</a>　·　<a href="./">返回九十刻度客户端</a></p></div><script>"use strict";
+</section><p><a href="./review.html">前往邀请审核后台</a>　·　<a href="./?module=handicap-single">进入让球单选</a>　·　<a href="./">返回九十刻度客户端</a></p></div><script>"use strict";
 const base="https://ttydbcejxqxdkcfoizkj.supabase.co";
 const key="sb_publishable_n5thZ1g6h93ronyzPfqhsg_N_lFaoSa";
 const siteKey="0x4AAAAAAFBKndRZlD2qH4Km";
@@ -144,8 +144,12 @@ $("toggleResetPassword").onclick=()=>{
  $("toggleResetPassword").textContent=show?"隐藏密码":"显示密码";
 };
 $("resetUserPassword").onclick=resetUserPassword;
-async function showDashboard(accessToken){
+async function showDashboard(accessToken,openModule=false){
  token=accessToken;await refresh();
+ try{sessionStorage.setItem('ninety_admin_handicap_session',accessToken)}catch{}
+ if(openModule&&new URLSearchParams(location.search).get('module')==='handicap-single'){
+  location.replace('./?module=handicap-single');return;
+ }
  $("password").value="";$("login").hidden=true;$("dashboard").hidden=false;$("msg").textContent="";
 }
 $("signIn").onclick=async()=>{
@@ -159,7 +163,7 @@ $("signIn").onclick=async()=>{
    cache:"no-store",signal:AbortSignal.timeout(12000)});
   const d=await r.json();
   if(!r.ok||!d.access_token)throw Error(d.msg||d.error_description||d.message||"登录未完成");
-  await showDashboard(d.access_token);
+  await showDashboard(d.access_token,true);
  }catch(e){token=null;$("msg").textContent=showError(e.message)}
  finally{btn.disabled=false}
 };
@@ -315,6 +319,7 @@ async function loadDualShadow(){
 $("dualShadowLoad").onclick=loadDualShadow;
 $("refresh").onclick=async()=>{try{await refresh()}catch(e){alert(e.message)}};
 $("logout").onclick=()=>{
+ try{sessionStorage.removeItem('ninety_admin_handicap_session')}catch{}
  token=null;$("dashboard").hidden=true;$("login").hidden=false;$("resetPassword").value="";$("resetPassword2").value="";$("resetMsg").textContent="";$("gptUnifiedList").hidden=true;$("gptUnifiedList").replaceChildren();$("msg").textContent="已退出当前管理员统计页面";
 };
 (async()=>{

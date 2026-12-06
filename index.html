@@ -419,6 +419,7 @@
       $('v4-account').title=me.email+' · 有效期至 '+new Date(me.expires_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'});
       await loadDays().catch(error=>console.warn('历史日期加载失败，保留页面已有日期',error));
       load();
+      if(new URLSearchParams(location.search).get('module')==='handicap-single'&&canSeeAdminModules())openHandicapAdmin();
     }
     $('vip-register-toggle').addEventListener('click',()=>{
       const panel=$('vip-register-info'),opening=panel.hidden;
@@ -522,7 +523,7 @@
         if(key==='让球单选'&&(!admin||!handicapAdminToken))continue;
         const button=el('button','model'+(key===active?' active':''),name);button.type='button';button.setAttribute('aria-current',key===active?'page':'false');button.onclick=()=>{active=key;navigation();render()};root.append(button)}
       if(admin&&!handicapAdminToken){
-        const login=el('button','model','管理员验证');login.type='button';login.onclick=showHandicapAdminLogin;
+        const login=el('button','model','让球单选');login.type='button';login.onclick=openHandicapAdmin;
         root.append(login);
       }
     }
@@ -1339,7 +1340,6 @@
     }
     const canSeeAdminModules=()=>vipMember?.email?.toLowerCase()==='877229723@qq.com' && parseExpiry(vipMember.expires_at).getTime()>Date.now();
     const handicapAdminDataUrl='https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-handicap-single-v1';
-    const handicapAdminAuthUrl='https://zssourkgabcxibggwhqm.supabase.co/auth/v1/token?grant_type=password';
     const handicapAdminKey='sb_publishable_94kSLoSqua2oF4T0C-qBmA_t3jlZ4h7';
     let handicapAdminToken=null,handicapAdminRequest=0;
 
@@ -1351,36 +1351,27 @@
       return response.json();
     }
 
-    function showHandicapAdminLogin(){
+    async function openHandicapAdmin(){
       if(!canSeeAdminModules())return;
-      const dialog=el('dialog','card'),form=el('form','analysis');
-      const label=el('label','datum','管理员密码'),password=el('input'),message=el('p','v4-verdict');
-      password.type='password';password.autocomplete='current-password';password.required=true;label.append(password);
-      const submit=el('button','model','验证'),cancel=el('button','model','取消');
-      cancel.type='button';cancel.onclick=()=>dialog.close();
-      form.append(label,submit,cancel,message);dialog.append(form);
-      dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-      form.onsubmit=async event=>{
-        event.preventDefault();
-        if(!canSeeAdminModules())return dialog.close();
-        const member=vipMember;
-        submit.disabled=true;
+      const member=vipMember;
+      const tokens=[];
+      for(const storage of [sessionStorage,localStorage]){
         try{
-          const res=await fetch(handicapAdminAuthUrl,{
-            method:'POST',headers:{apikey:handicapAdminKey,'Content-Type':'application/json'},
-            body:JSON.stringify({email:member.email,password:password.value}),cache:'no-store',signal:AbortSignal.timeout(10000)
-          });
-          password.value='';
-          if(!res.ok)throw Error('LOGIN');
-          const session=await res.json();
-          if(!session.access_token)throw Error('LOGIN');
-          await handicapAdminData(session.access_token,selectedDay||saleDateFormat.format(new Date()));
-          if(!dialog.open||vipMember!==member||!canSeeAdminModules())return;
-          handicapAdminToken=session.access_token;dialog.close();active='让球单选';navigation();render();
-        }catch{message.textContent='管理员验证未通过，请检查管理员账号权限后重试。'}
-        finally{password.value='';submit.disabled=false}
-      };
-      document.body.append(dialog);dialog.showModal();
+          const token=storage.getItem('ninety_admin_handicap_session')||
+            JSON.parse(storage.getItem('soren_auth_v2')||'null')?.access_token;
+          if(token&&!tokens.includes(token))tokens.push(token);
+        }catch{}
+      }
+      for(const token of tokens){
+        try{
+          await handicapAdminData(token,selectedDay||saleDateFormat.format(new Date()));
+          if(vipMember!==member||!canSeeAdminModules())return;
+          handicapAdminToken=token;active='让球单选';navigation();render();return;
+        }catch(error){
+          if(![401,403].includes(error.status))return;
+        }
+      }
+      if(vipMember===member&&canSeeAdminModules())location.assign('./admin.html?module=handicap-single');
     }
 
     async function renderHandicapSingle(){
