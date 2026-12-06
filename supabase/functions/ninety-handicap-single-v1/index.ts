@@ -1,3 +1,4 @@
+import {createRemoteJWKSet, jwtVerify} from 'npm:jose@6.1.3';
 import {createClient} from 'npm:@supabase/supabase-js@2.95.0';
 import {archivePattern,archiveTime,bjtDay,datePattern,iso,prediction,settlement,start,stamp} from './rules.mjs';
 
@@ -8,6 +9,19 @@ const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Header
   'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Cache-Control':'no-store','Vary':'Origin'};
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers});
 const options={auth:{persistSession:false,autoRefreshToken:false}};
+const issuer='https://token.actions.githubusercontent.com';
+const githubKeys=createRemoteJWKSet(new URL(issuer+'/.well-known/jwks'));
+async function forecastPublisher(req:Request) {
+  const token=/^Bearer ([^\s]+)$/i.exec(req.headers.get('Authorization')??'')?.[1];
+  if(!token)return false;
+  try{
+    const {payload}=await jwtVerify(token,githubKeys,{issuer,audience:'90scale-handicap-single-v1',
+      algorithms:['RS256'],maxTokenAge:'5 minutes'});
+    return payload.repository_id==='1377071077' && payload.repository_owner_id==='331251693' &&
+      payload.ref==='refs/heads/main' &&
+      payload.workflow_ref==='SuolunPro/suolunpro.github.io/.github/workflows/build-engine4.yml@refs/heads/main';
+  }catch{return false;}
+}
 async function json(url:string) {
   const res=await fetch(url,{signal:AbortSignal.timeout(10000),headers:{'User-Agent':'90Scale-handicap-single-v1'}});
   if (!res.ok) throw new Error('SOURCE_HTTP_'+res.status);
@@ -92,8 +106,11 @@ Deno.serve(async(req:Request)=>{
     const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const db=createClient(url,service,options).schema(schema);
     if(req.method==='POST'){
-      const check=await db.rpc('check_collector_token',{p_token:req.headers.get('x-ninety-collector-token')??''});
-      if(check.error||check.data!==true)return reply({error:'UNAUTHORIZED'},403);
+      const collector=req.headers.get('x-ninety-collector-token');
+      const allowed=collector
+        ? await db.rpc('check_collector_token',{p_token:collector}).then(({data,error})=>!error&&data===true)
+        : await forecastPublisher(req);
+      if(!allowed)return reply({error:'UNAUTHORIZED'},403);
       const receipt=await sync(db);
       return reply(receipt,receipt.ok?200:502);
     }

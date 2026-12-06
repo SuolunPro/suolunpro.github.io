@@ -46,6 +46,8 @@ jobs:
       actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -270,3 +272,23 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.chromium-cache.outputs.cache-primary-key }}
+
+  sync-handicap-single:
+    needs: predict
+    if: needs.predict.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      id-token: write
+    steps:
+      - name: Synchronize the administrator handicap single module
+        shell: bash
+        run: |
+          set -euo pipefail
+          token=$(curl --silent --show-error --fail --max-time 10 \
+            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=90scale-handicap-single-v1" | jq -er .value)
+          echo "::add-mask::$token"
+          curl --silent --show-error --fail --max-time 115 --output /dev/null \
+            --request POST --header "Authorization: Bearer $token" \
+            'https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-handicap-single-v1'
