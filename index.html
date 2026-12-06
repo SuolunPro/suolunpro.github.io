@@ -1348,6 +1348,7 @@
     }
 
     async function renderHandicapSingle(){
+      $('hit-rate-label').textContent='当日单选命中率';
       const day=report.sale_day,sequence=++handicapAdminRequest;
       const current=()=>sequence===handicapAdminRequest&&active==='让球单选'&&report?.sale_day===day
         &&canSeeAdminModules();
