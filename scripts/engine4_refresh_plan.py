@@ -97,6 +97,16 @@ def run_gate(public_data, requested_slot, origin):
             for doc in docs
         )
     )
+    if numbers and os.getenv("ENGINE4_COLD_WARNING_MODE") == "high_precision_v1_1":
+        # The first enabled run needs fresh pre-match evidence from the new
+        # evaluator even if an earlier legacy forecast satisfied this slot.
+        model = "HIGH_PRECISION_UPSET_V1_1"
+        cutover_pending = any(not any(
+            str(row.get("match_no")) in numbers
+            and ((row.get("prediction") or {}).get("modules") or {}).get("冷门预警", {}).get("model") == model
+            for row in doc.get("matches", [])
+        ) for doc in docs)
+        due = due or cutover_pending
     Path("/tmp/live-sale.json").write_text(json.dumps(qualified))
     # A regular refresh must include every eligible fixture. Only the separate
     # SP and Betfair repair entry points may narrow the calculation.
