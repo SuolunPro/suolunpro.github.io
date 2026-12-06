@@ -59,7 +59,7 @@ def metrics(matches):
             if name == "今日优选":
                 return entry.get("selection") is not None
             if name == "冷门预警":
-                return entry.get("triggered") is True and entry.get("direction") in ("主队不胜", "主队不败")
+                return entry.get("triggered") is True and entry.get("direction") in ("主队不胜", "主队不败", "分胜负")
             return (m.get("prediction") or {}).get("status") == "PREDICTED" and bool(entry.get("top2") or entry.get("top3") or entry.get("top4"))
         predicted = sum(has_selection(m) for m in matches)
         outcomes = [(m.get("settlement") or {}).get("module_results", {}).get(name, {}).get("status") for m in matches]

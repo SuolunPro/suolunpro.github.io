@@ -49,7 +49,7 @@ function rankedHit(m, name, count, ft, correct) {
 function withoutResult(m,manual) {
   const pre={...m,settlement:undefined,result_verification:undefined};
   const warning=pre.prediction.modules?.['冷门预警'];
-  const formal=warning?.status==='TRIGGERED' && warning.triggered===true && ['主队不胜','主队不败'].includes(warning.direction);
+  const formal=warning?.status==='TRIGGERED' && warning.triggered===true && ['主队不胜','主队不败','分胜负'].includes(warning.direction);
   if (formal) delete pre.manual_cold_warning;
   else {
     const row=manual?.warnings?.find(w=>fixtureNo(w)===fixtureNo(m) && String(w.source_id)===String(m.source_id)

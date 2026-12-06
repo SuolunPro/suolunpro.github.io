@@ -6,6 +6,7 @@ on:
       - 'scripts/publish_engine4_forecast.py'
       - 'scripts/engine4_refresh_plan.py'
       - 'engine4/market_bridge.py'
+      - 'data/engine4/cold-warning-v1-1.json'
       - 'scripts/aggregate_engine4_inventory.py'
       - '.github/workflows/build-engine4.yml'
   repository_dispatch:
@@ -110,6 +111,13 @@ jobs:
         run: |
           set -euo pipefail
           ruby -ryaml -rjson - <<'RUBY'
+          config_path = '../website/data/engine4/cold-warning-v1-1.json'
+          if File.file?(config_path)
+            cold = JSON.parse(File.read(config_path))
+            ENV['ENGINE4_COLD_WARNING_MODE'] = cold.fetch('mode')
+            ENV['ENGINE4_LEGACY_COLD_SHADOW'] = cold.fetch('legacyShadow') ? '1' : '0'
+            ENV['ENGINE4_LEGACY_COLD_SHADOW_EXCLUDE'] = cold.fetch('legacyShadowExclude').join(',')
+          end
           steps = YAML.load_file('.github/workflows/engine4.yml').fetch('jobs').fetch('update').fetch('steps')
           run = lambda do |prefix|
             hits = steps.select { |s| s.fetch('name', '').start_with?(prefix) }

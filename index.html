@@ -531,7 +531,7 @@
     function greenPrediction(match){
       const prediction=match.prediction;
       const warning=prediction?.modules?.['冷门预警'];
-      if(prediction?.status!=='PREDICTED'||warning?.status!=='NOT_TRIGGERED'||
+      if(prediction?.status!=='PREDICTED'||prediction.cold_cycle_featured_excluded===true||warning?.status!=='NOT_TRIGGERED'||
          warning.triggered===true||match.manual_cold_warning)return null;
       const kickoff=Date.parse(String(match.kickoff||'').replace(' ','T')+'+08:00');
       if(!(Date.parse(match.predicted_at)<kickoff))return null;
@@ -548,7 +548,7 @@
       const original=greenPrediction(match);
       if(original)return original;
       const warning=match.prediction?.modules?.['冷门预警'];
-      if(warning?.status!=='NOT_TRIGGERED'||warning.triggered===true||match.manual_cold_warning)return null;
+      if(match.prediction?.cold_cycle_featured_excluded===true||warning?.status!=='NOT_TRIGGERED'||warning.triggered===true||match.manual_cold_warning)return null;
       return homeMarketConsensus(match)?{homeSide:true,marketHomeSupplement:true}:null;
     }
     function homeMarketConsensus(match){
@@ -615,7 +615,7 @@
       const formalA=formalWarning&&warning.channels?.includes('A');
       const marketWatch=warning?.status==='WATCH'&&warning.h1_only_watch!==true;
       if((marketWatch||formalWarning)&&homeMarketConsensus(match)){
-        const conflicts=saleDay>=HIGH_ODDS_WARNING_GUARD_START&&formalWarning&&warning.direction==='主队不胜';
+        const conflicts=saleDay>=HIGH_ODDS_WARNING_GUARD_START&&formalWarning&&['主队不胜','分胜负'].includes(warning.direction);
         if(!conflicts){
           picks.push({play:'胜平负',label:'胜平负',directions:['胜','平'],sp:match.spf.slice(0,2)});
           return picks;
@@ -818,7 +818,7 @@
       return !withdrawn&&!blockedRegular&&['SELECTED','HISTORICAL_COHORT'].includes(m.single_pick?.status);
     }
     function isFormalColdWarning(warning){
-      return warning?.status==='TRIGGERED'&&warning.triggered===true&&['主队不败','主队不胜'].includes(warning.direction);
+      return warning?.status==='TRIGGERED'&&warning.triggered===true&&['主队不败','主队不胜','分胜负'].includes(warning.direction);
     }
     function isPublishedColdWarning(match){
       return !!match.manual_cold_warning||isFormalColdWarning(match.prediction?.modules?.['冷门预警']);
@@ -923,9 +923,9 @@
           const actual=m.settlement?.module_results?.['胜平负']?.actual||result?.actual;
           const settled=verified&&['胜','平','负'].includes(actual);
           if(!settled)continue;
-          if(!['主队不胜','主队不败'].includes(direction))continue;
+          if(!['主队不胜','主队不败','分胜负'].includes(direction))continue;
           total++;
-          if(direction==='主队不胜'?actual!=='胜':actual!=='负')hit++;
+          if(actual!==({'主队不胜':'胜','主队不败':'负','分胜负':'平'}[direction]))hit++;
         }
         $('hit-rate-label').textContent='当日冷门预警命中率';
         $('hit-rate').textContent=total?(100*hit/total).toFixed(1)+'%':'—';
@@ -1176,7 +1176,7 @@
       const conflict=match.prediction?.source_status?.market_direction_conflict===true||
         match.prediction?.market_direction_conflict===true;
       const cold=warning.status==='TRIGGERED'&&warning.triggered===true&&
-        ['主队不胜','主队不败'].includes(warning.direction);
+        ['主队不胜','主队不败','分胜负'].includes(warning.direction);
       if(highDraw||conflict||cold){
         const hints=[];
         if(highDraw)hints.push('高平风险：平局概率'+(draw*100).toFixed(1)+'%，官方让球-1');
@@ -1243,9 +1243,9 @@
         }
         const direction=match.manual_cold_warning?.direction||data.direction;
         const actual=match.settlement?.module_results?.['胜平负']?.actual||match.settlement?.module_results?.['冷门预警']?.actual;
-        const settled=match.result_verification?.status==='VERIFIED'&&['胜','平','负'].includes(actual)&&['主队不胜','主队不败'].includes(direction);
+        const settled=match.result_verification?.status==='VERIFIED'&&['胜','平','负'].includes(actual)&&['主队不胜','主队不败','分胜负'].includes(direction);
         if(settled){
-          const hit=direction==='主队不胜'?actual!=='胜':actual!=='负';
+          const hit=actual!==({'主队不胜':'胜','主队不败':'负','分胜负':'平'}[direction]);
           const verdict=el('div','v4-verdict'+(hit?' hit':' miss'));
           verdict.append(el('b','',hit?'评测成功':'评测失败'));
           analysis.append(verdict);
@@ -1648,7 +1648,7 @@
       const first=(a,v)=>a?.length?a[0]===v:null,inc=(a,v,n)=>a&&a.length>=n?a.slice(0,n).includes(v):null;
       const total=ft[0]+ft[1],goals=total>=7?'7+':total;
       const selection=mod['今日优选']?.selection,sel=Array.isArray(selection)?selection:selection==null?[]:[selection];
-      const cold=mod['冷门预警']||{},coldActual=cold.direction==='主队不胜'?sp!=='胜':cold.direction==='主队不败'?sp!=='负':null;
+      const cold=mod['冷门预警']||{},coldActual=cold.direction==='主队不胜'?sp!=='胜':cold.direction==='主队不败'?sp!=='负':cold.direction==='分胜负'?sp!=='平':null;
       const pick=m.single_pick||{};
       const pickActual=pick.play==='让球'?(Number.isInteger(pick.handicap)&&pick.handicap===m.handicap?rq:null):sp;
       const hits={'胜平负Top1':mod['胜平负']?.top1==null?null:mod['胜平负'].top1===sp,'胜平负Top2':inc(t2,sp,2),'让球Top1':rq?first(hand,rq):null,'让球Top2':rq?inc(hand,rq,2):null,'比分Top1':first(sc3,score),'比分Top3':inc(sc3,score,3),'比分Top4':inc(sc4,score,4),'总进球Top1':first(g3,goals),'总进球Top3':inc(g3,goals,3),'半全场Top1':first(half,hs),'半全场Top3':inc(half,hs,3),'今日优选Top1':sel.length?sel[0]===sp:null,'今日优选Top2':sel.length>=2?sel.slice(0,2).includes(sp):null,'冷门预警':cold.triggered===true?coldActual:null,'单选精选':['SELECTED','HISTORICAL_COHORT'].includes(pick.status)&&pickActual!=null?pick.direction===pickActual:null};
@@ -1716,7 +1716,7 @@
           const match=data.matches.find(m=>String(m.match_no).padStart(3,'0')===String(item.match_no).padStart(3,'0')&&String(m.source_id)===String(item.source_id));
           // Formal model warning takes precedence over an earlier manual review overlay.
           const formal=match?.prediction?.modules?.['冷门预警'];
-          if(match&&formal?.status==='TRIGGERED'&&formal.triggered===true&&['主队不胜','主队不败'].includes(formal.direction)){
+          if(match&&formal?.status==='TRIGGERED'&&formal.triggered===true&&['主队不胜','主队不败','分胜负'].includes(formal.direction)){
             delete match.manual_cold_warning;
             continue;
           }

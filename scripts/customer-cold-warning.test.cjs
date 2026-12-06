@@ -80,3 +80,26 @@ test('historical records count only formal model alerts and published manual war
   assert.equal(page.text('hit-count'), '2/2');
   assert.equal(page.text('pending'), 0);
 });
+
+test('a draw-opposition formal alert remains visible after a decisive verified result', () => {
+  const candidate = match('001', {status: 'TRIGGERED', triggered: true, direction: '分胜负'});
+  candidate.result_verification = {status: 'VERIFIED'};
+  candidate.settlement = {module_results: {'胜平负': {actual: '负'}}};
+  const {build} = require('./build-cold-prospective.cjs');
+  const at = '2026-12-06T04:30:00Z';
+  candidate.kickoff = '2026-12-06 19:00';
+  candidate.prediction.modules['胜平负'] = {top1: '平'};
+  Object.assign(candidate.prediction.modules['冷门预警'], {
+    model: 'HIGH_PRECISION_UPSET_V1_1',
+    evaluated_at: at,
+    channels: ['4822'],
+    channel_evidence: {'4822': {predicted_at: at}},
+  });
+  Object.assign(candidate.settlement, {
+    scope: '90min_regular_ft', ft: '0:1', verified_at: '2026-12-06T13:00:00Z',
+    hits: {'让球Top1': true},
+  });
+  const report = build([{sale_day: '2026-12-06', matches: [candidate]}], at);
+  assert.equal(report.current.stats['4822'].trueUpsets, 1);
+  assert.equal(report.current.stats.A.alerts, 0);
+});

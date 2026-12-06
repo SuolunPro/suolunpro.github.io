@@ -205,12 +205,22 @@ def preserve_market_and_warning(row, candidates, day, now):
                     row.pop(field, None)
             row["identity_retention"] = {"status": "LAST_VERIFIED", "predicted_at": identity["predicted_at"]}
 
+    precision_version = "HIGH_PRECISION_UPSET_V1_1"
+    precision = current.get("model") == precision_version
     prior_warning = None
     ever_triggered = current.get("triggered") is True or prediction.get("cold_cycle_featured_excluded") is True
     for old in matching:
         old_prediction = old.get("prediction") or {}
         warning = (old_prediction.get("modules") or {}).get("冷门预警") or {}
+        if precision and warning.get("model") != precision_version:
+            if warning.get("triggered") is not True or "A" not in warning.get("channels", []):
+                continue
+            warning = dict(warning, model=precision_version, channels=["A"],
+                           direction="主队不胜" if warning.get("funding_direction") == "客胜" else "主队不败")
         ever_triggered |= warning.get("triggered") is True or old_prediction.get("cold_cycle_featured_excluded") is True
+        if precision and current.get("triggered") is not True and warning.get("triggered") is True:
+            prior_warning = (old, warning)
+            break
         if (prior_warning is None and warning.get("status") in {"TRIGGERED", "NOT_TRIGGERED", "WATCH"}
                 and not old.get("market_retention")
                 and "冷门预警" not in (old.get("module_retention") or {})
@@ -222,14 +232,17 @@ def preserve_market_and_warning(row, candidates, day, now):
         coverage_lost = prior_warning and (
             not set(prior_warning[1].get("checked", ())) <= set(current.get("checked", ()))
             or not set(current.get("missing", ())) <= set(prior_warning[1].get("missing", ())))
-        insufficient = (not current or pending or failed or bool(coverage_lost)
+        insufficient = (not current
+                        or (precision and prior_warning and prior_warning[1].get("triggered") is True
+                            and current.get("triggered") is not True)
+                        or ((not precision or current.get("triggered") is not True) and (pending or failed or bool(coverage_lost)))
                         or current.get("status") in {"NOT_EVALUATED", "INSUFFICIENT_DATA"})
         if insufficient and prior_warning:
             old, warning = prior_warning
             modules["冷门预警"] = warning
             row.setdefault("module_retention", {})["冷门预警"] = {
                 "status": "RETAINED", "predicted_at": old["predicted_at"],
-                "captured_at": warning.get("market_captured_at") or old["market"].get("captured_at"),
+                "captured_at": warning.get("market_captured_at") or (old.get("market") or {}).get("captured_at"),
                 "latest_attempt_status": "NOT_EVALUATED"}
         elif insufficient:
             modules["冷门预警"] = dict(current, status="NOT_EVALUATED", triggered=False,

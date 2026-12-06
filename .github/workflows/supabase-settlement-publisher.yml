@@ -11,6 +11,7 @@ on:
       - 'supabase/functions/ninety-settlement-compare-v1/**'
       - 'scripts/publish-supabase-settlement.test.cjs'
       - 'scripts/build-rolling-hit-rates.cjs'
+      - 'scripts/build-cold-prospective.cjs'
       - 'data/engine4/rolling-hit-rates-frozen.json'
       - 'scripts/publish-github-recovery.cjs'
       - 'engine4/fotmob_results.py'
@@ -106,6 +107,13 @@ jobs:
               git add data/engine4/rolling-hit-rates.json
             else
               echo '::warning::Could not update rolling hit rates; continuing settlement publication'
+            fi
+            if node scripts/build-cold-prospective.cjs; then
+              if test -f data/engine4/cold-prospective-v1-1.json; then
+                git add data/engine4/cold-prospective-v1-1.json
+              fi
+            else
+              echo '::warning::Could not update cold prospective results; continuing settlement publication'
             fi
             node scripts/publish-supabase-settlement.cjs --finished-mirror
             if test -f data/engine4/verified-finished.json; then

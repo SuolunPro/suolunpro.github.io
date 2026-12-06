@@ -54,7 +54,7 @@ def mark(match, result, current):
     goals = "7+" if total >= 7 else total
     cold = modules.get("冷门预警") or {}
     risk = cold.get("direction")
-    cold_occurred = (spf != "胜" if risk == "主队不胜" else spf != "负" if risk == "主队不败" else None)
+    cold_occurred = None if risk not in {"主队不胜", "主队不败", "分胜负"} else spf != {"主队不胜": "胜", "主队不败": "负", "分胜负": "平"}[risk]
     selection = (modules.get("今日优选") or {}).get("selection")
     picks = selection if isinstance(selection, list) else [selection] if selection is not None else []
     daily_top1 = picks[0] == spf if picks else None
