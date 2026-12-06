@@ -370,7 +370,7 @@
     }
     function vipShowGate(message='',preserveRemembered=false){
       clearTimeout(vipExpiryTimer);vipExpiryTimer=null;
-      document.getElementById('tricoreAdminPanel')?.remove();handicapAdminToken=null;handicapAdminRequest++;vipCode='';vipMember=null;if(!preserveRemembered)forgetVipCode();
+      document.getElementById('tricoreAdminPanel')?.remove();handicapAdminRequest++;vipCode='';vipMember=null;if(!preserveRemembered)forgetVipCode();
       $('matches').replaceChildren();navigation();
       $('v4-app').hidden=true;$('vip-gate').hidden=false;$('vip-error').textContent=message;
     }
@@ -418,8 +418,8 @@
       }
       $('v4-account').title=me.email+' · 有效期至 '+new Date(me.expires_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'});
       await loadDays().catch(error=>console.warn('历史日期加载失败，保留页面已有日期',error));
+      if(new URLSearchParams(location.search).get('module')==='handicap-single'&&canSeeAdminModules()){active='让球单选';navigation()}
       load();
-      if(new URLSearchParams(location.search).get('module')==='handicap-single'&&canSeeAdminModules())openHandicapAdmin();
     }
     $('vip-register-toggle').addEventListener('click',()=>{
       const panel=$('vip-register-info'),opening=panel.hidden;
@@ -520,12 +520,9 @@
       $('margin-shortcut').hidden=!admin||active!=='让球';
       for(const [key,name] of modules){
         if(key==='分差研判'&&!admin)continue;
-        if(key==='让球单选'&&(!admin||!handicapAdminToken))continue;
+        if(key==='让球单选'&&!admin)continue;
         const button=el('button','model'+(key===active?' active':''),name);button.type='button';button.setAttribute('aria-current',key===active?'page':'false');button.onclick=()=>{active=key;navigation();render()};root.append(button)}
-      if(admin&&!handicapAdminToken){
-        const login=el('button','model','让球单选');login.type='button';login.onclick=openHandicapAdmin;
-        root.append(login);
-      }
+
     }
 
     $('margin-shortcut').onclick=()=>{
@@ -1340,44 +1337,20 @@
     }
     const canSeeAdminModules=()=>vipMember?.email?.toLowerCase()==='877229723@qq.com' && parseExpiry(vipMember.expires_at).getTime()>Date.now();
     const handicapAdminDataUrl='https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-handicap-single-v1';
-    const handicapAdminKey='sb_publishable_94kSLoSqua2oF4T0C-qBmA_t3jlZ4h7';
-    let handicapAdminToken=null,handicapAdminRequest=0;
+    let handicapAdminRequest=0;
 
-    async function handicapAdminData(token,day){
+    async function handicapPreviewData(day){
       const response=await fetch(handicapAdminDataUrl+'?sale_day='+encodeURIComponent(day),{
-        headers:{apikey:handicapAdminKey,Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(10000)
+        cache:'no-store',signal:AbortSignal.timeout(10000)
       });
-      if(!response.ok)throw Object.assign(Error('ADMIN_MODULE_REQUEST'),{status:response.status});
+      if(!response.ok)throw Error('HANDICAP_PREVIEW_UNAVAILABLE');
       return response.json();
     }
 
-    async function openHandicapAdmin(){
-      if(!canSeeAdminModules())return;
-      const member=vipMember;
-      const tokens=[];
-      for(const storage of [sessionStorage,localStorage]){
-        try{
-          const token=storage.getItem('ninety_admin_handicap_session')||
-            JSON.parse(storage.getItem('soren_auth_v2')||'null')?.access_token;
-          if(token&&!tokens.includes(token))tokens.push(token);
-        }catch{}
-      }
-      for(const token of tokens){
-        try{
-          await handicapAdminData(token,selectedDay||saleDateFormat.format(new Date()));
-          if(vipMember!==member||!canSeeAdminModules())return;
-          handicapAdminToken=token;active='让球单选';navigation();render();return;
-        }catch(error){
-          if(![401,403].includes(error.status))return;
-        }
-      }
-      if(vipMember===member&&canSeeAdminModules())location.assign('./admin.html?module=handicap-single');
-    }
-
     async function renderHandicapSingle(){
-      const day=report.sale_day,token=handicapAdminToken,sequence=++handicapAdminRequest;
+      const day=report.sale_day,sequence=++handicapAdminRequest;
       const current=()=>sequence===handicapAdminRequest&&active==='让球单选'&&report?.sale_day===day
-        &&handicapAdminToken===token&&canSeeAdminModules();
+        &&canSeeAdminModules();
       const root=$('matches');
       root.replaceChildren(el('div','empty','正在读取让球单选…'));
       $('section-title').textContent='让球单选';
@@ -1388,7 +1361,7 @@
       $('rolling-hit-rate').hidden=true;
       for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
       try{
-        const data=await handicapAdminData(token,day);
+        const data=await handicapPreviewData(day);
         if(!current())return;
         const {records,cumulative,historical,prospective}=data;
         $('section-title').textContent='让球单选 · '+records.length+'场';
@@ -1416,7 +1389,6 @@
         root.replaceChildren(cards);
       }catch(error){
         if(!current())return;
-        if([401,403].includes(error.status)){handicapAdminToken=null;active='胜平负';navigation();render();return}
         root.replaceChildren(el('div','empty','让球单选暂时无法加载，请稍后重试。'));
       }
     }
@@ -1509,7 +1481,7 @@
     function render(){
       if(!report)return;
       if(active==='让球单选'){
-        if(canSeeAdminModules()&&handicapAdminToken){renderHandicapSingle();return}
+        if(canSeeAdminModules()){renderHandicapSingle();return}
         active='胜平负';navigation();
       }
       const admin=canSeeAdminModules();

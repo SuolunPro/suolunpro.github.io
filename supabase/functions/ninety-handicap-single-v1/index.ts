@@ -1,4 +1,4 @@
-import {createRemoteJWKSet, decodeJwt, jwtVerify} from 'npm:jose@6.1.3';
+import {createRemoteJWKSet, jwtVerify} from 'npm:jose@6.1.3';
 import {createClient} from 'npm:@supabase/supabase-js@2.95.0';
 import {archivePattern,archiveTime,bjtDay,datePattern,iso,prediction,settlement,start,stamp} from './rules.mjs';
 
@@ -102,7 +102,7 @@ async function sync(db:any) {
 Deno.serve(async(req:Request)=>{
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
   try{
-    const url=Deno.env.get('SUPABASE_URL')!, anon=Deno.env.get('SUPABASE_ANON_KEY')!;
+    const url=Deno.env.get('SUPABASE_URL')!;
     const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const db=createClient(url,service,options).schema(schema);
     if(req.method==='POST'){
@@ -115,33 +115,7 @@ Deno.serve(async(req:Request)=>{
       return reply(receipt,receipt.ok?200:502);
     }
     if(req.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405);
-    const token=/^Bearer ([^\s]+)$/i.exec(req.headers.get('Authorization')??'')?.[1];
-    if(!token)return reply({error:'LOGIN_REQUIRED'},401);
-    let issuerClaim;
-    try{issuerClaim=decodeJwt(token).iss}catch{return reply({error:'LOGIN_REQUIRED'},401);}
-    if(issuerClaim===url+'/auth/v1'){
-      const {data:{user},error}=await createClient(url,anon,options).auth.getUser(token);
-      if(error||!user)return reply({error:'LOGIN_REQUIRED'},401);
-      const admin=await db.from('soren_admin_members_v1').select('user_id').eq('user_id',user.id).maybeSingle();
-      if(admin.error)throw admin.error;
-      if(!admin.data)return reply({error:'ADMIN_ONLY'},403);
-    }else{
-      const legacyUrl='https://ttydbcejxqxdkcfoizkj.supabase.co';
-      if(issuerClaim!==legacyUrl+'/auth/v1')return reply({error:'LOGIN_REQUIRED'},401);
-      const legacyKey='sb_publishable_n5thZ1g6h93ronyzPfqhsg_N_lFaoSa';
-      const legacy=createClient(legacyUrl,legacyKey,options);
-      const {data:{user:legacyUser},error:legacyError}=await legacy.auth.getUser(token);
-      if(legacyError||!legacyUser?.email||!legacyUser.email_confirmed_at)return reply({error:'LOGIN_REQUIRED'},401);
-      const legacyAdmin=createClient(legacyUrl,legacyKey,{...options,global:{headers:{Authorization:'Bearer '+token}}});
-      const oldRole=await legacyAdmin.rpc('soren_admin_stats_v1');
-      if(oldRole.error||!oldRole.data)return reply({error:'ADMIN_ONLY'},403);
-      const allowed=await db.from('soren_admin_members_v1').select('user_id');
-      if(allowed.error)throw allowed.error;
-      const auth=createClient(url,service,options).auth.admin;
-      const accounts=await Promise.all(allowed.data.map(({user_id}: {user_id:string})=>auth.getUserById(user_id)));
-      if(!accounts.some(({data,error})=>!error&&data.user?.email_confirmed_at&&
-        data.user.email?.toLowerCase()===legacyUser.email!.toLowerCase()))return reply({error:'ADMIN_ONLY'},403);
-    }
+    // Read-only preview uses frontend visibility. Collector writes remain authenticated.
     const day=new URL(req.url).searchParams.get('sale_day')??bjtDay(Date.now());
     if(!datePattern.test(day)||!Number.isFinite(Date.parse(day))||iso(Date.parse(day)).slice(0,10)!==day)
       return reply({error:'INVALID_SALE_DAY'},400);
