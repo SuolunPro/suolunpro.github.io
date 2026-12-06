@@ -370,7 +370,7 @@
     }
     function vipShowGate(message='',preserveRemembered=false){
       clearTimeout(vipExpiryTimer);vipExpiryTimer=null;
-      document.getElementById('tricoreAdminPanel')?.remove();vipCode='';vipMember=null;if(!preserveRemembered)forgetVipCode();
+      document.getElementById('tricoreAdminPanel')?.remove();handicapAdminToken=null;handicapAdminRequest++;vipCode='';vipMember=null;if(!preserveRemembered)forgetVipCode();
       $('matches').replaceChildren();navigation();
       $('v4-app').hidden=true;$('vip-gate').hidden=false;$('vip-error').textContent=message;
     }
@@ -502,7 +502,7 @@
       ['胜平负','胜平负'],['让球','全场让球'],['分差研判','分差研判'],['半全场','半全场'],
       ['比分','全场比分'],['总进球','泊松进球'],
       ['大小球研判','大小球研判'],
-      ['冷门预警','冷门预警'],['绿色场次','绿色场次'],['高赔挑战','高赔挑战']
+      ['冷门预警','冷门预警'],['绿色场次','绿色场次'],['高赔挑战','高赔挑战'],['让球单选','让球单选']
     ];
     let report=null,active='胜平负',selectedDay='';
     let latestDashboardDay='',rollingSummary=null,rollingRequest=null,rollingRequestedAt=0;
@@ -515,11 +515,16 @@
     function navigation(){
       const root=$('models');root.replaceChildren();
       const admin=canSeeAdminModules();
-      if(!admin&&active==='分差研判')active='胜平负';
+      if(!admin&&['分差研判','让球单选'].includes(active))active='胜平负';
       $('margin-shortcut').hidden=!admin||active!=='让球';
       for(const [key,name] of modules){
         if(key==='分差研判'&&!admin)continue;
+        if(key==='让球单选'&&(!admin||!handicapAdminToken))continue;
         const button=el('button','model'+(key===active?' active':''),name);button.type='button';button.setAttribute('aria-current',key===active?'page':'false');button.onclick=()=>{active=key;navigation();render()};root.append(button)}
+      if(admin&&!handicapAdminToken){
+        const login=el('button','model','管理员验证');login.type='button';login.onclick=showHandicapAdminLogin;
+        root.append(login);
+      }
     }
 
     $('margin-shortcut').onclick=()=>{
@@ -1333,6 +1338,96 @@
       /* Technical timestamps are not shown to customers. */
     }
     const canSeeAdminModules=()=>vipMember?.email?.toLowerCase()==='877229723@qq.com' && parseExpiry(vipMember.expires_at).getTime()>Date.now();
+    const handicapAdminBase='https://zssourkgabcxibggwhqm.supabase.co';
+    const handicapAdminKey='sb_publishable_94kSLoSqua2oF4T0C-qBmA_t3jlZ4h7';
+    let handicapAdminToken=null,handicapAdminRequest=0;
+
+    async function handicapAdminData(token,day){
+      const response=await fetch(handicapAdminBase+'/functions/v1/ninety-handicap-single-v1?sale_day='+encodeURIComponent(day),{
+        headers:{apikey:handicapAdminKey,Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(10000)
+      });
+      if(!response.ok)throw Object.assign(Error('ADMIN_MODULE_REQUEST'),{status:response.status});
+      return response.json();
+    }
+
+    function showHandicapAdminLogin(){
+      if(!canSeeAdminModules())return;
+      const dialog=el('dialog','card'),form=el('form','analysis');
+      const label=el('label','datum','管理员密码'),password=el('input'),message=el('p','v4-verdict');
+      password.type='password';password.autocomplete='current-password';password.required=true;label.append(password);
+      const submit=el('button','model','验证'),cancel=el('button','model','取消');
+      cancel.type='button';cancel.onclick=()=>dialog.close();
+      form.append(label,submit,cancel,message);dialog.append(form);
+      dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        if(!canSeeAdminModules())return dialog.close();
+        const member=vipMember;
+        submit.disabled=true;
+        try{
+          const res=await fetch(handicapAdminBase+'/auth/v1/token?grant_type=password',{
+            method:'POST',headers:{apikey:handicapAdminKey,'Content-Type':'application/json'},
+            body:JSON.stringify({email:member.email,password:password.value}),cache:'no-store',signal:AbortSignal.timeout(10000)
+          });
+          password.value='';
+          if(!res.ok)throw Error('LOGIN');
+          const session=await res.json();
+          if(!session.access_token)throw Error('LOGIN');
+          await handicapAdminData(session.access_token,selectedDay||saleDateFormat.format(new Date()));
+          if(!dialog.open||vipMember!==member||!canSeeAdminModules())return;
+          handicapAdminToken=session.access_token;dialog.close();active='让球单选';navigation();render();
+        }catch{message.textContent='管理员验证未通过，请检查管理员账号权限后重试。'}
+        finally{password.value='';submit.disabled=false}
+      };
+      document.body.append(dialog);dialog.showModal();
+    }
+
+    async function renderHandicapSingle(){
+      const day=report.sale_day,token=handicapAdminToken,sequence=++handicapAdminRequest;
+      const current=()=>sequence===handicapAdminRequest&&active==='让球单选'&&report?.sale_day===day
+        &&handicapAdminToken===token&&canSeeAdminModules();
+      const root=$('matches');
+      root.replaceChildren(el('div','empty','正在读取让球单选…'));
+      $('section-title').textContent='让球单选';
+      $('fixture-explanation').textContent='';
+      $('prediction-updated').textContent='';
+      $('sale-day').textContent='赛事日期 '+day;
+      $('pool-count').textContent='';
+      $('rolling-hit-rate').hidden=true;
+      for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
+      try{
+        const data=await handicapAdminData(token,day);
+        if(!current())return;
+        const {records,cumulative,historical,prospective}=data;
+        $('section-title').textContent='让球单选 · '+records.length+'场';
+        $('pool-count').textContent='当日入选 '+records.length+' 场';
+        $('hit-rate').textContent=cumulative.total?(100*cumulative.hit/cumulative.total).toFixed(2)+'%':'—';
+        $('hit-count').textContent=cumulative.hit+'/'+cumulative.total;
+        $('pending').textContent=records.filter(row=>row.hit==null).length;
+        const cards=document.createDocumentFragment();
+        cards.append(el('div','intel-summary','历史补录 '+rate(historical)+' · 前瞻 '+rate(prospective)+' · 累计 '+rate(cumulative)));
+        if(!records.length)cards.append(el('div','empty','暂无让球单选场次'));
+        for(const row of records){
+          const card=el('article','card');fixture(card,{...row,kickoff:stamp(row.kickoff),settlement:row.ft?{ft:row.ft}:null});
+          const grid=el('div','triplet');
+          for(const [caption,value] of [
+            ['官方让球',row.handicap>0?'+'+row.handicap:row.handicap],
+            ['单选方向',row.direction],['SP',row.sp],['全场比分',row.ft||'—']
+          ]){
+            const item=el('div','datum');item.append(el('span','',caption),el('b','',value));grid.append(item);
+          }
+          const analysis=el('div','analysis');analysis.append(grid);card.append(analysis);
+          const verdict=row.hit===true?'评测成功':row.hit===false?'评测失败':'等待赛果核验';
+          card.append(el('div','v4-verdict'+(row.hit===true?' hit':row.hit===false?' miss':''),verdict));
+          cards.append(card);
+        }
+        root.replaceChildren(cards);
+      }catch(error){
+        if(!current())return;
+        if([401,403].includes(error.status)){handicapAdminToken=null;active='胜平负';navigation();render();return}
+        root.replaceChildren(el('div','empty','让球单选暂时无法加载，请稍后重试。'));
+      }
+    }
     let radarArchive,radarRequest=0;
     async function renderRadar(){
       if(!canSeeAdminModules())return;
@@ -1421,6 +1516,10 @@
     }
     function render(){
       if(!report)return;
+      if(active==='让球单选'){
+        if(canSeeAdminModules()&&handicapAdminToken){renderHandicapSingle();return}
+        active='胜平负';navigation();
+      }
       const admin=canSeeAdminModules();
       if(!admin&&active==='分差研判'){active='胜平负';navigation();}
       const handicapHints=admin&&active==='让球'?new Map(report.matches.map(m=>[m,marginHandicapHint(m)])):null;
