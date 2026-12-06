@@ -1354,7 +1354,7 @@
       const root=$('matches');
       root.replaceChildren(el('div','empty','正在读取让球单选…'));
       $('section-title').textContent='让球单选';
-      $('fixture-explanation').textContent='';
+      $('fixture-explanation').textContent='命中率按所选日期已核验的让球单选统计。';
       $('prediction-updated').textContent='';
       $('sale-day').textContent='赛事日期 '+day;
       $('pool-count').textContent='';
@@ -1363,17 +1363,26 @@
       try{
         const data=await handicapPreviewData(day);
         if(!current())return;
-        const {records,cumulative,historical,prospective}=data;
+        const {records}=data;
+        const hits=records.filter(row=>row.hit===true).length;
+        const evaluated=hits+records.filter(row=>row.hit===false).length;
+        const dailyFixtures=new Map(report.matches.map(match=>[String(match.match_no),match]));
         $('section-title').textContent='让球单选 · '+records.length+'场';
         $('pool-count').textContent='当日入选 '+records.length+' 场';
-        $('hit-rate').textContent=cumulative.total?(100*cumulative.hit/cumulative.total).toFixed(2)+'%':'—';
-        $('hit-count').textContent=cumulative.hit+'/'+cumulative.total;
-        $('pending').textContent=records.filter(row=>row.hit==null).length;
+        $('hit-rate').textContent=evaluated?(100*hits/evaluated).toFixed(2)+'%':'—';
+        $('hit-count').textContent=hits+'/'+evaluated;
+        $('pending').textContent=records.length-evaluated;
         const cards=document.createDocumentFragment();
-        cards.append(el('div','intel-summary','历史补录 '+rate(historical)+' · 前瞻 '+rate(prospective)+' · 累计 '+rate(cumulative)));
         if(!records.length)cards.append(el('div','empty','暂无让球单选场次'));
         for(const row of records){
-          const card=el('article','card');fixture(card,{...row,kickoff:stamp(row.kickoff),settlement:row.ft?{ft:row.ft}:null});
+          const match=dailyFixtures.get(String(row.match_no));
+          const sameFixture=match?.home===row.home&&match?.away===row.away;
+          const card=el('article','card');
+          fixture(card,{...row,
+            fotmob_home_team_id:sameFixture?match.fotmob_home_team_id:null,
+            fotmob_away_team_id:sameFixture?match.fotmob_away_team_id:null,
+            kickoff:stamp(row.kickoff),settlement:row.ft?{ft:row.ft}:null
+          });
           const grid=el('div','triplet');
           for(const [caption,value] of [
             ['官方让球',row.handicap>0?'+'+row.handicap:row.handicap],
