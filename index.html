@@ -1338,12 +1338,13 @@
       /* Technical timestamps are not shown to customers. */
     }
     const canSeeAdminModules=()=>vipMember?.email?.toLowerCase()==='877229723@qq.com' && parseExpiry(vipMember.expires_at).getTime()>Date.now();
-    const handicapAdminBase='https://zssourkgabcxibggwhqm.supabase.co';
+    const handicapAdminDataUrl='https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-handicap-single-v1';
+    const handicapAdminAuthUrl='https://zssourkgabcxibggwhqm.supabase.co/auth/v1/token?grant_type=password';
     const handicapAdminKey='sb_publishable_94kSLoSqua2oF4T0C-qBmA_t3jlZ4h7';
     let handicapAdminToken=null,handicapAdminRequest=0;
 
     async function handicapAdminData(token,day){
-      const response=await fetch(handicapAdminBase+'/functions/v1/ninety-handicap-single-v1?sale_day='+encodeURIComponent(day),{
+      const response=await fetch(handicapAdminDataUrl+'?sale_day='+encodeURIComponent(day),{
         headers:{apikey:handicapAdminKey,Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(10000)
       });
       if(!response.ok)throw Object.assign(Error('ADMIN_MODULE_REQUEST'),{status:response.status});
@@ -1365,7 +1366,7 @@
         const member=vipMember;
         submit.disabled=true;
         try{
-          const res=await fetch(handicapAdminBase+'/auth/v1/token?grant_type=password',{
+          const res=await fetch(handicapAdminAuthUrl,{
             method:'POST',headers:{apikey:handicapAdminKey,'Content-Type':'application/json'},
             body:JSON.stringify({email:member.email,password:password.value}),cache:'no-store',signal:AbortSignal.timeout(10000)
           });
