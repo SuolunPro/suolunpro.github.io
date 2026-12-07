@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/publish_engine4_forecast.py'
+      - 'scripts/cold_warning_dynamic.py'
       - 'scripts/engine4_refresh_plan.py'
       - 'engine4/market_bridge.py'
       - 'data/engine4/cold-warning-v1-1.json'
@@ -117,6 +118,7 @@ jobs:
           if File.file?(config_path)
             cold = JSON.parse(File.read(config_path))
             ENV['ENGINE4_COLD_WARNING_MODE'] = cold.fetch('mode')
+            ENV['ENGINE4_DYNAMIC_COLD_WARNING'] = cold['dynamicRecovery'] == true ? '1' : '0'
             ENV['ENGINE4_LEGACY_COLD_SHADOW'] = cold.fetch('legacyShadow') ? '1' : '0'
             ENV['ENGINE4_LEGACY_COLD_SHADOW_EXCLUDE'] = cold.fetch('legacyShadowExclude').join(',')
           end
