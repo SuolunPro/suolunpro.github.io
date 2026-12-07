@@ -147,6 +147,11 @@ $("resetUserPassword").onclick=resetUserPassword;
 async function showDashboard(accessToken){
  token=accessToken;await refresh();
  $("password").value="";$("login").hidden=true;$("dashboard").hidden=false;$("msg").textContent="";
+ const link=document.createElement('a');
+ link.href='./?module=spf-featured';link.textContent='胜平负精选';link.id='admin-spf-featured';
+ link.onclick=()=>sessionStorage.setItem('ninety_spf_admin_session',accessToken);
+ if(!document.getElementById(link.id))$("updated").before(link);
+
 }
 $("signIn").onclick=async()=>{
  const btn=$("signIn");
@@ -314,6 +319,7 @@ async function loadDualShadow(){
 }
 $("dualShadowLoad").onclick=loadDualShadow;
 $("refresh").onclick=async()=>{try{await refresh()}catch(e){alert(e.message)}};
+$("logout").addEventListener("click",()=>sessionStorage.removeItem("ninety_spf_admin_session"));
 $("logout").onclick=()=>{
  token=null;$("dashboard").hidden=true;$("login").hidden=false;$("resetPassword").value="";$("resetPassword2").value="";$("resetMsg").textContent="";$("gptUnifiedList").hidden=true;$("gptUnifiedList").replaceChildren();$("msg").textContent="已退出当前管理员统计页面";
 };

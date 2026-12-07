@@ -294,3 +294,29 @@ jobs:
           curl --silent --show-error --fail --max-time 115 --output /dev/null \
             --request POST --header "Authorization: Bearer $token" \
             'https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-handicap-single-v1'
+
+  sync-spf-featured:
+    needs: [predict, sync-handicap-single]
+    if: always() && needs.predict.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Synchronize administrator featured selections
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/spf-featured-manifest.mjs > "$RUNNER_TEMP/spf-featured-manifest.json"
+          oidc=$(curl -fsS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=90scale-spf-featured-v1" | jq -er .value)
+          echo "::add-mask::$oidc"
+          curl -fsS --max-time 115 -X POST -H "Authorization: Bearer $oidc" \
+            -H 'Content-Type: application/json' --data-binary @"$RUNNER_TEMP/spf-featured-manifest.json" \
+            'https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-spf-featured-v1' \
+            | jq -ec 'select(.ok == true)'

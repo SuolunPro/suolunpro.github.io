@@ -157,6 +157,17 @@ jobs:
           curl -fsS --max-time 120 -X POST -H "Authorization: Bearer $oidc" \
             "https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-handicap-single-v1?settlement_revision=$revision" \
             | jq -ec 'select(.ok == true)'
+      - name: Settle administrator featured selections from the verified archive
+        if: always() && steps.publish.outcome == 'success'
+        run: |
+          set -euo pipefail
+          revision=$(git rev-parse HEAD)
+          oidc=$(curl -fsS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=90scale-spf-featured-v1" | jq -er .value)
+          echo "::add-mask::$oidc"
+          curl -fsS --max-time 115 -X POST -H "Authorization: Bearer $oidc" \
+            "https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-spf-featured-v1?settlement_revision=$revision" \
+            | jq -ec 'select(.ok == true)'
       - name: Summarize settlement outcome
         if: always()
         env:
