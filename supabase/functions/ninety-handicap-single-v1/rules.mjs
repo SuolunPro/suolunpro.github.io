@@ -11,6 +11,7 @@ export const bjtDay = now => iso(now + 28800000).slice(0, 10);
 export function prediction(day, match, path, generatedAt) {
   const modules = match.prediction?.modules;
   const cold = modules?.['冷门预警'];
+  const groupE = cold?.model === 'E_GROUP_COLD_WARNING_V1_0';
   const market = modules?.['让球'];
   const quote = match.sp_evidence?.rqspf;
   const at = stamp(match.predicted_at), kickoff = stamp(match.kickoff), published = stamp(generatedAt);
@@ -25,7 +26,9 @@ export function prediction(day, match, path, generatedAt) {
       !quote?.source || /CONFLICT|PENDING/i.test(quote.reason ?? '') ||
       !market.official_sp || !(at >= start && at <= published && published < kickoff) ||
       (Number.isFinite(end) && published > end) || !(capture <= at && at-capture <= 86400000) ||
-      cold?.model !== 'HIGH_PRECISION_UPSET_V1_1' || cold?.status !== 'TRIGGERED' ||
+      (!groupE && cold?.model !== 'HIGH_PRECISION_UPSET_V1_1') ||
+      (groupE && (cold.e_group?.candidate !== true || cold.e_group?.veto !== false)) ||
+      cold?.status !== 'TRIGGERED' ||
       cold.triggered !== true) return null;
   // A retained market warning can support a later valid first module admission.
   const channels = ['4822','5938'].filter(channel => {

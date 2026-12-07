@@ -47,3 +47,29 @@ test('settlement requires verified regulation time and exact fixture identity',(
   }
   assert.equal(archiveTime('20261206T110000Z'),Date.parse('2026-12-06T11:00:00Z'));
 });
+
+test('E group uses the published warning and effective H1 veto for admission',()=>{
+  const m=fixture();
+  const cold=m.prediction.modules['冷门预警'];
+  cold.model='E_GROUP_COLD_WARNING_V1_0';
+  cold.channels=['4822','G1'];
+  cold.e_group={candidate:true,veto:false,evidence:{h1:false}};
+  const select=()=>prediction(day,m,'test',pub);
+  assert.deepEqual(select().channels,['4822']);
+  cold.e_group={candidate:true,veto:true,evidence:{h1:true}};
+  assert.equal(select(),null);
+  cold.e_group.evidence.h1=null;
+  assert.equal(select(),null);
+  cold.e_group={candidate:true,veto:false,evidence:{h1:false}};
+  assert.deepEqual(select().channels,['4822']);
+  cold.e_group.evidence.h1=null;
+  assert.deepEqual(select().channels,['4822']);
+  cold.status='NOT_TRIGGERED';
+  cold.triggered=false;
+  assert.equal(select(),null);
+  cold.status='TRIGGERED';
+  cold.triggered=true;
+  cold.channels=['G1'];
+  cold.channel_evidence.G1={predicted_at:at};
+  assert.equal(select(),null);
+});
