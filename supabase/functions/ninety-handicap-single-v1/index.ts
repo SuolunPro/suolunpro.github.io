@@ -53,7 +53,7 @@ async function sync(db:any) {
       for(const match of doc.matches){
         if(counts.get(match.match_no)!==1)continue;
         const row=prediction(doc.sale_day,match,path,doc.generated_at);
-        if(!row)continue;
+        if(!row||stamp(row.kickoff)<=now||(Number.isFinite(stamp(match.sale_end))&&now>stamp(match.sale_end)))continue;
         const key=row.sale_day+'/'+row.match_no;
         if(!rows.has(key)||row.locked_at<rows.get(key).locked_at) rows.set(key,row);
       }
@@ -116,7 +116,8 @@ Deno.serve(async(req:Request)=>{
     const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const db=createClient(url,service,options).schema(schema);
     if(req.method==='POST'){
-      const revision=new URL(req.url).searchParams.get('settlement_revision');
+      const params=new URL(req.url).searchParams;
+      const revision=params.get('settlement_revision');
       if(revision!==null){
         if(!/^[a-f0-9]{40}$/.test(revision))return reply({error:'INVALID_REVISION'},400);
         if(!await workflowAuthorized(req,'supabase-settlement-publisher.yml'))return reply({error:'UNAUTHORIZED'},403);
@@ -126,7 +127,7 @@ Deno.serve(async(req:Request)=>{
       const collector=req.headers.get('x-ninety-collector-token');
       const allowed=collector
         ? await db.rpc('check_collector_token',{p_token:collector}).then(({data,error})=>!error&&data===true)
-        : await workflowAuthorized(req,'build-engine4.yml');
+        : await workflowAuthorized(req,params.get('sync')==='prediction'?'supabase-settlement-publisher.yml':'build-engine4.yml');
       if(!allowed)return reply({error:'UNAUTHORIZED'},403);
       const receipt=await sync(db);
       return reply(receipt,receipt.ok?200:502);

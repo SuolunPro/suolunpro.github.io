@@ -67,11 +67,11 @@ async function sync(db:any, manifest:any[],launch:number,now:number){
   for(const [day,docs] of days){
     const all=docs.flatMap(d=>uniqueMatches(d.doc).map((m:any)=>({...d,m})));
     const live=all.filter(r=>r.visible>=launch);
-    if(!live.length)continue;
+    if(!live.length||saleEnd(day)<=launch)continue;
     const held=need(await db.from(table).select('match_no,source_id,cancelled').eq('sale_day',day)
       .eq('cohort','prospective').eq('channel','single').maybeSingle());
     const eligibility=live.filter(r=>warned(r.m));
-    let winner:any=null;
+    let winner:any=null,winnerCutoff=NaN;
     if(!held){
       const blocked=new Set(all.filter(r=>warned(r.m)).filter(r=>r.visible<launch)
         .map(r=>String(r.m.source_id)));
@@ -90,9 +90,14 @@ async function sync(db:any, manifest:any[],launch:number,now:number){
           if(pick)choices.push(pick);
         }
         choices.sort((a,b)=>b.probability-a.probability||a.match_no.localeCompare(b.match_no));
-        if(choices.length){winner=choices[0];break}
+        if(choices.length){
+          winner=choices[0];
+          winnerCutoff=saleEnd(day,batch.find(r=>String(r.m.source_id)===winner.source_id&&
+            r.source===winner.evidence.source)?.m);
+          break;
+        }
       }
-      if(winner&&stamp(winner.kickoff)>now){
+      if(winner&&now<winnerCutoff){
         winner.cancelled=eligibility.some(r=>String(r.m.source_id)===winner.source_id);
         const saved=await db.from(table).insert(winner);
         if(saved.error&&saved.error.code!=='23505')need(saved);
@@ -121,13 +126,13 @@ async function sync(db:any, manifest:any[],launch:number,now:number){
       }
     }
     const handicap=need(await db.from('engine4_handicap_single_v1').select('sale_day,match_no,source_id,home,away,handicap,direction,locked_at,cohort,kickoff,evidence')
-      .eq('sale_day',day).eq('cohort','prospective').gte('locked_at',iso(launch)));
+      .eq('sale_day',day).eq('cohort','prospective'));
     for(const row of handicap??[]){
-      if(stamp(row.kickoff)<=now)continue;
+      if(now>=saleEnd(day,row))continue;
       const src=row.evidence?.snapshot;
       const found=all.find(r=>r.source.endsWith(':data/engine4/'+src)&&String(r.m.match_no)===row.match_no
         &&stamp(r.m.predicted_at)===stamp(row.locked_at));
-      if(!found)continue;
+      if(!found||now>=saleEnd(day,found.m))continue;
       const pick=handicapChallenge(row,found.m,found.visible,found.source);
       if(pick)picks.push(pick);
     }
@@ -164,7 +169,8 @@ Deno.serve(async(req)=>{
   try{
     const revision=url.searchParams.get('settlement_revision');
     if(req.method==='POST'){
-      if(!await authorized(token,revision?'supabase-settlement-publisher.yml':'build-engine4.yml'))
+      const scheduledSync=url.searchParams.get('sync')==='prediction';
+      if(!await authorized(token,revision||scheduledSync?'supabase-settlement-publisher.yml':'build-engine4.yml'))
         return reply({error:'UNAUTHORIZED'},403);
       if(revision&&!/^[a-f0-9]{40}$/.test(revision))return reply({error:'INVALID_REVISION'},400);
     }else if(req.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405);

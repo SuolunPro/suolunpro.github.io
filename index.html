@@ -1361,40 +1361,34 @@
       return response.json();
     }
 
+    let displayedPickView='';
     function handicapSingleActual(row){
       const [home,away]=row.ft.split(':').map(Number);
       const margin=home+row.handicap-away;
       return margin>0?'让胜':margin<0?'让负':'让平';
     }
     async function renderHandicapSingle(){
-      $('hit-rate-label').textContent='当日单选命中率';
       const day=report.sale_day,sequence=++handicapAdminRequest;
       const current=()=>sequence===handicapAdminRequest&&active==='让球单选'&&report?.sale_day===day
         &&canSeePickTab('让球单选');
       const root=$('matches');
-      root.replaceChildren(el('div','empty','正在读取让球单选…'));
-      $('section-title').textContent='让球单选';
-      $('fixture-explanation').textContent='命中率按所选日期已核验的让球单选统计。';
-      $('prediction-updated').textContent='';
-      $('sale-day').textContent='赛事日期 '+day;
-      $('pool-count').textContent='';
-      $('rolling-hit-rate').hidden=true;
-      for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
+      const view='让球单选/'+day;
+      const retained=displayedPickView===view&&$('section-title').textContent.startsWith('让球单选');
+      if(!retained){
+        $('section-title').textContent='让球单选';
+        $('fixture-explanation').textContent='命中率按所选日期已核验的让球单选统计。';
+        $('prediction-updated').textContent='';
+        $('sale-day').textContent='赛事日期 '+day;
+        $('pool-count').textContent='';
+        $('rolling-hit-rate').hidden=true;
+        $('hit-rate-label').textContent='当日单选命中率';
+        for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
+        root.replaceChildren(el('div','empty','正在读取让球单选…'));
+      }
       try{
-        const data=await handicapPreviewData(day);
+        const {records}=await handicapPreviewData(day);
         if(!current())return;
         const dailyFixtures=new Map(report.matches.map(match=>[String(match.match_no),match]));
-        const records=data.records.map(row=>{
-          const match=dailyFixtures.get(String(row.match_no));
-          const result=match?.settlement;
-          if(String(match?.source_id)!==row.source_id||match?.home!==row.home||match?.away!==row.away||
-             match?.handicap_conflict||(match?.handicap!=null&&match.handicap!==row.handicap)||
-             /PENDING|CONFLICT/i.test(match?.identity_status??'')||
-             match?.result_verification?.status!=='VERIFIED'||result?.scope!=='90min_regular_ft'||
-             !/^\d{1,2}:\d{1,2}$/.test(result.ft)||!/^\d{1,2}:\d{1,2}$/.test(result.ht))return row;
-          const settled={...row,ht:result.ht,ft:result.ft};
-          return {...settled,hit:handicapSingleActual(settled)===row.direction};
-        });
         const hits=records.filter(row=>row.hit===true).length;
         const evaluated=hits+records.filter(row=>row.hit===false).length;
         $('section-title').textContent='让球单选 · '+records.length+'场';
@@ -1426,20 +1420,25 @@
           cards.append(card);
         }
         root.replaceChildren(cards);
+        displayedPickView=view;
       }catch(error){
-        if(!current())return;
+        if(!current()||retained)return;
         root.replaceChildren(el('div','empty','让球单选暂时无法加载，请稍后重试。'));
       }
     }
     async function renderFeatured(){
       const day=report.sale_day,seq=++featuredRequest,root=$('matches');
       const current=()=>seq===featuredRequest&&report?.sale_day===day&&active==='胜平负精选'&&canSeePickTab('胜平负精选');
-      $('section-title').textContent='胜平负精选';$('sale-day').textContent='赛事日期 '+day;
-      $('fixture-explanation').textContent='';$('prediction-updated').textContent='';
-      $('rolling-hit-rate').hidden=true;$('pool-count').textContent='';
-      $('hit-rate-label').textContent='当日已评测命中率';
-      for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
-      root.replaceChildren(el('div','empty','正在读取胜平负精选…'));
+      const view='胜平负精选/'+day;
+      const retained=displayedPickView===view&&$('section-title').textContent==='胜平负精选';
+      if(!retained){
+        $('section-title').textContent='胜平负精选';$('sale-day').textContent='赛事日期 '+day;
+        $('fixture-explanation').textContent='';$('prediction-updated').textContent='';
+        $('rolling-hit-rate').hidden=true;$('pool-count').textContent='';
+        $('hit-rate-label').textContent='当日已评测命中率';
+        for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
+        root.replaceChildren(el('div','empty','正在读取胜平负精选…'));
+      }
       try{
         const data=await featuredData(day);
         if(!current())return;
@@ -1472,7 +1471,8 @@
           }
         }
         root.replaceChildren(cards);
-      }catch{if(current())root.replaceChildren(el('div','empty','胜平负精选暂时无法加载，请稍后重试。'))}
+        displayedPickView=view;
+      }catch{if(current()&&!retained)root.replaceChildren(el('div','empty','胜平负精选暂时无法加载，请稍后重试。'))}
     }
     let radarArchive,radarRequest=0;
     async function renderRadar(){
@@ -1957,6 +1957,8 @@
         const fingerprint=reportSignature(data);
         if(fingerprint!==reportFingerprint||!options.silent){
           report=data;reportFingerprint=fingerprint;render();
+        }else if(Object.hasOwn(customerPickTabs,active)&&canSeePickTab(active)){
+          report=data;render();
         }
         renderRollingHitRate();refreshRollingHitRate(options.force);
       }catch(error){
