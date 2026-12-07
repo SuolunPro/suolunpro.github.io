@@ -43,7 +43,8 @@ function build(snapshots, launchedAt) {
   for (const snapshot of snapshots) {
     for (const match of snapshot.matches || []) {
       const modules = match.prediction?.modules || {};
-      const warning = modules['冷门预警'];
+      const published = modules['冷门预警'];
+      const warning = published?.baseline_three || published;
       const top = modules['胜平负']?.top1;
       const kickoff = stamp(match.kickoff);
       const evaluation = stamp(warning?.evaluated_at);
@@ -80,18 +81,57 @@ function build(snapshots, launchedAt) {
     current: summarize(settled), milestones};
 }
 
+function buildGroupE(snapshots, launchedAt) {
+  const start = stamp(launchedAt);
+  const counts = {eligibleSettled: 0, trueUpsets: 0, alerts: 0, hits: 0,
+    falseRemoved: 0, trueRemoved: 0, baselineAlerts: 0, baselineHits: 0, pendingFixtures: 0};
+  for (const snapshot of snapshots) {
+    for (const match of snapshot.matches || []) {
+      const warning = match.prediction?.modules?.['冷门预警'];
+      const group = warning?.e_group;
+      const kickoff = stamp(match.kickoff);
+      const evaluation = stamp(warning?.evaluated_at);
+      if (warning?.model !== 'E_GROUP_COLD_WARNING_V1_0' || group?.launched_at !== launchedAt
+          || !(evaluation >= start && evaluation < kickoff) || !SIDES.includes(group.ordinary_top1)
+          || /PENDING|CONFLICT/.test(match.identity_status || '')) continue;
+      const score = /^(\d+):(\d+)$/.exec(match.settlement?.ft || '');
+      if (!score || match.result_verification?.status !== 'VERIFIED'
+          || match.settlement?.scope !== '90min_regular_ft'
+          || !(stamp(match.settlement.verified_at) > kickoff)) {
+        counts.pendingFixtures++;
+        continue;
+      }
+      const actual = SIDES[Math.sign(Number(score[2]) - Number(score[1])) + 1];
+      const upset = actual !== group.ordinary_top1;
+      counts.eligibleSettled++;
+      counts.trueUpsets += Number(upset);
+      counts.alerts += Number(warning.triggered);
+      counts.hits += Number(warning.triggered && upset);
+      counts.falseRemoved += Number(group.candidate && group.veto && !upset);
+      counts.trueRemoved += Number(group.candidate && group.veto && upset);
+      counts.baselineAlerts += Number(warning.baseline_three.triggered);
+      counts.baselineHits += Number(warning.baseline_three.triggered && upset);
+    }
+  }
+  return {launchedAt, ...counts, accuracy: counts.alerts ? counts.hits / counts.alerts : null,
+    coverage: counts.trueUpsets ? counts.hits / counts.trueUpsets : null};
+}
+
 if (require.main === module) {
   const archive = path.join(__dirname, '../data/engine4');
   const config = path.join(archive, 'cold-warning-v1-1.json');
-  const launchedAt = fs.existsSync(config) ? JSON.parse(fs.readFileSync(config)).launchedAt : null;
+  const settings = fs.existsSync(config) ? JSON.parse(fs.readFileSync(config)) : {};
+  const {launchedAt, eGroupLaunchedAt} = settings;
   if (launchedAt) {
     const directory = path.join(archive, 'sales');
     const snapshots = fs.readdirSync(directory).filter(name => /^\d{4}-\d{2}-\d{2}\.json$/.test(name))
       .sort().map(name => JSON.parse(fs.readFileSync(path.join(directory, name))));
     const destination = path.join(archive, 'cold-prospective-v1-1.json');
     const pending = destination + '.' + process.pid + '.tmp';
-    fs.writeFileSync(pending, JSON.stringify(build(snapshots, launchedAt)) + '\n');
+    const report = build(snapshots, launchedAt);
+    if (eGroupLaunchedAt) report.eGroup = buildGroupE(snapshots, eGroupLaunchedAt);
+    fs.writeFileSync(pending, JSON.stringify(report) + '\n');
     fs.renameSync(pending, destination);
   }
 }
-module.exports = {build};
+module.exports = {build, buildGroupE};

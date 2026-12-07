@@ -65,3 +65,40 @@ class DynamicWarningTests(TestCase):
         bad = self.row(later,leave=True)
         bad["identity_status"] = "IDENTITY_CONFLICT"
         self.assertTrue(self.warning(self.publish(bad,first))["triggered"])
+
+    def test_group_e_uses_published_warning_for_green_exclusion(self):
+        def build(step, water, *, missing=False):
+            row = self.row(self.start + timedelta(minutes=step), .12)
+            row["prediction"]["cold_cycle_featured_excluded"] = True
+            teams = ("主", "平", "客")
+            row["bifa"]["index_rows"] = [dict(team=team, bfShare=share, jcHotCold=18)
+                                          for team, share in zip(teams, (20, 20, 60))]
+            row["bifa"]["transaction_rows"] = [dict(team=team, bfVolume=20) for team in teams]
+            row["market"]["asia"] = {} if missing else {
+                "澳门": dict(initial="0.90 0.5 0.90", current=f"{water} 0.5 0.90", time="即时")
+            }
+            return row
+
+        def publish(row, old=None, *, now=None, enabled=True):
+            wrap = lambda r: dict(sale_day=self.day, matches=[r])
+            return prepare_forecast(wrap(row), wrap(old) if old else None, now or local(row["predicted_at"]),
+                                    {"001"}, set(), dynamic_mode=True,
+                                    e_launch=self.start.isoformat() if enabled else None)["matches"][0]
+
+        veto = publish(build(0, "0.80"))
+        self.assertFalse(self.warning(veto)["triggered"])
+        self.assertNotIn("cold_cycle_featured_excluded", veto["prediction"])
+        held_veto = publish(build(10, "0.80", missing=True), veto)
+        self.assertFalse(self.warning(held_veto)["triggered"])
+        first = publish(build(20, "0.99"), held_veto)
+        self.assertEqual(self.warning(first)["channels"], ["A", "4822", "5938"])
+        second = publish(build(30, "0.99"), first)
+        self.assertEqual(self.warning(second)["channels"], ["A", "4822", "5938", "G1"])
+        outage = publish(build(40, "0.99", missing=True), second)
+        self.assertIn("G1", self.warning(outage)["channels"])
+        withdrawn = publish(build(50, "0.80"), outage)
+        self.assertFalse(self.warning(withdrawn)["triggered"])
+        self.assertTrue(withdrawn["prediction"]["cold_cycle_featured_excluded"])
+        self.assertEqual(publish(build(60, "0.99"), withdrawn, now=self.start + timedelta(hours=11)), withdrawn)
+        rollback = publish(build(60, "0.99"), withdrawn, enabled=False)
+        self.assertEqual(self.warning(rollback)["channels"], ["A", "4822", "5938"])

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import sync_engine4
 import cold_warning_dynamic as dynamic
+import cold_warning_e as group_e
 
 BJT = timezone(timedelta(hours=8))
 FROZEN_FIELDS = ("prediction", "predicted_at", "single_pick", "bifa",
@@ -176,7 +177,7 @@ def prematch_candidates(row, candidates, day, now):
     return sorted(matched, key=lambda old: local(old["predicted_at"]), reverse=True)
 
 
-def apply_dynamic_warning(row, old, day, now):
+def apply_dynamic_warning(row, old, day, now, e_launch=None):
     if old and sync_engine4.key(row) != sync_engine4.key(old):
         return
     prediction = row.get("prediction") or {}
@@ -185,6 +186,10 @@ def apply_dynamic_warning(row, old, day, now):
         return
     current = modules.get("冷门预警") or {}
     previous = ((old.get("prediction") or {}).get("modules") or {}).get("冷门预警") or {}
+    previous_public = previous
+    previous_e = previous if previous.get("model") == group_e.VERSION else {}
+    if previous_e:
+        previous = previous_e["baseline_three"]
     if previous.get("model") != dynamic.VERSION:
         previous = {}
     try:
@@ -193,7 +198,9 @@ def apply_dynamic_warning(row, old, day, now):
             return
         prior_at = local(previous["evaluated_at"]) if previous.get("dynamic_audit") else None
         if prior_at and at <= prior_at:
-            modules["冷门预警"] = previous
+            modules["冷门预警"] = (previous_e or previous) if e_launch else previous
+            if (old.get("prediction") or {}).get("cold_cycle_featured_excluded"):
+                prediction["cold_cycle_featured_excluded"] = True
             return
     except (KeyError, TypeError, ValueError):
         return
@@ -201,12 +208,21 @@ def apply_dynamic_warning(row, old, day, now):
     top = (modules.get("胜平负") or {}).get("top1")
     warning = dynamic.transition(previous, states, row["predicted_at"], top, inputs,
                                  (row.get("bifa") or {}).get("captured_at"))
+    if e_launch and at >= local(e_launch):
+        if (previous_e.get("e_group") or {}).get("launched_at") != e_launch:
+            previous_e = {}
+        evidence = group_e.evaluate(row, top, at, local)
+        warning = group_e.transition(previous_e, warning, evidence, row["predicted_at"], top, e_launch)
     if current.get("legacy_shadow"):
         warning["legacy_shadow"] = current["legacy_shadow"]
     modules["冷门预警"] = warning
-    if (warning.get("triggered") or previous.get("triggered")
-            or (old.get("prediction") or {}).get("cold_cycle_featured_excluded") is True):
+    ever_public = (previous_public.get("triggered") is True
+                   or (old.get("prediction") or {}).get("cold_cycle_featured_excluded") is True)
+    if warning.get("triggered") or ever_public:
         prediction["cold_cycle_featured_excluded"] = True
+    elif warning.get("model") == group_e.VERSION:
+        # The engine may mark the raw three-channel candidate before H1 audits it.
+        prediction.pop("cold_cycle_featured_excluded", None)
 
 
 def preserve_market_and_warning(row, candidates, day, now, dynamic_mode=False):
@@ -295,7 +311,7 @@ def preserve_market_and_warning(row, candidates, day, now, dynamic_mode=False):
                                      selection=None, candidate=None, top2=[], reason=reason)
 
 
-def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), dynamic_mode=False):
+def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), dynamic_mode=False, e_launch=None):
     """Apply forecast changes without accepting settlement data from the engine."""
     day = incoming["sale_day"]
     current = index(incoming)
@@ -331,7 +347,7 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
         elif eligible is None or number in eligible:
             candidates = [old, *(m for m in archive if m.get("match_no") == number)]
             if dynamic_mode:
-                apply_dynamic_warning(row, old, day, now)
+                apply_dynamic_warning(row, old, day, now, e_launch)
             preserve_failed_modules(row, candidates, day, now)
             preserve_market_and_warning(row, candidates, day, now, dynamic_mode)
             reuse_unchanged(row, old)
@@ -340,7 +356,7 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
         if row is old:
             continue
         if dynamic_mode and number not in prior and not locked(row, day, now):
-            apply_dynamic_warning(row, {}, day, now)
+            apply_dynamic_warning(row, {}, day, now, e_launch)
         for field in RESULT_FIELDS:
             if field in old:
                 row[field] = old[field]
@@ -440,6 +456,7 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     prior = sync_engine4.read(site / "latest.json")
     warning_config = sync_engine4.read(site / "cold-warning-v1-1.json") or {}
     dynamic_mode = warning_config.get("dynamicRecovery") is True
+    e_launch = warning_config.get("eGroupLaunchedAt") if warning_config.get("eGroupEnabled") is True else None
     if newest["sale_day"] != day or not local(newest["generated_at"]) <= now:
         raise ValueError("Wrong sale day or future generation timestamp")
     if prior and sync_engine4.stamp(prior.get("generated_at")) >= sync_engine4.stamp(newest["generated_at"]):
@@ -464,7 +481,7 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
             if name == "latest.json" and (dynamic_mode or not baseline or baseline.get("sale_day") != day):
                 baseline = previous[names[1]]
             prepared = prepare_forecast(sync_engine4.read(raw_root / name), baseline,
-                                        now, set(expected) if fixture_day else None, conflicts, archives if fixture_day else (), dynamic_mode)
+                                        now, set(expected) if fixture_day else None, conflicts, archives if fixture_day else (), dynamic_mode, e_launch)
             (staged / name).write_text(json.dumps(prepared, ensure_ascii=False), encoding="utf-8")
         sync_engine4.main(staged, site)
     docs = {name: sync_engine4.read(site / name) for name in names}
@@ -512,7 +529,7 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
         "numbers": sorted(latest), "betfair_verified": verified,
         "betfair_recovered": sorted(set(verified) & set(repair)) if repair and repair_kind == "betfair" else [],
         "published_at": now.isoformat(), "mode": repair_kind if repair else "forecast",
-        "cold_warning_mode": "dynamic" if dynamic_mode else "latch",
+        "cold_warning_mode": "e_group" if e_launch and dynamic_mode else "dynamic" if dynamic_mode else "latch",
         "quarantined": [{"sale_day": date, "match_no": number, "reason": issue}
                         for date, number, issue in sorted(conflicts)],
     }
