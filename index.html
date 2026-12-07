@@ -188,7 +188,7 @@
     .vip-card-title{text-align:center;color:#f2d08c;font-weight:800;font-size:clamp(18px,5vw,23px);line-height:1.4}
     .vip-panel .vip-intro{text-align:center;font-size:13px;color:#cbd6e5;margin:7px 0 24px}
     .vip-panel .vip-input-label{font-size:14px;font-weight:700;margin:0;color:#f4f5f8}
-    .vip-panel #vip-code,.vip-panel #vip-admin-password{box-sizing:border-box;margin-top:10px;padding:15px 14px;background:#172c44;border:1px solid #6d8199;border-radius:11px;color:#fff;font-size:16px;outline-offset:3px}
+    .vip-panel #vip-code{box-sizing:border-box;margin-top:10px;padding:15px 14px;background:#172c44;border:1px solid #6d8199;border-radius:11px;color:#fff;font-size:16px;outline-offset:3px}
     .vip-panel #vip-code:focus{border-color:#e6c27d;box-shadow:0 0 0 3px #d6ad6033}.vip-panel #vip-code::placeholder{color:#a9b8ca}
     .vip-panel .vip-hint{margin:10px 0 18px;font-size:12px;color:#c5d0dd;line-height:1.8}.vip-hint b,.vip-hint strong{color:#f4d18a}
     .vip-panel #vip-login{margin:0;padding:15px 10px;background:linear-gradient(115deg,#f5d792,#caa35c);border:1px solid #f5d792;border-radius:12px;color:#0c1929;font-size:16px;box-shadow:0 5px 16px #0003;cursor:pointer}
@@ -230,7 +230,6 @@
     <form id="vip-form" class="vip-panel">
       <div class="vip-brand"><img src="./assets/ninety-mark-avatar.jpg" width="64" height="64" alt="九十刻度标志"><div><strong>九十刻度<sup>®</sup></strong><small>NINETY MARK</small></div></div>
       <label for="vip-code" class="vip-input-label">会员账号<input id="vip-code" type="text" autocomplete="username" placeholder="vip+123456@qq.com" maxlength="100" required></label>
-      <label id="vip-admin-password-label" for="vip-admin-password" class="vip-input-label" hidden>管理员密码<input id="vip-admin-password" type="password" autocomplete="current-password" disabled></label>
       <p class="vip-hint">原邮箱前添加 <b>vip+</b></p>
       <button id="vip-login" type="submit">进入九十刻度 →</button>
       <p style="margin:9px 0 3px;text-align:center;font-size:12px;color:#58616b;line-height:1.6">✓ 记住账号15天</p>
@@ -287,7 +286,7 @@
   </div>
   <style>
     .vip-gate{min-height:100dvh;display:grid;place-items:center;padding:24px;background:#081321;color:#f5f5f5}
-    .vip-gate[hidden],#v4-app[hidden],#vip-admin-password-label[hidden]{display:none!important}
+    .vip-gate[hidden],#v4-app[hidden]{display:none!important}
     .vip-panel{width:min(420px,100%);padding:25px;border:1px solid #b99a55;border-radius:16px;background:#101e2e;box-shadow:0 14px 40px #0005}
     .vip-panel .brand{display:flex;align-items:center;gap:10px}
     .vip-panel h1{font-size:22px;margin:24px 0 7px}
@@ -300,7 +299,6 @@
     .vip-panel .vip-legal{font-size:11px}
     .v4-account-button{border:1px solid #ffffff80;border-radius:7px;background:transparent;color:#fff;padding:6px 9px}
   </style>
-  <script src="./assets/engine4-admin-session-v1.js"></script>
   <script>
     const $=id=>document.getElementById(id);
     // The membership list and forecasts are published on this GitHub Pages origin.
@@ -335,21 +333,7 @@
       try{localStorage.setItem(VIP_REMEMBER_KEY,JSON.stringify({code,saved_at:Date.now()}))}catch(_){}
     }
     function forgetVipCode(){try{localStorage.removeItem(VIP_REMEMBER_KEY)}catch(_){}}
-    let vipCode=rememberedVipCode(),adminVerified=false;
-    const adminCode='vip+877229723@qq.com';
-    const adminSession=window.engine4AdminSession;
-    const isAdminLogin=code=>code===adminCode;
-    function updateAdminLoginField(){
-      const enabled=isAdminLogin($('vip-code').value.trim().toLowerCase());
-      const password=$('vip-admin-password');
-      $('vip-admin-password-label').hidden=!enabled;
-      password.required=enabled;
-      password.disabled=!enabled;
-      if(!enabled)password.value='';
-    }
-    $('vip-code').addEventListener('input',updateAdminLoginField);
-    $('vip-code').addEventListener('change',updateAdminLoginField);
-    const adminLoginMessage=error=>error.message==='ADMIN_AUTH_DENIED'?'请在首页使用现有管理员密码登录。':'管理员认证暂不可用，请稍后重试。';
+    let vipCode=rememberedVipCode();
     const parseExpiry=value=>new Date(String(value||'').replace(' ','T').replace(/\+00$/,'Z'));
     async function getJson(path){
       const response=await fetch(path+(path.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});
@@ -386,7 +370,7 @@
     }
     function vipShowGate(message='',preserveRemembered=false){
       clearTimeout(vipExpiryTimer);vipExpiryTimer=null;
-      document.getElementById('tricoreAdminPanel')?.remove();handicapAdminRequest++;featuredRequest++;adminVerified=false;adminSession.clear();vipCode='';vipMember=null;if(!preserveRemembered)forgetVipCode();
+      document.getElementById('tricoreAdminPanel')?.remove();handicapAdminRequest++;featuredRequest++;featuredAdminVerified=false;sessionStorage.removeItem('ninety_spf_admin_session');vipCode='';vipMember=null;if(!preserveRemembered)forgetVipCode();
       $('matches').replaceChildren();navigation();
       $('v4-app').hidden=true;$('vip-gate').hidden=false;$('vip-error').textContent=message;
     }
@@ -409,8 +393,8 @@
       selectedDay=select.value;
     }
     let vipMember=null;
-    async function vipEnter(member){
-      const me=member??await checkMember(vipCode);
+    async function vipEnter(){
+      const me=await checkMember(vipCode);
       vipMember=me;
       navigation();
       if(!scheduleVipExpiry(me.expires_at))return;
@@ -434,10 +418,6 @@
       }
       $('v4-account').title=me.email+' · 有效期至 '+new Date(me.expires_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'});
       await loadDays().catch(error=>console.warn('历史日期加载失败，保留页面已有日期',error));
-      const direct=new URLSearchParams(location.search).get('module');
-      if(canReadPrivateModules()&&['handicap-single','spf-featured'].includes(direct)){
-        active=direct==='handicap-single'?'让球单选':'胜平负精选';navigation();
-      }
       load();
     }
     $('vip-register-toggle').addEventListener('click',()=>{
@@ -457,21 +437,10 @@
       event.preventDefault();const button=$('vip-login');button.disabled=true;$('vip-error').textContent='正在验证会员权限…';
       try{
         vipCode=$('vip-code').value.trim().toLowerCase();
-        const me=await checkMember(vipCode);
-        if(isAdminLogin(vipCode)){
-          const password=$('vip-admin-password');
-          if(!password.value){updateAdminLoginField();password.focus();throw Error('ADMIN_AUTH_DENIED')}
-          try{
-            await adminSession.signIn(me.email,password.value);
-            await verifyAdminSession();
-          }finally{password.value=''}
-        }
-        rememberVipCode(vipCode);$('vip-code').value='';updateAdminLoginField();
-        await vipEnter(me);
+        await checkMember(vipCode);
+        rememberVipCode(vipCode);$('vip-code').value='';
+        await vipEnter();
       }catch(error){
-        if(isAdminLogin(vipCode)&&error.message!=='invalid_code'&&error.message!=='vip_inactive'){
-          adminSession.clear();adminVerified=false;$('vip-error').textContent=adminLoginMessage(error);return;
-        }
         vipShowGate(error.message==='vip_inactive'?'会员已到期或未启用，请联系管理员。':error.message==='invalid_code'?'会员账号无效。请在原邮箱前添加 vip+（包含加号），例如 vip+123456@qq.com。':'会员名单暂时无法加载，请稍后重试。',error.message==='vip_inactive');
       }finally{button.disabled=false}
     });
@@ -489,7 +458,7 @@
         card.innerHTML='<h2 style="margin:0 0 14px;color:#b9252c;font-size:21px">我的会员</h2><div id="vip-profile-details"></div><div style="display:flex;gap:10px;margin-top:22px"><button id="vip-profile-close" type="button" style="flex:1;padding:11px;border-radius:9px;border:1px solid #ddd;background:#fff">返回赛事</button><button id="vip-profile-logout" type="button" style="flex:1;padding:11px;border-radius:9px;border:0;background:#b9252c;color:#fff">退出登录</button></div>';
         overlay.append(card);document.body.append(overlay);
         document.getElementById('vip-profile-close').onclick=()=>overlay.remove();
-        document.getElementById('vip-profile-logout').onclick=()=>{overlay.remove();if(adminVerified)adminSession.signOut();vipShowGate('已退出登录。')};
+        document.getElementById('vip-profile-logout').onclick=()=>{overlay.remove();vipShowGate('已退出登录。')};
         overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove()});
       }
       const details=document.getElementById('vip-profile-details');details.replaceChildren();
@@ -526,22 +495,7 @@
     $('v4-account').onclick=vipProfile;$('v4-profile').onclick=vipProfile;
     async function initAuth(){
       if(!vipCode)return;
-      try{
-        if(isAdminLogin(vipCode)){
-          if(!adminSession.restore())throw Error('ADMIN_AUTH_DENIED');
-          await verifyAdminSession();
-        }
-        await vipEnter();
-      }catch(error){
-        const admin=isAdminLogin(vipCode);
-        if(admin){
-          $('vip-code').value=adminCode;updateAdminLoginField();
-          if(error.message==='ADMIN_AUTH_UNAVAILABLE'){
-            $('vip-error').textContent=adminLoginMessage(error);return;
-          }
-        }
-        vipShowGate(error.message==='vip_inactive'?VIP_EXPIRED_MESSAGE:admin?adminLoginMessage(error):'登录状态已失效，请重新登录。',error.message==='vip_inactive'||!['invalid_code','vip_inactive'].includes(error.message));
-      }
+      try{await vipEnter()}catch(error){vipShowGate(error.message==='vip_inactive'?VIP_EXPIRED_MESSAGE:'登录状态已失效，请重新登录。',error.message==='vip_inactive'||!['invalid_code','vip_inactive'].includes(error.message))}
     }
 
     const modules=[
@@ -550,7 +504,7 @@
       ['大小球研判','大小球研判'],
       ['冷门预警','冷门预警'],['绿色场次','绿色场次'],['高赔挑战','高赔挑战'],['让球单选','让球单选'],['胜平负精选','胜平负精选']
     ];
-    let featuredRequest=0;
+    let featuredAdminVerified=false,featuredRequest=0;
     let report=null,active='胜平负',selectedDay='';
     let latestDashboardDay='',rollingSummary=null,rollingRequest=null,rollingRequestedAt=0;
     const label=value=>value==null?'—':String(value);
@@ -559,38 +513,41 @@
     const rate=row=>row?.total?`${row.hit}/${row.total}＝${(100*row.hit/row.total).toFixed(2)}%`:'0/0 · 暂无正式样本';
     const pct=(value,digits=0)=>Number.isFinite(Number(value))&&value!=null?`${(Number(value)*100).toFixed(digits)}%`:'—';
     const visibleName=name=>modules.find(([key])=>key===name)?.[1]||name;
+    function featuredToken(){
+      try{
+        const shared=JSON.parse(sessionStorage.getItem('soren_auth_v2')||localStorage.getItem('soren_auth_v2')||'null');
+        return sessionStorage.getItem('ninety_spf_admin_session')||shared?.access_token||'';
+      }catch{return ''}
+    }
     const featuredDataUrl='https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-spf-featured-v1';
-    async function privateAdminData(url){
-      const token=await adminSession.token();
-      const response=await fetch(url,{headers:{authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(10000)});
-      if(response.status===401||response.status===403)throw Error('ADMIN_AUTH_DENIED');
-      if(!response.ok)throw Error('ADMIN_AUTH_UNAVAILABLE');
+    async function featuredData(day){
+      const token=featuredToken();
+      if(!token)throw Error('LOGIN_REQUIRED');
+      const response=await fetch(featuredDataUrl+(day?'?sale_day='+encodeURIComponent(day):''),{
+        headers:{authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(10000)});
+      if(!response.ok)throw Error('FEATURED_UNAVAILABLE');
       return response.json();
     }
-    async function verifyAdminSession(){
-      const status=await privateAdminData(featuredDataUrl+'?view=session');
-      if(status.ok!==true)throw Error('ADMIN_AUTH_DENIED');
-      adminVerified=true;
-    }
-    function featuredData(day){
-      return privateAdminData(featuredDataUrl+'?sale_day='+encodeURIComponent(day));
-    }
-    function handleAdminReadError(error){
-      if(error.message!=='ADMIN_AUTH_DENIED')return false;
-      $('vip-code').value=adminCode;updateAdminLoginField();
-      vipShowGate(adminLoginMessage(error),true);
-      return true;
+    async function verifyFeaturedAccess(){
+      if(!canSeeAdminModules()||!featuredToken())return;
+      const session=vipMember;
+      try{
+        await featuredData();
+        if(vipMember!==session||!canSeeAdminModules())return;
+        featuredAdminVerified=true;
+        if(new URLSearchParams(location.search).get('module')==='spf-featured')active='胜平负精选';
+        navigation();if(active==='胜平负精选'&&report)render();
+      }catch{featuredAdminVerified=false;navigation()}
     }
     function navigation(){
       const root=$('models');root.replaceChildren();
       const admin=canSeeAdminModules();
-      if(active==='分差研判'&&!admin)active='胜平负';
-      const privateAccess=canReadPrivateModules();
-      if(!privateAccess&&['让球单选','胜平负精选'].includes(active))active='胜平负';
+      if(!admin&&['分差研判','让球单选'].includes(active))active='胜平负';
+      if(active==='让球单选'||active==='胜平负精选')active='胜平负';
       $('margin-shortcut').hidden=!admin||active!=='让球';
       for(const [key,name] of modules){
         if(key==='分差研判'&&!admin)continue;
-        if(!privateAccess&&['让球单选','胜平负精选'].includes(key))continue;
+        if(key==='让球单选'||key==='胜平负精选')continue;
         const button=el('button','model'+(key===active?' active':''),name);button.type='button';button.setAttribute('aria-current',key===active?'page':'false');button.onclick=()=>{active=key;navigation();render()};root.append(button)}
 
     }
@@ -1406,12 +1363,15 @@
       /* Technical timestamps are not shown to customers. */
     }
     const canSeeAdminModules=()=>vipMember?.email?.toLowerCase()==='877229723@qq.com' && parseExpiry(vipMember.expires_at).getTime()>Date.now();
-    const canReadPrivateModules=()=>adminVerified&&canSeeAdminModules();
     const handicapAdminDataUrl='https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-handicap-single-v1';
     let handicapAdminRequest=0;
 
-    function handicapPreviewData(day){
-      return privateAdminData(handicapAdminDataUrl+'?sale_day='+encodeURIComponent(day));
+    async function handicapPreviewData(day){
+      const response=await fetch(handicapAdminDataUrl+'?sale_day='+encodeURIComponent(day),{
+        cache:'no-store',signal:AbortSignal.timeout(10000)
+      });
+      if(!response.ok)throw Error('HANDICAP_PREVIEW_UNAVAILABLE');
+      return response.json();
     }
 
     function handicapSingleActual(row){
@@ -1423,7 +1383,7 @@
       $('hit-rate-label').textContent='当日单选命中率';
       const day=report.sale_day,sequence=++handicapAdminRequest;
       const current=()=>sequence===handicapAdminRequest&&active==='让球单选'&&report?.sale_day===day
-        &&canReadPrivateModules();
+        &&canSeeAdminModules();
       const root=$('matches');
       root.replaceChildren(el('div','empty','正在读取让球单选…'));
       $('section-title').textContent='让球单选';
@@ -1481,13 +1441,12 @@
         root.replaceChildren(cards);
       }catch(error){
         if(!current())return;
-        if(handleAdminReadError(error))return;
         root.replaceChildren(el('div','empty','让球单选暂时无法加载，请稍后重试。'));
       }
     }
     async function renderFeatured(){
       const day=report.sale_day,seq=++featuredRequest,root=$('matches');
-      const current=()=>seq===featuredRequest&&report?.sale_day===day&&active==='胜平负精选'&&canReadPrivateModules();
+      const current=()=>seq===featuredRequest&&report?.sale_day===day&&active==='胜平负精选'&&canSeeAdminModules()&&featuredAdminVerified;
       $('section-title').textContent='胜平负精选';$('sale-day').textContent='赛事日期 '+day;
       $('fixture-explanation').textContent='';$('prediction-updated').textContent='';
       $('rolling-hit-rate').hidden=true;$('pool-count').textContent='';
@@ -1526,10 +1485,7 @@
           }
         }
         root.replaceChildren(cards);
-      }catch(error){
-        if(!current()||handleAdminReadError(error))return;
-        root.replaceChildren(el('div','empty','胜平负精选暂时无法加载，请稍后重试。'));
-      }
+      }catch{if(current())root.replaceChildren(el('div','empty','胜平负精选暂时无法加载，请重新验证管理员会话。'))}
     }
     let radarArchive,radarRequest=0;
     async function renderRadar(){
@@ -1619,9 +1575,9 @@
     }
     function render(){
       if(!report)return;
-      if(active==='胜平负精选'&&canReadPrivateModules()){renderFeatured();return}
+      if(active==='胜平负精选'&&canSeeAdminModules()&&featuredAdminVerified){renderFeatured();return}
       if(active==='让球单选'){
-        if(canReadPrivateModules()){renderHandicapSingle();return}
+        if(canSeeAdminModules()){renderHandicapSingle();return}
         active='胜平负';navigation();
       }
       const admin=canSeeAdminModules();
