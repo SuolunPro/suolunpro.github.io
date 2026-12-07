@@ -149,31 +149,6 @@ async function showDashboard(accessToken){
  $("password").value="";$("login").hidden=true;$("dashboard").hidden=false;$("msg").textContent="";
 
 }
-const featuredLogin=document.createElement('button');
-featuredLogin.type='button';
-featuredLogin.textContent='登录胜平负精选';
-$("signIn").after(featuredLogin);
-featuredLogin.onclick=async()=>{
- const email=$("email").value.trim().toLowerCase().replace(/^vip\+/,'');
- const password=$("password").value;
- if(!email||!password){$("msg").textContent="请填写现有管理员邮箱和密码";return}
- featuredLogin.disabled=true;$("msg").textContent="正在验证管理员…";
- try{
-  const production="https://zssourkgabcxibggwhqm.supabase.co";
-  const auth=await fetch(production+"/auth/v1/token?grant_type=password",{
-   method:"POST",headers:{apikey:"sb_publishable_94kSLoSqua2oF4T0C-qBmA_t3jlZ4h7","Content-Type":"application/json"},
-   body:JSON.stringify({email,password}),cache:"no-store",signal:AbortSignal.timeout(10000)});
-  const value=await auth.json();
-  if(!auth.ok||!value.access_token)throw Error("生产管理员登录未完成");
-  const allowed=await fetch(production+"/functions/v1/ninety-spf-featured-v1",{
-   headers:{Authorization:"Bearer "+value.access_token},cache:"no-store",signal:AbortSignal.timeout(10000)});
-  if(!allowed.ok)throw Error(allowed.status===403?"该账号无胜平负精选权限":"胜平负精选暂不可用");
-  $("password").value="";
-  sessionStorage.setItem("ninety_spf_admin_session",value.access_token);
-  location.assign("./?module=spf-featured");
- }catch(error){$("msg").textContent=showError(error.message)}
- finally{featuredLogin.disabled=false}
-};
 $("signIn").onclick=async()=>{
  const btn=$("signIn");
  if(!$("email").value.trim()||!$("password").value){$("msg").textContent="请填写邮箱和密码";return}
@@ -340,7 +315,6 @@ async function loadDualShadow(){
 }
 $("dualShadowLoad").onclick=loadDualShadow;
 $("refresh").onclick=async()=>{try{await refresh()}catch(e){alert(e.message)}};
-$("logout").addEventListener("click",()=>sessionStorage.removeItem("ninety_spf_admin_session"));
 $("logout").onclick=()=>{
  token=null;$("dashboard").hidden=true;$("login").hidden=false;$("resetPassword").value="";$("resetPassword2").value="";$("resetMsg").textContent="";$("gptUnifiedList").hidden=true;$("gptUnifiedList").replaceChildren();$("msg").textContent="已退出当前管理员统计页面";
 };

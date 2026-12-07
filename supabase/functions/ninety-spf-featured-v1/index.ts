@@ -1,3 +1,4 @@
+import {adminBearer,engine4AdminAllowed} from '../_shared/engine4-admin.ts';
 import {createRemoteJWKSet,jwtVerify} from 'npm:jose@6.1.3';
 import {createClient} from 'npm:@supabase/supabase-js@2.95.0';
 import {confident,dayAt,displayChallenges,drawChallenge,handicapChallenge,iso,saleEnd,settled,stamp,validDay,validIdentity,warned} from './rules.mjs';
@@ -5,7 +6,6 @@ import {confident,dayAt,displayChallenges,drawChallenge,handicapChallenge,iso,sa
 const site='https://suolunpro.github.io';
 const repo='SuolunPro/suolunpro.github.io';
 const raw='https://raw.githubusercontent.com/'+repo+'/';
-const owner='877229723@qq.com';
 const schema='ninety_core';
 const table='engine4_spf_featured_v1';
 const oidcIssuer='https://token.actions.githubusercontent.com';
@@ -14,19 +14,9 @@ const options={auth:{persistSession:false,autoRefreshToken:false}};
 const headers={'Access-Control-Allow-Origin':site,'Access-Control-Allow-Methods':'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers':'authorization,content-type','Cache-Control':'private, no-store','Vary':'Authorization'};
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers});
-const bearer=(req:Request)=>req.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1]??'';
 const endpoint=(uri:string)=>fetch(uri,{signal:AbortSignal.timeout(10000)});
 const phase=(day:string)=>day>='2026-11-06'&&day<='2026-12-06'?'historical':'prospective';
 
-async function userAllowed(token:string){
-  if(!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))return false;
-  const client=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,options);
-  const {data,error}=await client.auth.getUser(token);
-  if(error||!data.user?.id||!data.user.email_confirmed_at||data.user.email?.toLowerCase()!==owner)return false;
-  const member=need(await client.schema(schema).from('soren_admin_members_v1').select('user_id')
-    .eq('user_id',data.user.id).maybeSingle());
-  return !!member;
-}
 async function authorized(token:string,workflow:string){
   try {
     const {payload:p}=await jwtVerify(token,jwks,{issuer:oidcIssuer,audience:'90scale-spf-featured-v1',
@@ -170,12 +160,13 @@ async function settle(db:any,revision:string){
 
 Deno.serve(async(req)=>{
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
-  const url=new URL(req.url),token=bearer(req);
+  const url=new URL(req.url),token=adminBearer(req);
   try{
     const revision=url.searchParams.get('settlement_revision');
     if(req.method==='GET'){
       if(!token)return reply({error:'LOGIN_REQUIRED'},401);
-      if(!await userAllowed(token))return reply({error:'ADMIN_REQUIRED'},403);
+      if(!await engine4AdminAllowed(token))return reply({error:'ADMIN_REQUIRED'},403);
+      if(url.searchParams.get('view')==='session')return reply({ok:true});
     }else if(req.method==='POST'){
       if(!await authorized(token,revision?'supabase-settlement-publisher.yml':'build-engine4.yml'))
         return reply({error:'UNAUTHORIZED'},403);

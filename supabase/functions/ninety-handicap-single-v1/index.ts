@@ -1,3 +1,4 @@
+import {adminBearer,engine4AdminAllowed} from '../_shared/engine4-admin.ts';
 import {createRemoteJWKSet, jwtVerify} from 'npm:jose@6.1.3';
 import {createClient} from 'npm:@supabase/supabase-js@2.95.0';
 import {archivePattern,archiveTime,bjtDay,datePattern,iso,prediction,settlement,start,stamp} from './rules.mjs';
@@ -6,7 +7,7 @@ const origin='https://suolunpro.github.io';
 const raw='https://raw.githubusercontent.com/SuolunPro/suolunpro.github.io/main/data/engine4/';
 const schema='ninety_core', table='engine4_handicap_single_v1', state='engine4_handicap_single_sync_v1';
 const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization, apikey, content-type',
-  'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Cache-Control':'no-store','Vary':'Origin'};
+  'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Cache-Control':'private, no-store','Vary':'Origin, Authorization'};
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers});
 const options={auth:{persistSession:false,autoRefreshToken:false}};
 const issuer='https://token.actions.githubusercontent.com';
@@ -132,7 +133,9 @@ Deno.serve(async(req:Request)=>{
       return reply(receipt,receipt.ok?200:502);
     }
     if(req.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405);
-    // Read-only preview uses frontend visibility. Collector writes remain authenticated.
+    const token=adminBearer(req);
+    if(!token)return reply({error:'LOGIN_REQUIRED'},401);
+    if(!await engine4AdminAllowed(token))return reply({error:'ADMIN_REQUIRED'},403);
     const day=new URL(req.url).searchParams.get('sale_day')??bjtDay(Date.now());
     if(!datePattern.test(day)||!Number.isFinite(Date.parse(day))||iso(Date.parse(day)).slice(0,10)!==day)
       return reply({error:'INVALID_SALE_DAY'},400);
