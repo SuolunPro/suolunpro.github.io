@@ -15,7 +15,7 @@ const headers={'Access-Control-Allow-Origin':site,'Access-Control-Allow-Methods'
   'Access-Control-Allow-Headers':'authorization,content-type','Cache-Control':'private, no-store','Vary':'Authorization'};
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers});
 const endpoint=(uri:string)=>fetch(uri,{signal:AbortSignal.timeout(10000)});
-const phase=(day:string)=>day>='2026-11-06'&&day<='2026-12-06'?'historical':'prospective';
+const phase=(day:string)=>day>='2026-11-06'&&day<='2026-12-07'?'historical':'prospective';
 
 async function authorized(token:string,workflow:string){
   try {
