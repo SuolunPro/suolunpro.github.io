@@ -7,8 +7,13 @@ on:
 jobs:
   frontend-guard:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - name: Validate production member code and 4.0 invariants
         run: |
           python - <<'PY'
@@ -29,6 +34,7 @@ jobs:
           approved=(
               'https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-public-settlement-staging-v1',
               'https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-handicap-single-v1',
+              'https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-spf-featured-v1',
           )
           other=home.lower()
           for endpoint in approved:
@@ -39,3 +45,14 @@ jobs:
               assert marker not in home
           print('stability-check: OK')
           PY
+
+      - name: Publish reviewed administrator interface to GitHub Pages
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD^ HEAD -- index.html admin.html .github/workflows/stability-check.yml; then
+            exit 0
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --jq .status
