@@ -101,9 +101,12 @@ def run_gate(public_data, requested_slot, origin):
         # The first enabled run needs fresh pre-match evidence from the new
         # evaluator even if an earlier legacy forecast satisfied this slot.
         model = "HIGH_PRECISION_UPSET_V1_1"
+        dynamic = os.getenv("ENGINE4_DYNAMIC_COLD_WARNING") == "1"
         cutover_pending = any(not any(
             str(row.get("match_no")) in numbers
             and ((row.get("prediction") or {}).get("modules") or {}).get("冷门预警", {}).get("model") == model
+            and (not dynamic or ((row.get("prediction") or {}).get("modules") or {})
+                 .get("冷门预警", {}).get("dynamic_audit", {}).get("version") == 1)
             for row in doc.get("matches", [])
         ) for doc in docs)
         due = due or cutover_pending
