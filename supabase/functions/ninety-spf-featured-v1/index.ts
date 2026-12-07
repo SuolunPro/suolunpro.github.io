@@ -1,4 +1,4 @@
-import {adminBearer,engine4AdminAllowed} from '../_shared/engine4-admin.ts';
+import {adminBearer} from '../_shared/engine4-admin.ts';
 import {createRemoteJWKSet,jwtVerify} from 'npm:jose@6.1.3';
 import {createClient} from 'npm:@supabase/supabase-js@2.95.0';
 import {confident,dayAt,displayChallenges,drawChallenge,handicapChallenge,iso,saleEnd,settled,stamp,validDay,validIdentity,warned} from './rules.mjs';
@@ -163,15 +163,11 @@ Deno.serve(async(req)=>{
   const url=new URL(req.url),token=adminBearer(req);
   try{
     const revision=url.searchParams.get('settlement_revision');
-    if(req.method==='GET'){
-      if(!token)return reply({error:'LOGIN_REQUIRED'},401);
-      if(!await engine4AdminAllowed(token))return reply({error:'ADMIN_REQUIRED'},403);
-      if(url.searchParams.get('view')==='session')return reply({ok:true});
-    }else if(req.method==='POST'){
+    if(req.method==='POST'){
       if(!await authorized(token,revision?'supabase-settlement-publisher.yml':'build-engine4.yml'))
         return reply({error:'UNAUTHORIZED'},403);
       if(revision&&!/^[a-f0-9]{40}$/.test(revision))return reply({error:'INVALID_REVISION'},400);
-    }else return reply({error:'METHOD_NOT_ALLOWED'},405);
+    }else if(req.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405);
     const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,options).schema(schema);
     const config=need(await db.from('engine4_spf_featured_config_v1').select('visible,live_enabled,launch_at').single());
     if(req.method==='POST'){
