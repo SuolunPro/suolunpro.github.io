@@ -67,7 +67,7 @@ async function sync(db:any, manifest:any[],launch:number,now:number){
   for(const [day,docs] of days){
     const all=docs.flatMap(d=>uniqueMatches(d.doc).map((m:any)=>({...d,m})));
     const live=all.filter(r=>r.visible>=launch);
-    if(!live.length||saleEnd(day)<=launch)continue;
+    if(saleEnd(day)<=launch)continue;
     const held=need(await db.from(table).select('match_no,source_id,cancelled').eq('sale_day',day)
       .eq('cohort','prospective').eq('channel','single').maybeSingle());
     const eligibility=live.filter(r=>warned(r.m));
@@ -134,7 +134,10 @@ async function sync(db:any, manifest:any[],launch:number,now:number){
         &&stamp(r.m.predicted_at)===stamp(row.locked_at));
       if(!found||now>=saleEnd(day,found.m))continue;
       const pick=handicapChallenge(row,found.m,found.visible,found.source);
-      if(pick)picks.push(pick);
+      if(pick){
+        if(found.visible<launch)pick.locked_at=iso(now);
+        picks.push(pick);
+      }
     }
     if(picks.length){
       const result=await db.from(table).upsert(picks,{onConflict:'sale_day,match_no,channel,cohort',ignoreDuplicates:true})
