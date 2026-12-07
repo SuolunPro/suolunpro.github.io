@@ -1,13 +1,53 @@
 {
-  "run_id": "47736026228",
-  "checked_at": "2026-12-07T10:30:23.303116+08:00",
+  "run_id": "47737713960",
+  "checked_at": "2026-12-07T10:45:24.148557+08:00",
   "slot": "2026-12-07T09:12:00+08:00",
-  "verified_live": {},
+  "verified_live": {
+    "502993894": [
+      "001",
+      "威尼斯",
+      "萨索洛",
+      "2026-12-08 01:30",
+      "2026-12-07T22:00:00+08:00"
+    ],
+    "502993887": [
+      "002",
+      "佛罗伦萨",
+      "卡利亚里",
+      "2026-12-08 03:45",
+      "2026-12-07T22:00:00+08:00"
+    ],
+    "502997796": [
+      "003",
+      "罗德兹",
+      "兰斯",
+      "2026-12-08 03:45",
+      "2026-12-07T22:00:00+08:00"
+    ],
+    "503013790": [
+      "004",
+      "塞维利亚",
+      "马拉加",
+      "2026-12-08 04:00",
+      "2026-12-07T22:00:00+08:00"
+    ],
+    "sale-board:2026-12-07:005": [
+      "005",
+      "阿尔维卡",
+      "摩雷伦斯",
+      "2026-12-08 04:15",
+      "2026-12-07T22:00:00+08:00"
+    ]
+  },
   "source_event": "external_tick",
   "probe_checkpoint": null,
   "missing_forecasts": {
-    "latest": [],
-    "sales/2026-12-07": []
+    "latest": [
+      "005"
+    ],
+    "sales/2026-12-07": [
+      "005"
+    ]
   },
   "omitted_qualified": {
     "latest": [],
@@ -27,16 +67,28 @@
         "005"
       ],
       "mirror_open": [],
-      "board_available": false,
-      "board_open": [],
-      "board_listed": [],
-      "early_numbers": [
+      "rejections": [
+        {
+          "number": "005",
+          "reason": "IDENTITY_CONFLICT"
+        }
+      ],
+      "board_available": true,
+      "board_open": [
         "001",
         "002",
         "003",
         "004",
         "005"
-      ]
+      ],
+      "board_listed": [
+        "001",
+        "002",
+        "003",
+        "004",
+        "005"
+      ],
+      "early_numbers": []
     },
     "main/latest": {
       "numbers": [
@@ -91,16 +143,21 @@
       "pending": []
     }
   },
-  "sale_status": "waiting_for_sale",
+  "sale_status": "sale_open",
   "new_sale_snapshot_missing": false,
-  "prediction_covered": true,
+  "prediction_covered": false,
   "covered": false,
-  "publication_status": "waiting_for_sale",
+  "publication_status": "prediction_pending",
   "snapshot_issues": {},
   "busy": false,
   "active_runs": [],
   "sp": {
-    "gaps": {},
+    "gaps": {
+      "005": {
+        "spf": "IDENTITY_CONFLICT",
+        "rqspf": "IDENTITY_CONFLICT"
+      }
+    },
     "repair_candidates": []
   },
   "betfair": {
@@ -112,7 +169,13 @@
         "004",
         "005"
       ],
-      "eligible_missing": []
+      "eligible_missing": [
+        "001",
+        "002",
+        "003",
+        "004",
+        "005"
+      ]
     },
     "pages/latest": {
       "missing": [
@@ -122,7 +185,13 @@
         "004",
         "005"
       ],
-      "eligible_missing": []
+      "eligible_missing": [
+        "001",
+        "002",
+        "003",
+        "004",
+        "005"
+      ]
     },
     "main/sales/2026-12-07": {
       "missing": [
@@ -132,7 +201,13 @@
         "004",
         "005"
       ],
-      "eligible_missing": []
+      "eligible_missing": [
+        "001",
+        "002",
+        "003",
+        "004",
+        "005"
+      ]
     },
     "pages/sales/2026-12-07": {
       "missing": [
@@ -142,7 +217,13 @@
         "004",
         "005"
       ],
-      "eligible_missing": []
+      "eligible_missing": [
+        "001",
+        "002",
+        "003",
+        "004",
+        "005"
+      ]
     }
   },
   "public_repository": {
