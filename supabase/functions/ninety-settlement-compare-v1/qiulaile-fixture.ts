@@ -26,8 +26,9 @@ function normalizeLabel(label: string) {
   return String(label ?? "").normalize("NFKC").trim().replace(/\s+/g, " ");
 }
 
-function normalizeTeam(label: string) {
+function normalizeTeam(label: string, league: string) {
   const normalized = normalizeLabel(label);
+  if (league === "葡超" && normalized === "艾华卡") return "阿尔维卡";
   return TEAM_ALIASES[normalized] ?? normalized;
 }
 
@@ -64,9 +65,10 @@ export function findQiulaileFixture(day: string, match: FrozenMatch, rows: Qiula
   const candidates = direct.length ? direct : mirrorRows.filter(inSlot);
   if (candidates.length !== 1) return null;
   const fixture = candidates[0];
-  const home = normalizeTeam(match.home), away = normalizeTeam(match.away), league = normalizeLeague(match.league);
+  const league = normalizeLeague(match.league);
+  const home = normalizeTeam(match.home, league), away = normalizeTeam(match.away, league);
   if (!home || !away || !league ||
-      normalizeTeam(fixture.home) !== home || normalizeTeam(fixture.away) !== away ||
+      normalizeTeam(fixture.home, league) !== home || normalizeTeam(fixture.away, league) !== away ||
       normalizeLeague(fixture.league) !== league) return null;
 
   const identity = exactId ? null : {
