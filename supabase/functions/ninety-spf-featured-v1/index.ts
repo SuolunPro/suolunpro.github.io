@@ -5,8 +5,6 @@ import {confident,dayAt,displayChallenges,drawChallenge,handicapChallenge,iso,sa
 const site='https://suolunpro.github.io';
 const repo='SuolunPro/suolunpro.github.io';
 const raw='https://raw.githubusercontent.com/'+repo+'/';
-const legacy='https://ttydbcejxqxdkcfoizkj.supabase.co';
-const legacyPublic='sb_publishable_n5thZ1g6h93ronyzPfqhsg_N_lFaoSa';
 const owner='877229723@qq.com';
 const schema='ninety_core';
 const table='engine4_spf_featured_v1';
@@ -21,15 +19,13 @@ const endpoint=(uri:string)=>fetch(uri,{signal:AbortSignal.timeout(10000)});
 const phase=(day:string)=>day>='2026-11-06'&&day<='2026-12-06'?'historical':'prospective';
 
 async function userAllowed(token:string){
-  if(!token)return false;
-  const h={apikey:legacyPublic,authorization:'Bearer '+token};
-  const res=await fetch(legacy+'/auth/v1/user',{headers:h,signal:AbortSignal.timeout(5000)});
-  if(!res.ok)return false;
-  const user=await res.json();
-  if(!user.id||String(user.email).toLowerCase().replace(/^vip\+/,'')!==owner)return false;
-  const auth=await fetch(legacy+'/rest/v1/rpc/soren_admin_stats_v1',{
-    method:'POST',headers:{...h,'content-type':'application/json'},body:'{}',signal:AbortSignal.timeout(5000)});
-  return auth.ok;
+  if(!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))return false;
+  const client=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,options);
+  const {data,error}=await client.auth.getUser(token);
+  if(error||!data.user?.id||!data.user.email_confirmed_at||data.user.email?.toLowerCase()!==owner)return false;
+  const member=need(await client.schema(schema).from('soren_admin_members_v1').select('user_id')
+    .eq('user_id',data.user.id).maybeSingle());
+  return !!member;
 }
 async function authorized(token:string,workflow:string){
   try {
