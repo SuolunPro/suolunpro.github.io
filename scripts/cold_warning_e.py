@@ -138,7 +138,8 @@ def transition(previous, baseline, evidence, at, top, launched_at):
     choice = baseline.get("trigger_top1") if baseline["triggered"] else (state["g1_quote"] or {}).get("ordinary_top1")
     events = list(prior.get("events") or [])
     signature = (active, candidate_channels, state["veto"])
-    if signature != (previous.get("triggered", False), prior.get("candidate_channels", []), prior.get("veto", False)):
+    prior_active = prior.get("candidate", False) and not prior.get("veto", False)
+    if signature != (prior_active, prior.get("candidate_channels", []), prior.get("veto", False)):
         events.append(dict(at=at, active=active, candidates=candidate_channels, blocked=state["veto"]))
     status = "TRIGGERED" if active else "NOT_TRIGGERED" if state["veto"] or baseline["status"] == "NOT_TRIGGERED" else "NOT_EVALUATED"
     return dict(model=VERSION, evaluated_at=at, status=status, triggered=active,
@@ -151,3 +152,21 @@ def transition(previous, baseline, evidence, at, top, launched_at):
                              ordinary_top1=evidence.get("ordinary_top1") or prior.get("ordinary_top1"),
                              candidate_channels=candidate_channels),
                 baseline_three=baseline)
+
+
+def shadow_g1(warning):
+    """Publish the baseline channels after H1 while keeping the E-group audit."""
+    if warning.get("model") != VERSION:
+        return warning
+    baseline = warning["baseline_three"]
+    veto = baseline["triggered"] and warning["e_group"]["veto"]
+    active = baseline["triggered"] and not veto
+    status = "TRIGGERED" if active else "NOT_TRIGGERED" if veto else baseline["status"]
+    return dict(warning, triggered=active, status=status,
+                level={"TRIGGERED": "高", "NOT_TRIGGERED": "未触发", "NOT_EVALUATED": "数据不足"}[status],
+                channels=baseline["channels"] if active else [],
+                channel_evidence=baseline.get("channel_evidence", {}) if active else {},
+                direction=baseline.get("direction") if active else None,
+                trigger_top1=baseline.get("trigger_top1") if active else None,
+                first_trigger_at=warning.get("first_trigger_at") if active else None,
+                evidence=baseline.get("evidence", []) if active else [])

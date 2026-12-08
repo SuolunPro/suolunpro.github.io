@@ -1,7 +1,7 @@
 import unittest
 
-from cold_warning_e import advance, evaluate
-from publish_engine4_forecast import local
+from cold_warning_e import advance, evaluate, transition
+from publish_engine4_forecast import apply_g1_shadow, local
 
 
 class GroupETests(unittest.TestCase):
@@ -46,3 +46,29 @@ class GroupETests(unittest.TestCase):
         self.assertIsNone(evaluate(row, "胜", at, local)["g1"])
         row["identity_status"] = "PENDING_VERIFICATION"
         self.assertIsNone(evaluate(row, "胜", at, local).get("ordinary_top1"))
+
+
+    def test_g1_shadow_keeps_evidence_and_h1(self):
+        at = "2026-12-08T19:00:00+08:00"
+        evidence = dict(g1=True, h1=False, h5=True, market_at=at)
+        baseline = dict(triggered=False, status="NOT_TRIGGERED", channels=[])
+        prior = dict(e_group={"streak": 1})
+        formal = transition(prior, baseline, evidence, at, "胜", at)
+        row = dict(prediction={"modules": {"冷门预警": formal}})
+        apply_g1_shadow(row)
+        projected = row["prediction"]["modules"]["冷门预警"]
+        self.assertFalse(projected["triggered"])
+        self.assertEqual(projected["channels"], [])
+        self.assertEqual(projected["e_group"], formal["e_group"])
+        self.assertTrue(row["prediction"]["cold_cycle_featured_excluded"])
+
+        baseline.update(triggered=True, status="TRIGGERED", channels=["4822"],
+                        direction="主队不胜", trigger_top1="胜")
+        for veto in (False, True):
+            full = transition(formal, baseline, dict(evidence, h1=veto), at, "胜", at)
+            row["prediction"]["modules"]["冷门预警"] = full
+            apply_g1_shadow(row)
+            projected = row["prediction"]["modules"]["冷门预警"]
+            self.assertEqual(projected["triggered"], not veto)
+            self.assertEqual(projected["channels"], [] if veto else ["4822"])
+            self.assertTrue(projected["e_group"]["evidence"]["h5"])
