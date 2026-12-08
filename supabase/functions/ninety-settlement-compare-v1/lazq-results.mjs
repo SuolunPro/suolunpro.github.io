@@ -66,7 +66,7 @@ export function lazqResults(enabled, fetcher = fetch) {
         if (!candidates.length) continue;
         if (candidates.length !== 1) return {status:"AMBIGUOUS_FIXTURE"};
         const row = candidates[0];
-        if (!id(row.gameId) || !id(row.homeTeamId) || !id(row.awayTeamId) || row.homeTeamId === row.awayTeamId ||
+        if (!id(row.gameId) || !id(row.homeTeamId) || !id(row.awayTeamId) || row.homeTeamId.toLowerCase() === row.awayTeamId.toLowerCase() ||
             row.sclassName !== match.league || row.homeTeam !== match.home || row.awayTeam !== match.away ||
             Number(row.matchTime) * 1000 !== kickoff ||
             [["lazq_game_id","gameId"],["lazq_home_team_id","homeTeamId"],["lazq_away_team_id","awayTeamId"]]

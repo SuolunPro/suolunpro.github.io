@@ -121,7 +121,7 @@ function validateResults(day, matches, results) {
  for (const row of results.filter(x=>x.independent_verified === true)) {
   const m = matches.find(x=>String(x.match_no) === String(row.match_no));
   if (!m) continue;
-  if (['qiulaile_lottery_identity','sporttery_official',SEVENM_SOURCE].includes(row.source)) {
+  if (['qiulaile_lottery_identity','sporttery_official',SEVENM_SOURCE,'lazq_verified'].includes(row.source)) {
    if (!calculate(m,row,day) || (m.settlement && scoreConflict(m.settlement,row)))
     blocked.add(String(row.match_no));
    continue;
@@ -218,7 +218,8 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
       event:'github_result_resolution',elapsed_ms,issues});
      const staged=audit.results.find(row=>row.independent_verified===true&&String(row.match_no)===String(match.match_no));
      const disagreement=result&&staged&&result.ft!==staged.ft;
-     if(disagreement||status==='SCORE_CONFLICT'||status==='OFFICIAL_CANCELLED'||status==='POSTPONED'){
+     const lazqHeld=staged?.source==='lazq_verified'&&status==='QIULAILE_NOT_FINISHED';
+     if(lazqHeld||disagreement||status==='SCORE_CONFLICT'||status==='OFFICIAL_CANCELLED'||status==='POSTPONED'){
       audit.results=audit.results.filter(row=>String(row.match_no)!==String(match.match_no));
       if(disagreement||status==='SCORE_CONFLICT')conflicts.push(day+' '+match.match_no);
       deferred.push({sale_day:day,match_no:match.match_no,status:disagreement?'SCORE_CONFLICT':status});

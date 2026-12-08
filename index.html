@@ -1777,6 +1777,19 @@
            String(x.match_no)!==String(m.match_no)||!/^[1-9]\d*$/.test(String(id.sporttery_match_id))||
            (id.source_id??null)!==(m.source_id??null)||(id.source_url??null)!==(m.source_url??null)||
            !['home','away','league','kickoff'].every(key=>id[key]===m[key]))return null;
+      }else if(x.source==='lazq_verified'){
+        const id=x.fixture_identity,no=String(m.match_no);
+        const providerIds=['lazq_game_id','lazq_home_team_id','lazq_away_team_id'];
+        const lookup=Date.parse(id?.lookup_date+'T00:00:00Z'),sale=Date.parse(saleDay+'T00:00:00Z');
+        const observed=Date.parse(id?.observed_at);
+        if(!id||id.sale_day!==saleDay||id.match_no!==no||String(x.match_no)!==no||!/^\d{3}$/.test(no)||
+           !m.source_id||x.fotmob_match_id!=null||x.qiulaile_id!=null||
+           !['source_id','home','away','league','kickoff'].every(key=>id[key]===m[key])||
+           (id.source_url??null)!==(m.source_url??null)||
+           !providerIds.every(key=>/^[a-f0-9]{32}$/i.test(id[key]??'')&&(m[key]==null||m[key]===id[key]))||
+           id.lazq_home_team_id.toLowerCase()===id.lazq_away_team_id.toLowerCase()||
+           !Number.isFinite(lookup-sale)||Math.abs(lookup-sale)>86400000||
+           !Number.isFinite(observed)||observed<ko+7200000)return null;
       }else if(x.source==='qiulaile_lottery_identity'){
         const identity=x.fixture_identity;
         const no=String(m.match_no),sourceId=String(m.source_id??'');
@@ -1805,7 +1818,7 @@
       const status=(v,empty='NO_FORMAL_SELECTION')=>v===true?'HIT':v===false?'MISS':empty;
       const detail=(name,actual,picks,fields)=>{const values={};for(const f of fields)values[f]=hits[name+f];const primary=fields.slice().reverse().map(f=>values[f]).find(v=>v!=null);return {actual,picks:picks??null,hits:values,status:status(primary)};};
       const module_results={'胜平负':detail('胜平负',sp,t2,['Top1','Top2']),'让球':detail('让球',rq,hand,['Top1','Top2']),'比分':detail('比分',score,sc4?.length?sc4:sc3,['Top1','Top3','Top4']),'总进球':detail('总进球',goals,g3,['Top1','Top3']),'半全场':hs===null?{actual:null,picks:half,hits:{Top1:null,Top3:null},status:'PENDING_HALFTIME'}:detail('半全场',hs,half,['Top1','Top3']),'今日优选':{actual:sp,picks:sel,hits:{Top1:hits['今日优选Top1'],Top2:hits['今日优选Top2']},hit:hits['今日优选'],status:status(hits['今日优选'])},'冷门预警':{actual:sp,direction:cold.triggered===true?cold.direction??null:null,upset_occurred:cold.triggered===true?coldActual:null,hit:hits['冷门预警'],status:status(hits['冷门预警'],'NO_FORMAL_TRIGGER')},'单选精选':{actual:pickActual,direction:pick.direction??null,hit:hits['单选精选'],status:status(hits['单选精选'])}};
-      return {ht:x.ht??null,...(ht?{}:{halftime_pending:true}),ft:x.ft,verified_at:x.calculated_at,source_url:['qiulaile_frozen_fixture','qiulaile_lottery_identity'].includes(x.source)?'https://qiulaile.vip/api/matches?matchType=0&mode=full':'https://www.fotmob.com/api/data/matchDetails?matchId='+x.fotmob_match_id,qiulaile_id:x.qiulaile_id||null,fotmob_match_id:x.fotmob_match_id,scope:'90min_regular_ft',hits,module_results};
+      return {ht:x.ht??null,...(ht?{}:{halftime_pending:true}),ft:x.ft,verified_at:x.calculated_at,source_url:x.source==='lazq_verified'?'https://api.lazq.com/MobileFoot/dateGame?date='+(Date.parse(x.fixture_identity.lookup_date+'T00:00:00+08:00')/1000):['qiulaile_frozen_fixture','qiulaile_lottery_identity'].includes(x.source)?'https://qiulaile.vip/api/matches?matchType=0&mode=full':'https://www.fotmob.com/api/data/matchDetails?matchId='+x.fotmob_match_id,qiulaile_id:x.qiulaile_id||null,fotmob_match_id:x.fotmob_match_id,scope:'90min_regular_ft',hits,module_results};
     }
     const verifiedScoreCache=new Map();
     function preserveVerifiedScores(data){
@@ -1816,7 +1829,7 @@
         const x=saved[String(m.match_no)];
         if(x?.independent_verified===true&&(!m.settlement||(m.settlement.halftime_pending===true&&m.settlement.ft===x.ft&&m.settlement.ht==null&&x.ht!=null))){
           const verified=independentSettlement(m,x,data.sale_day);
-          if(verified){m.settlement=verified;m.result_verification={status:'VERIFIED',checked_at:x.calculated_at,source:'supabase_independent'};}
+          if(verified){m.settlement=verified;m.result_verification={status:'VERIFIED',checked_at:x.calculated_at,source:x.source==='lazq_verified'?x.source:'supabase_independent'};}
         }
       }
       return saved;
@@ -1846,7 +1859,7 @@
           saved[String(m.match_no)]=x;
           if(m.settlement&&!(m.settlement.halftime_pending===true&&m.settlement.ft===x.ft&&m.settlement.ht==null&&x.ht!=null))continue;
           m.settlement=verified;
-          m.result_verification={status:'VERIFIED',checked_at:x.calculated_at,source:'supabase_independent'};
+          m.result_verification={status:'VERIFIED',checked_at:x.calculated_at,source:x.source==='lazq_verified'?x.source:'supabase_independent'};
           changed=true;
         }
         try{localStorage.setItem('ninety-verified-results-v1:'+data.sale_day,JSON.stringify(saved));}catch{}
