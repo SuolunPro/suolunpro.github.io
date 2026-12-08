@@ -107,6 +107,13 @@ function recoveryIdentity(match, row) {
    Number.isSafeInteger(row[key]) && row[key]>0 &&
    (match[key]==null || Number(match[key])===row[key]));
 }
+function scoreConflict(current, incoming) {
+ return current.ft!==incoming.ft || (current.ht!=null && incoming.ht!=null && current.ht!==incoming.ht);
+}
+function canPublishScore(existing, incoming) {
+ return !existing || (existing.halftime_pending===true && existing.ht==null &&
+  existing.ft===incoming.ft && incoming.ht!=null);
+}
 function validateResults(day, matches, results) {
  uniqueNumbers(matches, day);
  uniqueNumbers(results, day);
@@ -115,7 +122,7 @@ function validateResults(day, matches, results) {
   const m = matches.find(x=>String(x.match_no) === String(row.match_no));
   if (!m) continue;
   if (['qiulaile_lottery_identity','sporttery_official',SEVENM_SOURCE].includes(row.source)) {
-   if (!calculate(m,row,day) || (m.settlement && (m.settlement.ft!==row.ft || m.settlement.ht!==row.ht)))
+   if (!calculate(m,row,day) || (m.settlement && scoreConflict(m.settlement,row)))
     blocked.add(String(row.match_no));
    continue;
   }
@@ -129,7 +136,7 @@ function validateResults(day, matches, results) {
   if ((recovered && !recoveryIdentity(m,row)) ||
       (!recovered && !audited && !pairs.length) || pairs.some(([a,b])=>String(a)!==String(b)))
    if (recovered || !m.settlement || pairs.length) blocked.add(String(row.match_no));
-  if (m.settlement && (m.settlement.ft!==row.ft || m.settlement.ht!==row.ht))
+  if (m.settlement && scoreConflict(m.settlement,row))
    blocked.add(String(row.match_no));
  }
  return blocked;
@@ -171,7 +178,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
   const latestFile=path.join(root,'data/engine4/latest.json');
   const latest=JSON.parse(fs.readFileSync(latestFile,'utf8'));
   const live=latest.sale_day===day;
-  if(![...doc.matches,...(live?latest.matches:[])].some(m=>m.predicted_at&&!m.settlement))continue;
+  if(![...doc.matches,...(live?latest.matches:[])].some(m=>m.predicted_at&&(!m.settlement||m.settlement.halftime_pending===true)))continue;
   const staging=(async()=>{
    try{
     const response=await fetchResults(url+'?sale_day='+day,{signal:AbortSignal.timeout(12000)});
@@ -187,7 +194,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
   })();
   const recoveryReasons=new Map();
   const overdue=recoverPending?doc.matches.filter(m=>(!onlyMatches||onlyMatches.has(m.match_no)) &&
-   m.predicted_at && m.prediction?.status==='PREDICTED' && !m.settlement &&
+   m.predicted_at && m.prediction?.status==='PREDICTED' && (!m.settlement||m.settlement.halftime_pending===true) &&
    !['OFFICIAL_VOID','OFFICIAL_CANCELLED'].includes(m.result_verification?.status) &&
    now>=Date.parse(String(m.kickoff).replace(' ','T')+'+08:00')+2*3600000):[];
   const local=(async()=>{
@@ -210,14 +217,16 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
      sourceIssues.push({sale_day:day,match_no:match.match_no,source:result?.source??null,
       event:'github_result_resolution',elapsed_ms,issues});
      const staged=audit.results.find(row=>row.independent_verified===true&&String(row.match_no)===String(match.match_no));
-     const disagreement=result&&staged&&(result.ft!==staged.ft||result.ht!==staged.ht);
+     const disagreement=result&&staged&&result.ft!==staged.ft;
      if(disagreement||status==='SCORE_CONFLICT'||status==='OFFICIAL_CANCELLED'||status==='POSTPONED'){
       audit.results=audit.results.filter(row=>String(row.match_no)!==String(match.match_no));
       if(disagreement||status==='SCORE_CONFLICT')conflicts.push(day+' '+match.match_no);
       deferred.push({sale_day:day,match_no:match.match_no,status:disagreement?'SCORE_CONFLICT':status});
      }else if(result){
       audit.results=audit.results.filter(row=>String(row.match_no)!==String(match.match_no));
-      audit.results.push({...result,match_no:match.match_no,independent_verified:true,
+      const halfConflict=result.ht!=null&&staged?.ht!=null&&result.ht!==staged.ht;
+      if(halfConflict)deferred.push({sale_day:day,match_no:match.match_no,status:'HALFTIME_CONFLICT'});
+      audit.results.push({...result,ht:halfConflict?null:(result.ht??null),match_no:match.match_no,independent_verified:true,
        calculated_at:new Date().toISOString()});
      }else if(status) deferred.push({sale_day:day,match_no:match.match_no,status});
      else if(!staged) remaining.push(match.match_no);
@@ -242,7 +251,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
    if(x.independent_verified!==true || blocked.has(String(x.match_no)))continue;
    const m=doc.matches.find(m=>String(m.match_no)===String(x.match_no));
    if(!m)continue;
-   if(m.settlement)continue;
+   if(!canPublishScore(m.settlement,x))continue;
    const settlement=calculate(m,x,day);
    if(!settlement)continue;
    m.settlement=settlement;
@@ -259,7 +268,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
   for(const x of audit.results){
    if(x.independent_verified!==true || blocked.has(String(x.match_no)))continue;
    const m=doc.matches.find(m=>String(m.match_no)===String(x.match_no));
-   if(m?.predicted_at && (!m.settlement || m.settlement.ft!==x.ft || m.settlement.ht!==x.ht)){
+   if(m?.predicted_at && (!m.settlement || m.settlement.ft!==x.ft || (x.ht!=null&&m.settlement.ht!==x.ht))){
     missingVerified.push(day+' '+x.match_no);
    }
   }
@@ -282,7 +291,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
      for(const m of latest.matches||[]){
       const fresh=doc.matches.find(x=>String(x.match_no)===String(m.match_no));
       if(blocked.has(String(m.match_no)))continue;
-      if(fresh?.settlement&&!m.settlement&&fresh.home===m.home&&fresh.away===m.away&&fresh.kickoff===m.kickoff&&fresh.predicted_at===m.predicted_at&&JSON.stringify(fresh.prediction)===JSON.stringify(m.prediction)){m.settlement=fresh.settlement;m.result_verification=fresh.result_verification;changed=true}
+      if(fresh?.settlement&&canPublishScore(m.settlement,fresh.settlement)&&fresh.home===m.home&&fresh.away===m.away&&fresh.kickoff===m.kickoff&&fresh.predicted_at===m.predicted_at&&JSON.stringify(fresh.prediction)===JSON.stringify(m.prediction)){m.settlement=fresh.settlement;m.result_verification=fresh.result_verification;changed=true}
      }
     if(changed){
      refreshMetrics(latest);
@@ -291,7 +300,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
     for(const x of audit.results){
      if(x.independent_verified!==true || blocked.has(String(x.match_no)))continue;
      const m=latest.matches.find(m=>String(m.match_no)===String(x.match_no));
-     if(m?.predicted_at && (!m.settlement || m.settlement.ft!==x.ft || m.settlement.ht!==x.ht)){
+     if(m?.predicted_at && (!m.settlement || m.settlement.ft!==x.ft || (x.ht!=null&&m.settlement.ht!==x.ht))){
       missingVerified.push('latest '+day+' '+x.match_no);
      }
     }
@@ -306,7 +315,7 @@ async function main({saleDays=dates, fetchResults=fetch, source='supabase_indepe
  if(pending.length||recoveryErrors.length||conflicts.length)process.exitCode=2;
  if(missingVerified.length){console.error('::error::Verified settlements not published:',missingVerified.join(', '));process.exitCode=2;}
 }
-module.exports={validateResults,main};
+module.exports={validateResults,calculate,canPublishScore,main};
 if(require.main===module){
  if(process.argv[2]==='--finished-mirror')writeFinishedMirror();
  else main({recoverPending:true}).catch(e=>{console.error(e);process.exitCode=1});

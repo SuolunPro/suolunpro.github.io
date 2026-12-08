@@ -3,6 +3,8 @@ import {createClient} from "npm:@supabase/supabase-js@2.95.0";
 import { lotterySources } from "./lottery-results.ts";
 import { sevenmResults } from "./sevenm-results.ts";
 import { fotmobPublic } from "./fotmob-public.ts";
+import { lazqResults } from "./lazq-results.mjs";
+const lazq = lazqResults(Deno.env.get("LAZQ_RESULTS_ENABLED") === "true");
 const out=(a:number,b:number)=>a>b?"胜":a===b?"平":"负";
 Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return Response.json({ok:false,error:"POST_REQUIRED"},{status:405});
@@ -12,6 +14,12 @@ Deno.serve(async(req:Request)=>{
  let body:any={};try{body=await req.json()}catch{}
  const day=String(body.sale_day||""); const regression=body.regression===true; const stage=body.stage===true&&!regression; const independent=body.independent===true&&!regression;
  if(!/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(day))return Response.json({ok:false,error:"BAD_DATE"},{status:400});
+ if(body.lazq_probe===true){
+  const receipt=await lazq.probe(day);
+  console.info(JSON.stringify({event:"lazq_egress_probe",sale_day:day,...receipt}));
+  return Response.json({ok:receipt.reports.every(row=>row.http===200),...receipt});
+ }
+ const resolveLazq=lazq.batch();
  const a=await sb.schema("ninety_core").from("engine4_result_shadow_audit").select("*").eq("sale_day",day);
  if(a.error)return Response.json({ok:false,error:"AUDIT_QUERY_FAILED"},{status:502});
  const url="https://raw.githubusercontent.com/SuolunPro/suolunpro.github.io/main/data/engine4/sales/"+day+".json";
@@ -23,7 +31,25 @@ Deno.serve(async(req:Request)=>{
  const numbers=ms.map((m:any)=>String(m.match_no));
  if(new Set(numbers).size!==numbers.length)return Response.json({ok:false,error:"DUPLICATE_FROZEN_NUMBERS"},{status:502});
  const results:any[]=[];
- const evidence=regression?ms.filter((m:any)=>m.settlement?.scope==="90min_regular_ft"&&m.settlement?.ht&&m.settlement?.ft).map((m:any)=>({match_no:m.match_no,fotmob_match_id:m.fotmob_match_id??m.settlement.fotmob_match_id,fotmob_ht:m.settlement.ht,fotmob_ft:m.settlement.ft,identity_verified:true})):a.data||[];
+ const archived=regression?await sb.schema("ninety_core").from("engine4_settlement_staging")
+  .select("match_no,source,qiulaile_id,ft,ht,fixture_identity").eq("sale_day",day).eq("independent_verified",true):null;
+ if(archived?.error)return Response.json({ok:false,error:"REGRESSION_IDENTITY_QUERY_FAILED"},{status:502});
+ const evidence=regression?ms.filter((m:any)=>m.settlement?.scope==="90min_regular_ft"&&m.settlement?.ft).map((m:any)=>{
+  const settled=m.settlement, source=m.result_verification?.source;
+  const qiulaileId=String(settled.qiulaile_id??"");
+  const frozenQiulaile=source==="qiulaile_frozen_fixture"&&/^[1-9]\d*$/.test(qiulaileId)&&qiulaileId===String(m.source_id)&&
+   ["https://qiulaile.vip/api/matches?matchType=0&mode=full","https://trade.500.com/jczq/"].includes(m.source_url);
+  const proof=archived?.data?.find(row=>row.match_no===m.match_no&&row.source===source&&
+   String(row.qiulaile_id)===qiulaileId&&row.ft===settled.ft&&row.ht===settled.ht);
+  const binding=proof?.fixture_identity;
+  const lotteryQiulaile=source==="qiulaile_lottery_identity"&&/^[1-9]\d*$/.test(qiulaileId)&&
+   m.source_id==="sale-board:"+day+":"+m.match_no&&binding?.sale_day===day&&binding?.match_no===m.match_no&&
+   ["source_id","source_url","home","away","league","kickoff"].every(key=>binding[key]===m[key]);
+  return {match_no:m.match_no,fotmob_match_id:m.fotmob_match_id??settled.fotmob_match_id,
+   qiulaile_id:frozenQiulaile||lotteryQiulaile?qiulaileId:null,
+   source:frozenQiulaile||lotteryQiulaile?source:null,
+   fotmob_ht:settled.ht??null,fotmob_ft:settled.ft,identity_verified:true};
+ }):a.data||[];
 
  const probe=body.verify_qiulaile_only===true;
  const sevenmEnabled=independent && !probe && Deno.env.get("SEVENM_RESULTS_ENABLED")==="true";
@@ -87,6 +113,14 @@ Deno.serve(async(req:Request)=>{
      continue;
     }
     const { result, issues, deferred } = await resolve(day, m, probe);
+    if(!result && !probe && !deferred && !issues?.some((issue:string)=>/CONFLICT|CANCELLED|POSTPONED/.test(issue))){
+     const observation=await resolveLazq(day,m);
+     if(observation.status!=="DISABLED"){
+      console.info(JSON.stringify({event:"lazq_fallback_observation",sale_day:day,match_no:m.match_no,...observation}));
+      results.push({match_no:m.match_no,status:"LOTTERY_UNCONFIRMED",issues,lazq_observation:observation});
+      continue;
+     }
+    }
     if (!result) {
      results.push({match_no:m.match_no,status:deferred||"LOTTERY_UNCONFIRMED",fixture_timing:primary.timing??prior,issues:fotmobEnabled?[primary.issue,...(issues??[])]:issues});
      if(deferred==="SCORE_CONFLICT")console.warn(JSON.stringify({event:"settlement_score_conflict",sale_day:day,match_no:m.match_no,issues}));
@@ -104,18 +138,18 @@ Deno.serve(async(req:Request)=>{
  }
  if(probe)return Response.json({ok:true,results});
  for(const e of evidence){
-  if(!e.identity_verified||!e.fotmob_ht||!e.fotmob_ft)continue;
+  if(!e.identity_verified||!e.fotmob_ft)continue;
   const m=ms.find((x:any)=>String(x.match_no)===String(e.match_no));
   if(!m){results.push({match_no:e.match_no,status:"MISSING_SNAPSHOT"});continue}
   if(!e.source&&!e.qiulaile_id&&((m.fotmob_match_id!=null&&Number(m.fotmob_match_id)!==Number(e.fotmob_match_id))||(m.fotmob_match_id==null&&(!Number.isSafeInteger(Number(e.fotmob_match_id))||Number(e.fotmob_match_id)<=0||!e.identity_verified)))){results.push({match_no:e.match_no,status:"ID_CONFLICT"});continue}
-  const ft=String(e.fotmob_ft).split(":").map(Number),ht=String(e.fotmob_ht).split(":").map(Number);
-  if(ft.length!==2||ht.length!==2||ft.some((v:number)=>!Number.isInteger(v)||v<0)||ht.some((v:number)=>!Number.isInteger(v)||v<0)||ht[0]>ft[0]||ht[1]>ft[1]){results.push({match_no:e.match_no,status:"BAD_SCORE"});continue}
-  const sp=out(ft[0],ft[1]),hs=out(ht[0],ht[1])+"-"+sp,score=ft.join(":"),total=ft[0]+ft[1],goals=total>=7?"7+":total;
+  const ft=String(e.fotmob_ft).split(":").map(Number),ht=e.fotmob_ht==null?null:String(e.fotmob_ht).split(":").map(Number);
+  if(ft.length!==2||(ht!=null&&ht.length!==2)||ft.some((v:number)=>!Number.isInteger(v)||v<0)||ht?.some((v:number)=>!Number.isInteger(v)||v<0)||ht?.some((v:number,i:number)=>v>ft[i])){results.push({match_no:e.match_no,status:"BAD_SCORE"});continue}
+  const sp=out(ft[0],ft[1]),hs=ht?out(ht[0],ht[1])+"-"+sp:null,score=ft.join(":"),total=ft[0]+ft[1],goals=total>=7?"7+":total;
   const mod=m.prediction?.modules||{},arr=(name:string,key:string)=>Array.isArray(mod[name]?.[key])?mod[name][key]:null;
   const top2=arr("胜平负","top2"),rq=Number.isInteger(m.handicap)?"让"+out(ft[0]+m.handicap,ft[1]):null,hand=arr("让球","top2"),sc3=arr("比分","top3"),sc4=arr("比分","top4"),g3=arr("总进球","top3"),half=arr("半全场","top3");
   const first=(a:any[],v:any)=>a?.length?a[0]===v:null,includes=(a:any[],v:any,n:number)=>a&&a.length>=n?a.slice(0,n).includes(v):null;
   const pick=m.single_pick,selection=mod["今日优选"]?.selection,sel=Array.isArray(selection)?selection:selection==null?[]:[selection],cold=mod["冷门预警"]||{},coldActual=cold.direction==="主队不胜"?sp!=="胜":cold.direction==="主队不败"?sp!=="负":cold.direction==="分胜负"?sp!=="平":null;
-  const hits:any={"胜平负Top1":mod["胜平负"]?.top1==null?null:mod["胜平负"].top1===sp,"胜平负Top2":includes(top2,sp,2),"让球Top1":rq?first(hand,rq):null,"让球Top2":rq?includes(hand,rq,2):null,"比分Top1":first(sc3,score),"比分Top3":includes(sc3,score,3),"比分Top4":includes(sc4,score,4),"总进球Top1":first(g3,goals),"总进球Top3":includes(g3,goals,3),"半全场Top1":first(half,hs),"半全场Top3":includes(half,hs,3),"今日优选Top1":sel.length?sel[0]===sp:null,"今日优选Top2":sel.length>=2?sel.slice(0,2).includes(sp):null,"冷门预警":cold.triggered===true?coldActual:null,"单选精选":["SELECTED","HISTORICAL_COHORT"].includes(pick?.status)?pick.play==="让球"?(rq===null?null:pick.direction===rq):pick.direction===sp:null};
+  const hits:any={"胜平负Top1":mod["胜平负"]?.top1==null?null:mod["胜平负"].top1===sp,"胜平负Top2":includes(top2,sp,2),"让球Top1":rq?first(hand,rq):null,"让球Top2":rq?includes(hand,rq,2):null,"比分Top1":first(sc3,score),"比分Top3":includes(sc3,score,3),"比分Top4":includes(sc4,score,4),"总进球Top1":first(g3,goals),"总进球Top3":includes(g3,goals,3),"半全场Top1":hs===null?null:first(half,hs),"半全场Top3":hs===null?null:includes(half,hs,3),"今日优选Top1":sel.length?sel[0]===sp:null,"今日优选Top2":sel.length>=2?sel.slice(0,2).includes(sp):null,"冷门预警":cold.triggered===true?coldActual:null,"单选精选":["SELECTED","HISTORICAL_COHORT"].includes(pick?.status)?pick.play==="让球"?(rq===null?null:pick.direction===rq):pick.direction===sp:null};
   hits["今日优选"]=hits["今日优选Top2"]??hits["今日优选Top1"];
   const status=(v:any,empty="NO_FORMAL_SELECTION")=>v===true?"HIT":v===false?"MISS":empty;
   const detail=(name:string,actual:any,picks:any,fields:string[])=>{
@@ -128,7 +162,7 @@ Deno.serve(async(req:Request)=>{
    "让球":detail("让球",rq,hand,["Top1","Top2"]),
    "比分":detail("比分",score,sc4?.length?sc4:sc3,["Top1","Top3","Top4"]),
    "总进球":detail("总进球",goals,g3,["Top1","Top3"]),
-   "半全场":detail("半全场",hs,half,["Top1","Top3"]),
+   "半全场":hs===null?{actual:null,picks:half,hits:{Top1:null,Top3:null},status:"PENDING_HALFTIME"}:detail("半全场",hs,half,["Top1","Top3"]),
    "今日优选":{actual:sp,picks:sel,hits:{Top1:hits["今日优选Top1"],Top2:hits["今日优选Top2"]},hit:hits["今日优选"],status:status(hits["今日优选"])},
    "冷门预警":{actual:sp,direction:cold.triggered===true?cold.direction??null:null,upset_occurred:cold.triggered===true?coldActual:null,hit:hits["冷门预警"],status:status(hits["冷门预警"],"NO_FORMAL_TRIGGER")},
    "单选精选":{actual:pick?.play==="让球"?rq:sp,direction:pick?.direction??null,hit:hits["单选精选"],status:status(hits["单选精选"])}

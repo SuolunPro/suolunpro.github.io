@@ -273,3 +273,19 @@ test('7M HTML detail uses only an explicit finished-list 90-minute score',async(
   assert.ok(result.issues.some(issue=>issue.includes('SEVENM_HTML_RESPONSE')));
  }
 });
+
+test('verified full-time result settles full-time markets while halftime is pending',()=>{
+ const {calculate,canPublishScore}=require('./publish-supabase-settlement.cjs');
+ const fixture={...match,kickoff:'2026-11-21 21:00',predicted_at:'2026-11-21T10:00:00Z',handicap:-1,
+  prediction:{status:'PREDICTED',modules:{'胜平负':{top1:'平'},'半全场':{top3:['胜-平','平-平','负-平']}}}};
+ const partial=calculate(fixture,{...row,ht:null},day);
+ assert.equal(partial.ft,'2:2');
+ assert.equal(partial.hits['胜平负Top1'],true);
+ assert.equal(partial.hits['半全场Top1'],null);
+ assert.equal(partial.module_results['半全场'].status,'PENDING_HALFTIME');
+ assert.equal(canPublishScore(partial,row),true);
+ assert.equal(canPublishScore(partial,{...row,ft:'3:2'}),false);
+ assert.equal(canPublishScore({...partial,ht:'1:0'},row),false);
+ assert.equal(calculate(fixture,{...row,ht:'3:0'},day),null);
+ assert.equal(calculate({...fixture,fotmob_match_id:123},{...row,ht:null},day),null);
+});

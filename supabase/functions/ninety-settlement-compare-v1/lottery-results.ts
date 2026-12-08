@@ -10,8 +10,8 @@ const team = (value: unknown) => label(value).replace(/^赫塔费$/, "赫塔菲"
 
 function scores(ft: string, ht: string) {
   const f = score(ft), h = score(ht);
-  if (!f || !h || +h[1] > +f[1] || +h[2] > +f[2]) return null;
-  return { ft: +f[1] + ":" + +f[2], ht: +h[1] + ":" + +h[2] };
+  if (!f || (String(ht ?? "").trim() !== "" && (!h || +h[1] > +f[1] || +h[2] > +f[2]))) return null;
+  return { ft: +f[1] + ":" + +f[2], ht: h ? +h[1] + ":" + +h[2] : null };
 }
 
 // Reviewed cross-source evidence for cup fixtures blocked by the league-only rule.
@@ -185,8 +185,12 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
     let result = qiulaileResult(day, match, rows);
     if (result && cachedMirror.length) {
       const retained = qiulaileResult(day, match, [], cachedMirror);
-      if (retained && (retained.ft !== result.ft || retained.ht !== result.ht)) {
+      if (retained && retained.ft !== result.ft) {
         return { result: null, issues: ["QIULAILE_MIRROR_SCORE_CONFLICT"], deferred: "SCORE_CONFLICT" };
+      }
+      if (retained?.ht != null && result.ht != null && retained.ht !== result.ht) {
+        issues.push("QIULAILE_MIRROR_HALFTIME_CONFLICT");
+        result = {...result, ht:null};
       }
     }
     if (!result) {
@@ -234,20 +238,27 @@ export function lotterySources(fetcher: typeof fetch = fetch, cachedMirror: any[
       throw Error("SPORTTERY_FETCH_FAILED: " + String(error)); })), outcome500]);
     const officialResult = sportteryResult(day, match, officialRows);
     if (candidate500 && officialResult) {
-      if (candidate500.ft !== officialResult.ft || candidate500.ht !== officialResult.ht) {
+      if (candidate500.ft !== officialResult.ft) {
         issues.push("LOTTERY500_SPORTTERY_CONFLICT");
         return { result: null, issues, deferred: "SCORE_CONFLICT" };
+      }
+      if (candidate500.ht != null && officialResult.ht != null && candidate500.ht !== officialResult.ht) {
+        issues.push("LOTTERY500_SPORTTERY_HALFTIME_CONFLICT");
+        officialResult.ht = null;
       }
       console.info(JSON.stringify({ event: "lottery500_confirmed", sale_day: day, match_no: match.match_no }));
     }
     if (!officialResult) issues.push("SPORTTERY_UNCONFIRMED");
     if (backup?.result) {
       const observed = [officialResult, candidate500].filter(Boolean);
-      if (observed.some(row => row!.ft !== backup.result.ft || row!.ht !== backup.result.ht)) {
+      if (observed.some(row => row!.ft !== backup.result.ft)) {
         issues.push("SEVENM_SECOND_SOURCE_SCORE_CONFLICT");
         return { result: null, issues, deferred: "SCORE_CONFLICT" };
       }
-      return { result: backup.result, issues };
+      const halfConflict = issues.includes("LOTTERY500_SPORTTERY_HALFTIME_CONFLICT") ||
+        observed.some(row => row!.ht != null && backup.result.ht != null && row!.ht !== backup.result.ht);
+      if (halfConflict) issues.push("SEVENM_SECOND_SOURCE_HALFTIME_CONFLICT");
+      return { result: halfConflict ? {...backup.result, ht:null} : backup.result, issues };
     }
     return { result: officialResult, issues };
   };

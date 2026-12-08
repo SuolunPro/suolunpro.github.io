@@ -53,8 +53,9 @@ export function settlement(row, match) {
       (match.handicap != null && match.handicap !== row.handicap) || match.home !== row.home || match.away !== row.away ||
       String(match.source_id) !== row.source_id || /PENDING|CONFLICT/i.test(match.identity_status ?? '') ||
       match.result_verification?.status !== 'VERIFIED' || result?.scope !== '90min_regular_ft' ||
-      !/^\d{1,2}:\d{1,2}$/.test(result.ft) || !/^\d{1,2}:\d{1,2}$/.test(result.ht) ||
-      result.ht.split(':').some((goals, i) => Number(goals) > Number(result.ft.split(':')[i])) ||
+      !/^\d{1,2}:\d{1,2}$/.test(result.ft) ||
+      (result.ht!=null&&(!/^\d{1,2}:\d{1,2}$/.test(result.ht)||
+        result.ht.split(':').some((goals, i) => Number(goals) > Number(result.ft.split(':')[i])))) ||
       !(verified > kickoff && verified > stamp(row.kickoff))) return null;
-  return {ht:result.ht, ft:result.ft, verified_at:iso(verified)};
+  return {ht:result.ht??null, ft:result.ft, verified_at:iso(verified)};
 }

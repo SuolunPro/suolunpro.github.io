@@ -991,7 +991,7 @@
       }
       const preview=!match.settlement?match.supabase_verified_score:null;
       const score=el('div','score',match.settlement?.ft||preview?.ft||'VS');
-      if(!previewOnly)score.append(el('span','',match.settlement?`半场 ${label(match.settlement.ht)} · 正式赛果`:preview?`半场 ${label(preview.ht)} · 已核验比分，模块结算同步中`:'赛前预测'));
+      if(!previewOnly)score.append(el('span','',match.settlement?match.settlement.ht==null?'半场待核验 · 90分钟赛果已确认':`半场 ${label(match.settlement.ht)} · 正式赛果`:preview?`半场 ${label(preview.ht)} · 已核验比分，模块结算同步中`:'赛前预测'));
       row.append(teams,score);card.append(row)
     }
     function choices(card,match,items,probabilities){
@@ -1764,7 +1764,7 @@
     const SUPABASE_SETTLEMENT_STAGING='https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-public-settlement-staging-v1';
     function independentSettlement(m,x,saleDay){
       const parse=v=>{const a=/^(\d+):(\d+)$/.exec(v||'');return a?[+a[1],+a[2]]:null;};
-      const ft=parse(x.ft),ht=parse(x.ht);if(!ft||!ht||ht.some((n,i)=>n>ft[i]))return null;
+      const ft=parse(x.ft),ht=parse(x.ht);if(!ft||(x.ht!=null&&!ht)||ht?.some((n,i)=>n>ft[i]))return null;
       const ko=Date.parse(String(m.kickoff||'').replace(' ','T')+'+08:00');
       const pred=Date.parse(m.predicted_at||'');
       if(!Number.isFinite(ko)||!Number.isFinite(pred)||pred>=ko||Date.now()<ko+7200000||m.prediction?.status!=='PREDICTED')return null;
@@ -1791,7 +1791,7 @@
         if(!Number.isSafeInteger(Number(x.fotmob_match_id))||Number(x.fotmob_match_id)<=0)return null;
         if(m.fotmob_match_id!=null&&Number(m.fotmob_match_id)!==Number(x.fotmob_match_id))return null;
       }
-      const out=(a,b)=>a>b?'胜':a===b?'平':'负',sp=out(...ft),hs=out(...ht)+'-'+sp,score=x.ft;
+      const out=(a,b)=>a>b?'胜':a===b?'平':'负',sp=out(...ft),hs=ht?out(...ht)+'-'+sp:null,score=x.ft;
       const mod=m.prediction.modules||{},arr=(name,key)=>Array.isArray(mod[name]?.[key])?mod[name][key]:null;
       const t2=arr('胜平负','top2'),rq=Number.isInteger(m.handicap)?'让'+out(ft[0]+m.handicap,ft[1]):null,hand=arr('让球','top2'),sc3=arr('比分','top3'),sc4=arr('比分','top4'),g3=arr('总进球','top3'),half=arr('半全场','top3');
       const first=(a,v)=>a?.length?a[0]===v:null,inc=(a,v,n)=>a&&a.length>=n?a.slice(0,n).includes(v):null;
@@ -1800,12 +1800,12 @@
       const cold=mod['冷门预警']||{},coldActual=cold.direction==='主队不胜'?sp!=='胜':cold.direction==='主队不败'?sp!=='负':cold.direction==='分胜负'?sp!=='平':null;
       const pick=m.single_pick||{};
       const pickActual=pick.play==='让球'?(Number.isInteger(pick.handicap)&&pick.handicap===m.handicap?rq:null):sp;
-      const hits={'胜平负Top1':mod['胜平负']?.top1==null?null:mod['胜平负'].top1===sp,'胜平负Top2':inc(t2,sp,2),'让球Top1':rq?first(hand,rq):null,'让球Top2':rq?inc(hand,rq,2):null,'比分Top1':first(sc3,score),'比分Top3':inc(sc3,score,3),'比分Top4':inc(sc4,score,4),'总进球Top1':first(g3,goals),'总进球Top3':inc(g3,goals,3),'半全场Top1':first(half,hs),'半全场Top3':inc(half,hs,3),'今日优选Top1':sel.length?sel[0]===sp:null,'今日优选Top2':sel.length>=2?sel.slice(0,2).includes(sp):null,'冷门预警':cold.triggered===true?coldActual:null,'单选精选':['SELECTED','HISTORICAL_COHORT'].includes(pick.status)&&pickActual!=null?pick.direction===pickActual:null};
+      const hits={'胜平负Top1':mod['胜平负']?.top1==null?null:mod['胜平负'].top1===sp,'胜平负Top2':inc(t2,sp,2),'让球Top1':rq?first(hand,rq):null,'让球Top2':rq?inc(hand,rq,2):null,'比分Top1':first(sc3,score),'比分Top3':inc(sc3,score,3),'比分Top4':inc(sc4,score,4),'总进球Top1':first(g3,goals),'总进球Top3':inc(g3,goals,3),'半全场Top1':hs===null?null:first(half,hs),'半全场Top3':hs===null?null:inc(half,hs,3),'今日优选Top1':sel.length?sel[0]===sp:null,'今日优选Top2':sel.length>=2?sel.slice(0,2).includes(sp):null,'冷门预警':cold.triggered===true?coldActual:null,'单选精选':['SELECTED','HISTORICAL_COHORT'].includes(pick.status)&&pickActual!=null?pick.direction===pickActual:null};
       hits['今日优选']=hits['今日优选Top2']??hits['今日优选Top1'];
       const status=(v,empty='NO_FORMAL_SELECTION')=>v===true?'HIT':v===false?'MISS':empty;
       const detail=(name,actual,picks,fields)=>{const values={};for(const f of fields)values[f]=hits[name+f];const primary=fields.slice().reverse().map(f=>values[f]).find(v=>v!=null);return {actual,picks:picks??null,hits:values,status:status(primary)};};
-      const module_results={'胜平负':detail('胜平负',sp,t2,['Top1','Top2']),'让球':detail('让球',rq,hand,['Top1','Top2']),'比分':detail('比分',score,sc4?.length?sc4:sc3,['Top1','Top3','Top4']),'总进球':detail('总进球',goals,g3,['Top1','Top3']),'半全场':detail('半全场',hs,half,['Top1','Top3']),'今日优选':{actual:sp,picks:sel,hits:{Top1:hits['今日优选Top1'],Top2:hits['今日优选Top2']},hit:hits['今日优选'],status:status(hits['今日优选'])},'冷门预警':{actual:sp,direction:cold.triggered===true?cold.direction??null:null,upset_occurred:cold.triggered===true?coldActual:null,hit:hits['冷门预警'],status:status(hits['冷门预警'],'NO_FORMAL_TRIGGER')},'单选精选':{actual:pickActual,direction:pick.direction??null,hit:hits['单选精选'],status:status(hits['单选精选'])}};
-      return {ht:x.ht,ft:x.ft,verified_at:x.calculated_at,source_url:['qiulaile_frozen_fixture','qiulaile_lottery_identity'].includes(x.source)?'https://qiulaile.vip/api/matches?matchType=0&mode=full':'https://www.fotmob.com/api/data/matchDetails?matchId='+x.fotmob_match_id,qiulaile_id:x.qiulaile_id||null,fotmob_match_id:x.fotmob_match_id,scope:'90min_regular_ft',hits,module_results};
+      const module_results={'胜平负':detail('胜平负',sp,t2,['Top1','Top2']),'让球':detail('让球',rq,hand,['Top1','Top2']),'比分':detail('比分',score,sc4?.length?sc4:sc3,['Top1','Top3','Top4']),'总进球':detail('总进球',goals,g3,['Top1','Top3']),'半全场':hs===null?{actual:null,picks:half,hits:{Top1:null,Top3:null},status:'PENDING_HALFTIME'}:detail('半全场',hs,half,['Top1','Top3']),'今日优选':{actual:sp,picks:sel,hits:{Top1:hits['今日优选Top1'],Top2:hits['今日优选Top2']},hit:hits['今日优选'],status:status(hits['今日优选'])},'冷门预警':{actual:sp,direction:cold.triggered===true?cold.direction??null:null,upset_occurred:cold.triggered===true?coldActual:null,hit:hits['冷门预警'],status:status(hits['冷门预警'],'NO_FORMAL_TRIGGER')},'单选精选':{actual:pickActual,direction:pick.direction??null,hit:hits['单选精选'],status:status(hits['单选精选'])}};
+      return {ht:x.ht??null,...(ht?{}:{halftime_pending:true}),ft:x.ft,verified_at:x.calculated_at,source_url:['qiulaile_frozen_fixture','qiulaile_lottery_identity'].includes(x.source)?'https://qiulaile.vip/api/matches?matchType=0&mode=full':'https://www.fotmob.com/api/data/matchDetails?matchId='+x.fotmob_match_id,qiulaile_id:x.qiulaile_id||null,fotmob_match_id:x.fotmob_match_id,scope:'90min_regular_ft',hits,module_results};
     }
     const verifiedScoreCache=new Map();
     function preserveVerifiedScores(data){
@@ -1814,7 +1814,7 @@
       if(!saved){try{saved=JSON.parse(localStorage.getItem('ninety-verified-results-v1:'+day)||'{}');}catch{saved={};}verifiedScoreCache.set(day,saved);}
       for(const m of data.matches){
         const x=saved[String(m.match_no)];
-        if(!m.settlement&&x&&x.independent_verified===true){
+        if(x?.independent_verified===true&&(!m.settlement||(m.settlement.halftime_pending===true&&m.settlement.ft===x.ft&&m.settlement.ht==null&&x.ht!=null))){
           const verified=independentSettlement(m,x,data.sale_day);
           if(verified){m.settlement=verified;m.result_verification={status:'VERIFIED',checked_at:x.calculated_at,source:'supabase_independent'};}
         }
@@ -1844,7 +1844,7 @@
           const verified=independentSettlement(m,x,data.sale_day);
           if(!verified)continue;
           saved[String(m.match_no)]=x;
-          if(m.settlement)continue;
+          if(m.settlement&&!(m.settlement.halftime_pending===true&&m.settlement.ft===x.ft&&m.settlement.ht==null&&x.ht!=null))continue;
           m.settlement=verified;
           m.result_verification={status:'VERIFIED',checked_at:x.calculated_at,source:'supabase_independent'};
           changed=true;
