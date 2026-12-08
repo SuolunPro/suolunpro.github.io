@@ -130,6 +130,25 @@ test('official results require unique teams, kickoff and lottery date/number',()
  assert.equal(sportteryResult(asiaDay,crossDay,[{...officialResult,matchDate:'2026-12-02',matchTime:'01:00'}]).ft,'2:1');
 });
 
+test('Qiulaile verifies a marked European league-stage fixture independently of halftime',()=>{
+ const fixture={...asiaMatch,league:'欧冠杯'};
+ const row={...asiaResult,league:fixture.league};
+ assert.equal(qiulaileResult(asiaDay,fixture,[],[row]).transport,'github_mirror');
+ assert.equal(qiulaileResult(asiaDay,fixture,[{...row,scoreText:'2:1',halfScoreText:''}]).ht,null);
+ assert.equal(qiulaileResult(asiaDay,fixture,[{...row,halfScoreText:'半 1:0'}]).ft,'2:1');
+ assert.equal(qiulaileResult(asiaDay,fixture,[{...row,gameGroupName:'淘汰赛'}]),null);
+ assert.equal(qiulaileResult(asiaDay,fixture,[{...row,overtimeInfo:'加时'}]),null);
+});
+
+test('Qiulaile English Championship alias still requires the exact sale slot and kickoff',()=>{
+ const fixture={...asiaMatch,source_id:'sale-board:'+asiaDay+':001',league:'英冠',
+  home:'女王巡游',away:'伍尔弗汉普顿'};
+ const row={...asiaResult,league:fixture.league,home:fixture.home,away:'狼队'};
+ assert.equal(qiulaileResult(asiaDay,fixture,[row]).source,'qiulaile_lottery_identity');
+ assert.equal(qiulaileResult(asiaDay,fixture,[{...row,displayNo:'周二002'}]),null);
+ assert.equal(qiulaileResult(asiaDay,fixture,[{...row,kickoff:'18:10'}]),null);
+});
+
 test('official feed recovers when both Qiulaile transports fail, failure reports remain actionable',async()=>{
  const calls=[];
  const fetcher=async url=>{

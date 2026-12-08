@@ -38,19 +38,21 @@ export function qiulaileResult(day: string, match: any, rows: any[], mirror: any
   const matched = findQiulaileFixture(day, match, rows, mirror);
   if (!matched) return null;
   const f = matched.fixture as any;
-  const s = /^(\d+:\d+) \((\d+:\d+)\)$/.exec(f.scoreText || "");
-  const groupStage = match.league === "亚冠精英" && /^[A-H]组$/.test(label(f.gameGroupName));
+  const s = /^(\d{1,2}:\d{1,2})(?: \((\d{1,2}:\d{1,2})\))?$/.exec(f.scoreText || "");
+  const groupStage = ["亚冠精英", "欧冠杯"].includes(match.league) && /^[A-H]组$/.test(label(f.gameGroupName));
   const regularLeague = !/杯|淘汰|附加|季后|决赛|美职业/.test(match.league) && /联|甲|乙|超|英冠|德丙/.test(match.league);
   if (!s || f.state !== "finished" || f.statusText !== "完" ||
-      s[1] !== f.homeScore + ":" + f.awayScore || f.halfScoreText !== "半 " + s[2]) return null;
+      s[1] !== f.homeScore + ":" + f.awayScore) return null;
   const reviewed = reviewedCupResults.get(day + "/" + match.match_no + "/" + f.id);
   const explicitlyRegular = /^常规时间(\d{1,2}:\d{1,2})(?:[，,]|$)/.exec(String(f.overtimeInfo ?? ""));
   const phaseConfirmed = f.overtimeInfo ? explicitlyRegular?.[1] === s[1] :
     groupStage || regularLeague || (reviewed?.ft === s[1] && reviewed?.ht === s[2]);
   if (!phaseConfirmed) return null;
-  const result = scores(s[1], s[2]);
-  if (!result) return null;
-  return { ...result, qiulaile_id: String(f.id), fixture_identity: matched.identity,
+  const halftime = /^半 (\d{1,2}:\d{1,2})$/.exec(f.halfScoreText ?? "")?.[1];
+  const result = scores(s[1], s[2] && s[2] === halftime ? s[2] : "");
+  const verifiedScore = result ?? scores(s[1], "");
+  if (!verifiedScore) return null;
+  return { ...verifiedScore, qiulaile_id: String(f.id), fixture_identity: matched.identity,
     source: matched.identity ? "qiulaile_lottery_identity" : "qiulaile_frozen_fixture",
     transport: matched.fromMirror ? "github_mirror" : "direct",
     ...(reviewed && !f.overtimeInfo ? { corroboration_url: reviewed.evidence } : {}) };

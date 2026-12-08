@@ -29,6 +29,7 @@ function normalizeLabel(label: string) {
 function normalizeTeam(label: string, league: string) {
   const normalized = normalizeLabel(label);
   if (league === "葡超" && normalized === "艾华卡") return "阿尔维卡";
+  if (league === "英冠" && normalized === "伍尔弗汉普顿") return "狼队";
   return TEAM_ALIASES[normalized] ?? normalized;
 }
 
