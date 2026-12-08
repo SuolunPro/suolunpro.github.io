@@ -69,6 +69,7 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
+          printf 'Engine4 source revision: %s\n' "$(git rev-parse HEAD)"
           test -s ../website/data/engine4/latest.json
           cp ../website/engine4/market_bridge.py engine4/market_bridge.py
           cp ../website/data/engine4/latest.json data/engine4/latest.json
