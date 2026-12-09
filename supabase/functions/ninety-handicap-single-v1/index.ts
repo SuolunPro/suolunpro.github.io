@@ -1,3 +1,4 @@
+import {adminBearer,engine4AdminAllowed} from '../_shared/engine4-admin.ts';
 import {createRemoteJWKSet, jwtVerify} from 'npm:jose@6.1.3';
 import {createClient} from 'npm:@supabase/supabase-js@2.95.0';
 import {archivePattern,archiveTime,bjtDay,datePattern,iso,prediction,settlement,start,stamp} from './rules.mjs';
@@ -133,6 +134,7 @@ Deno.serve(async(req:Request)=>{
       return reply(receipt,receipt.ok?200:502);
     }
     if(req.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405);
+    if(!await engine4AdminAllowed(adminBearer(req)))return reply({error:'UNAUTHORIZED'},403);
     const day=new URL(req.url).searchParams.get('sale_day')??bjtDay(Date.now());
     if(!datePattern.test(day)||!Number.isFinite(Date.parse(day))||iso(Date.parse(day)).slice(0,10)!==day)
       return reply({error:'INVALID_SALE_DAY'},400);
