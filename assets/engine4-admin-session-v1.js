@@ -2,7 +2,8 @@
   const authUrl='https://zssourkgabcxibggwhqm.supabase.co/auth/v1/';
   const apiKey='sb_publishable_94kSLoSqua2oF4T0C-qBmA_t3jlZ4h7';
   const key='ninety_engine4_admin_session_v1';
-  let session=null,refresh=null,generation=0;
+  let session=null,refresh=null,generation=0,verified=null,verification=null;
+  const notify=state=>window.dispatchEvent(new CustomEvent('engine4-admin-session-change',{detail:{state}}));
   function save(value){
     session=value;
     try{
@@ -12,8 +13,9 @@
   }
   function clear(){
     generation++;
-    refresh=null;
+    refresh=null;verified=null;verification=null;
     save(null);
+    notify('cleared');
     try{sessionStorage.removeItem('ninety_spf_admin_session')}catch{}
   }
   async function request(path,{body,token}={}){
@@ -41,9 +43,49 @@
     try{return await pending}
     finally{if(refresh===pending)refresh=null}
   }
+  // Reuse the existing admin-only RPC with a non-existent fixture. The server
+  // validates the current Auth user, session and live administrator membership
+  // before returning not_available. No collection or additional login is needed.
+  async function verifiedToken({fresh=false}={}){
+    if(!session&&!restore())throw Error('ADMIN_AUTH_DENIED');
+    const before=generation;
+    let bearer;
+    try{bearer=await token()}catch(error){if(before===generation)clear();throw error}
+    if(before!==generation)throw Error('ADMIN_AUTH_DENIED');
+    if(!fresh&&verified?.bearer===bearer&&verified.until>Date.now())return bearer;
+    if(verification?.bearer===bearer&&verification.generation===before)return verification.promise;
+    const pending={bearer,generation:before};
+    pending.promise=(async()=>{
+      try{
+        const response=await fetch('https://zssourkgabcxibggwhqm.supabase.co/rest/v1/rpc/lazq_admin_fixture_v1',{
+          method:'POST',headers:{apikey:apiKey,Authorization:'Bearer '+bearer,'Content-Type':'application/json'},
+          body:JSON.stringify({p_source:'0'}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
+          signal:AbortSignal.timeout(10000)});
+        if(!response.ok)throw Error([401,403].includes(response.status)?'ADMIN_AUTH_DENIED':'ADMIN_AUTH_UNAVAILABLE');
+        const result=await response.json();
+        if(result?.status!=='not_available'||result.source_id!=='0'||result.used_in_model!==false||
+           before!==generation||session?.access_token!==bearer)throw Error('ADMIN_AUTH_DENIED');
+        verified={bearer,until:Math.min(Date.now()+30000,session.expires_at)};
+        return bearer;
+      }catch(error){
+        if(before===generation){
+          verified=null;
+          if(error.message==='ADMIN_AUTH_DENIED')clear();
+          else notify('unverified');
+        }
+        throw error;
+      }finally{if(verification===pending)verification=null}
+    })();
+    verification=pending;
+    return pending.promise;
+  }
   async function signIn(email,password){
     clear();
-    await exchange('password',{email,password});
+    try{
+      await exchange('password',{email,password});
+      await verifiedToken({fresh:true});
+      notify('verified');
+    }catch(error){clear();throw error}
   }
   function restore(){
     try{
@@ -63,7 +105,7 @@
   let loginPending=null;
   async function ensureToken(email){
     if(session||restore()){
-      try{return await token()}catch{clear()}
+      try{return await verifiedToken()}catch{clear()}
     }
     if(loginPending)return loginPending;
     if(typeof email!=='string'||!email)throw Error('ADMIN_AUTH_DENIED');
@@ -94,5 +136,5 @@
     });
     try{return await loginPending}finally{loginPending=null}
   }
-  window.engine4AdminSession={signIn,signOut,restore,token,clear,ensureToken};
+  window.engine4AdminSession={signIn,signOut,restore,token,clear,ensureToken,verifiedToken};
 })();

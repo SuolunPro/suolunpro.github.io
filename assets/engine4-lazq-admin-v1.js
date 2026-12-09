@@ -31,41 +31,30 @@
       const row=element('div');row.append(element('strong',(names[key]||key)+'：'));showValue(row,item,depth+1);parent.append(row);
     }
   }
-  function mount(card,match,day,context){
+  async function mount(card,match,day,context){
     if(!context.allowed()||!validSource(match.source_id))return;
+    const session=window.engine4AdminSession;
+    if(!session?.verifiedToken)return;
+    try{await session.verifiedToken()}catch{return}
+    if(!context.allowed()||!card.isConnected||card.querySelector('[data-lazq-admin-detail]'))return;
     const root=element('details');root.className='intel-review';root.style.marginTop='10px';
-    root.append(element('summary','拉澳赛前情报与基本面 · 管理员影子'));
+    root.dataset.lazqAdminDetail='1';
+    root.append(element('summary','赛前深度情报'));
     const body=element('div');root.append(body);card.append(root);
     let seq=0;
     const current=id=>id===seq&&root.isConnected&&root.open&&context.allowed();
-    function login(id){
-      if(!current(id))return;
-      const form=element('form'),password=element('input'),button=element('button','管理员验证');
-      password.type='password';password.autocomplete='current-password';password.required=true;password.placeholder='管理员登录密码';button.type='submit';
-      form.append(element('p','此处需通过独立管理员身份验证。'),password,button);
-      body.replaceChildren(form);
-      form.onsubmit=async event=>{
-        event.preventDefault();if(!current(id))return;
-        button.disabled=true;const value=password.value;password.value='';
-        try{await window.engine4AdminSession.signIn(context.email,value);if(current(id))await load(id)}
-        catch{if(current(id))body.replaceChildren(element('p','管理员验证失败。关闭后重新打开可重试。'))}
-      };
-    }
     async function load(id){
       if(!current(id))return;
       body.replaceChildren(element('p','正在读取影子资料…'));
       try{
-        const session=window.engine4AdminSession;
-        if(!session)throw Error('LAZQ_UNAVAILABLE');
-        let token;
-        try{token=await session.token()}catch{if(!session.restore())return login(id);token=await session.token()}
+        const token=await session.verifiedToken({fresh:true});
         if(!current(id))return;
         const data=await readFixture(match.source_id,token);
         if(!current(id))return;
         body.replaceChildren();
+        body.append(element('p','来源：拉澳 · 影子资料 · 未参与正式预测 · 第三方资料未独立核实'));
         if(data.status==='not_available'){body.append(element('p','暂无数据'));return}
         if(!sameFixture(data,match,day))throw Error('LAZQ_UNAVAILABLE');
-        body.append(element('p','影子数据 · 未参与正式预测 · 第三方资料未独立核实'));
         let count=0;
         for(const intel of (Array.isArray(data.intel)?data.intel:[]).slice(0,30)){
           if(intel.used_in_model!==false)continue;
@@ -82,12 +71,18 @@
         if(!count)body.append(element('p','暂无数据'));
       }catch(error){
         if(!current(id))return;
-        if(error.message==='ADMIN_AUTH_DENIED'){window.engine4AdminSession?.clear();login(id)}
+        if(error.message==='ADMIN_AUTH_DENIED'){session.clear();root.remove()}
         else body.replaceChildren(element('p','影子资料暂时无法读取，正式预测不受影响。'));
       }
     }
     root.addEventListener('toggle',()=>{const id=++seq;body.replaceChildren();if(root.open)load(id)});
   }
   if(typeof module!=='undefined'&&module.exports)module.exports={sameFixture,readFixture,validSource};
-  else window.engine4LazqAdmin={mount};
+  else {
+    const removeAll=()=>document.querySelectorAll('[data-lazq-admin-detail]').forEach(node=>node.remove());
+    window.addEventListener('engine4-admin-session-change',event=>{
+      if(event.detail?.state!=='verified')removeAll();
+    });
+    window.engine4LazqAdmin={mount,removeAll};
+  }
 })();

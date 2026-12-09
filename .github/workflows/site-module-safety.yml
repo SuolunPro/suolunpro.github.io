@@ -3,6 +3,9 @@ on:
   push:
     paths:
       - 'index.html'
+      - 'assets/engine4-admin-session-v1.js'
+      - 'assets/engine4-lazq-admin-v1.js'
+      - 'scripts/lazq-admin-ui.test.mjs'
       - 'scripts/customer-cold-warning.test.cjs'
       - 'engine-validation.html'
       - 'cloudflare/vip/src/index.js'
@@ -49,6 +52,8 @@ jobs:
           JS
       - name: Test customer cold-warning list and statistics
         run: node --test scripts/customer-cold-warning.test.cjs
+      - name: Verify private intelligence session and rendering
+        run: node --test scripts/lazq-admin-ui.test.mjs
       - name: Check published snapshots
         run: |
           python - <<'PY'

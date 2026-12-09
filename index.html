@@ -477,6 +477,22 @@
       add('到期时间',dateValue(me.expires_at));
       add('剩余天数',remaining===null?'暂未提供':remaining+'天');
       if(me.starts_at||me.created_at)add('开通时间',dateValue(me.starts_at||me.created_at));
+      if(canSeeAdminModules()){
+        const authButton=document.createElement('button');authButton.type='button';authButton.textContent='全站管理员认证';
+        authButton.style.cssText='margin-top:14px;width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;background:#fff';
+        authButton.onclick=async()=>{
+          if(!canSeeAdminModules())return;
+          authButton.disabled=true;
+          try{
+            await window.engine4AdminSession.ensureToken(me.email);
+            if(!canSeeAdminModules())return;
+            overlay.remove();
+            if(active==='胜平负')render();
+          }catch{authButton.textContent='管理员认证未完成，点击重试'}
+          finally{authButton.disabled=false}
+        };
+        details.append(authButton);
+      }
       const enrollment=document.createElement('section');
       enrollment.style.cssText='margin-top:18px;padding:15px;border:1px solid #ead5b5;background:#fffaf1;border-radius:12px';
       const title=document.createElement('h3');title.textContent='开通会员方式';title.style.cssText='margin:0 0 8px;font-size:17px;color:#8d252b';
@@ -1011,7 +1027,8 @@
       if(!previewOnly)score.append(el('span','',match.settlement?match.settlement.ht==null?'半场待核验 · 90分钟赛果已确认':`半场 ${label(match.settlement.ht)} · 正式赛果`:preview?`半场 ${label(preview.ht)} · 已核验比分，模块结算同步中`:'赛前预测'));
       row.append(teams,score);card.append(row);
       if(active==='胜平负'&&!previewOnly&&!match.settlement&&canSeeAdminModules()){
-        window.engine4LazqAdmin?.mount(card,match,report?.sale_day,{allowed:canSeeAdminModules,email:vipMember.email});
+        const source=report;
+        window.engine4LazqAdmin?.mount(card,match,source?.sale_day,{allowed:()=>canSeeAdminModules()&&active==='胜平负'&&report===source});
       }
     }
     function choices(card,match,items,probabilities){
@@ -2037,6 +2054,19 @@
       }
       load({silent:true});
     });
+    // Reuse the global administrator session for this private display only.
+    window.addEventListener('engine4-admin-session-change',event=>{
+      if(event.detail?.state==='verified'&&canSeeAdminModules()&&active==='胜平负'&&report)render();
+    });
+    async function recheckPrivateIntel(){
+      if(!canSeeAdminModules()){window.engine4LazqAdmin?.removeAll();return}
+      if(!document.querySelector('[data-lazq-admin-detail]'))return;
+      try{await window.engine4AdminSession.verifiedToken({fresh:true})}
+      catch{window.engine4LazqAdmin?.removeAll()}
+    }
+    setInterval(()=>{if(!document.hidden)recheckPrivateIntel()},30000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)recheckPrivateIntel()});
+    window.addEventListener('focus',recheckPrivateIntel);
     navigation();initAuth();
   </script>
 </body>
