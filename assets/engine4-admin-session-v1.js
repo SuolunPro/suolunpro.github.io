@@ -60,5 +60,39 @@
     clear();
     if(accessToken)request('logout?scope=local',{token:accessToken}).catch(()=>{});
   }
-  window.engine4AdminSession={signIn,signOut,restore,token,clear};
+  let loginPending=null;
+  async function ensureToken(email){
+    if(session||restore()){
+      try{return await token()}catch{clear()}
+    }
+    if(loginPending)return loginPending;
+    if(typeof email!=='string'||!email)throw Error('ADMIN_AUTH_DENIED');
+    const dialog=document.createElement('dialog');
+    const form=document.createElement('form');
+    const label=document.createElement('label');
+    label.textContent='管理员身份验证';
+    const password=document.createElement('input');
+    password.type='password';password.autocomplete='current-password';password.required=true;
+    password.placeholder='管理员登录密码';
+    const submit=document.createElement('button');submit.type='submit';submit.textContent='验证';
+    const cancel=document.createElement('button');cancel.type='button';cancel.textContent='取消';
+    const message=document.createElement('p');message.setAttribute('role','status');
+    label.append(password);form.append(label,submit,cancel,message);dialog.append(form);
+    document.body.append(dialog);
+    loginPending=new Promise((resolve,reject)=>{
+      let done=false;
+      const finish=(error,value)=>{if(done)return;done=true;password.value='';dialog.close();dialog.remove();error?reject(error):resolve(value)};
+      cancel.onclick=()=>finish(Error('ADMIN_AUTH_DENIED'));
+      dialog.addEventListener('cancel',event=>{event.preventDefault();finish(Error('ADMIN_AUTH_DENIED'))});
+      form.onsubmit=async event=>{
+        event.preventDefault();submit.disabled=true;cancel.disabled=true;
+        const value=password.value;password.value='';
+        try{await signIn(email,value);finish(null,await token())}
+        catch{message.textContent='管理员验证失败。请重试。';submit.disabled=false;cancel.disabled=false}
+      };
+      dialog.showModal();
+    });
+    try{return await loginPending}finally{loginPending=null}
+  }
+  window.engine4AdminSession={signIn,signOut,restore,token,clear,ensureToken};
 })();
