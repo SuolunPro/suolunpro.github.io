@@ -12,9 +12,9 @@ const createIntel=function createIntel(){
    seen.add(id);
    const intel=f.items.map(x=>{
     if(!x||!['home','away','unknown'].includes(x.side)||!str(x.category)||!str(x.title)||!str(x.body)||!iso(x.captured_at))throw Error('INVALID_INTEL');
-    return {side:x.side==='unknown'?'neutral':x.side,category:x.category,title:x.title,body:x.body,captured_at:x.captured_at};
+    return {side:x.side==='unknown'?'neutral':x.side,category:x.category,title:x.title,body:x.body,captured_at:x.captured_at,source:'拉澳（第三方资料，未独立核实）'};
    });
-   return {match:m,count:f.count,captured_at:f.captured_at,intel};
+   return {match:m,count:f.count,captured_at:f.captured_at,intel,structured:f.structured};
   });
   if(d.count!==rows.reduce((sum,r)=>sum+r.count,0))throw Error('INVALID_INTEL');
   return rows;

@@ -1,2 +1,4 @@
 # 赛前深度情报 v1.2
 复用网站登录状态作为前端展示条件，不作为服务端身份认证。现有接口 GET /functions/v1/ninety-engine4-vip-intel-v1?sale_day=YYYY-MM-DD[&match_id=...] 无用户 JWT。商业授权与独立开关必须同时开启；关闭返回 403 MODULE_DISABLED，限频返回 429。开放后接口可直接访问，不能宣称仅登录用户能够读取。返回 ok,sale_day,match_count,count,matches,used_in_model:false,quality；每场 match_id,match_no,sale_day,home_team,away_team,league,kickoff_at,count,captured_at,items,used_in_model:false；每条 side,category,title,body,captured_at。仅真实文本，不生成缺失结构化指标。旧管理员入口及权限保持不变。默认关闭，不携带会员邮箱或凭证。
+
+生产 v1.2：后台两个开关保持 false。全站共享每自然分钟最多300次成功准入（服务端限流，非单用户配额），超限429；直接数据库RPC仅 service_role 可执行。旧管理员入口在正式开放前保留。页面可以显示关闭提示，不返回正文。结构化栏目仅在服务端提供已过滤真实数据时渲染。
