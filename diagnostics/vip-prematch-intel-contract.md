@@ -1,0 +1,4 @@
+# VIP赛前深度情报接入契约（待后端确认）
+默认关闭，无可信身份桥接时不发请求。当前会员码、邮箱及公开名单哈希不得用作身份令牌。后端确认后提供 window.engine4VipIntelAuth={endpoint,getAccessToken}，endpoint 为生产 Supabase Edge Function，getAccessToken 返回服务端可验证的现有会员会话令牌，不新增认证步骤。
+GET ?action=access 和 GET ?action=fixtures&sale_day=YYYY-MM-DD，每次核验真实VIP权益、独立开关及商业授权，成功返回 authorized:true, enabled:true, commercial_approved:true, expires_at；失败拒绝，Cache-Control:no-store。日期接口另返回 sale_day,fixtures 数组。每项 identity:{source_id,match_no,sale_day,home,away,league,kickoff}, used_in_model:false,count,captured_at,intel。intel 每项 side:home/away/neutral, category:injury/form/motivation/venue/h2h/other,title,body,captured_at,可选published_at/source,used_in_model:false。正文应为清洗后的完整文本，禁止原始响应。可选 structured.comparisons 的 strength/recent_form/attack/defense 含 home,away,scale_max；structured.tables 的 recent/standings/injuries/h2h/future/odds 含 columns,rows。
+旧管理员入口在新模块未获服务端许可时保留，避免功能中断。正式批准后移除。历史已完场、真实正文、权限反向和移动端尚需端到端验收。没有商业授权不可开放。

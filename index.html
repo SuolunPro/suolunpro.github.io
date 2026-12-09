@@ -299,7 +299,9 @@
     .vip-panel #vip-error{color:#ffc3c3;min-height:20px}
     .vip-panel .vip-legal{font-size:11px}
     .v4-account-button{border:1px solid #ffffff80;border-radius:7px;background:transparent;color:#fff;padding:6px 9px}
-  </style>
+  .vip-intel-card{min-width:0}.vip-intel-summary{cursor:pointer;overflow-wrap:anywhere}.vip-intel-meta{font-size:12px;color:#697586;overflow-wrap:anywhere}.vip-intel-body{padding-top:12px;min-width:0}.vip-intel-section{margin:12px 0;padding:10px 0;border-top:1px solid #dce2e9}.vip-intel-section h3,.vip-intel-section h4{margin:8px 0;font-size:14px}.vip-intel-item{padding:10px 0;border-bottom:1px solid #dce2e9}.vip-intel-copy{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}.vip-intel-bar-row{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:8px;align-items:center;margin:7px 0}.vip-intel-track{background:#e6ebf0;height:9px;border-radius:5px;overflow:hidden}.vip-intel-bar{display:block;background:#a88a52;height:100%}.vip-intel-scroll{max-width:100%;overflow-x:auto}.vip-intel-table{border-collapse:collapse;width:100%;font-size:12px}.vip-intel-table th,.vip-intel-table td{padding:7px;text-align:left;border-bottom:1px solid #dce2e9;white-space:nowrap}@media(max-width:600px){.vip-intel-card{padding:10px}.vip-intel-copy{font-size:13px}}
+</style>
+  <script src="./assets/engine4-vip-intel-v1.js?v=20261210-v1"></script>
   <script src="./assets/engine4-admin-device-v1.js?v=20261210-admin-device-v5"></script>
   <script src="./assets/engine4-admin-session-v1.js?v=20261210-admin-device-v5"></script>
   <script src="./assets/engine4-lazq-admin-v1.js?v=20261210-admin-device-v5"></script>
@@ -374,6 +376,7 @@
     }
     function vipShowGate(message='',preserveRemembered=false){
       clearTimeout(vipExpiryTimer);vipExpiryTimer=null;
+      clearVipIntel();
       window.engine4AdminSession?.suspend();
       window.engine4AdminDevice?.suspend();
       adminVerified=false;deviceVerified=false;document.getElementById('admin-email-notice')?.remove();
@@ -427,6 +430,7 @@
       // Existing member code is only a candidate hint; real admin rights require a verified Auth session.
       if(isAdminCandidate())resumeAdminSession({interactive}).catch(()=>{});
       else {window.engine4AdminSession?.suspend();window.engine4AdminDevice?.suspend();setDeviceVerified(false)}
+      refreshVipIntelAccess();
       await loadDays().catch(error=>console.warn('历史日期加载失败，保留页面已有日期',error));
       load();
     }
@@ -524,7 +528,7 @@
       ['胜平负','胜平负'],['让球','全场让球'],['分差研判','分差研判'],['半全场','半全场'],
       ['比分','全场比分'],['总进球','泊松进球'],
       ['大小球研判','大小球研判'],
-      ['冷门预警','冷门预警'],['绿色场次','绿色场次'],['高赔挑战','高赔挑战'],['让球单选','让球单选'],['胜平负精选','胜平负精选']
+      ['冷门预警','冷门预警'],['绿色场次','绿色场次'],['高赔挑战','高赔挑战'],['赛前深度情报','赛前深度情报'],['让球单选','让球单选'],['胜平负精选','胜平负精选']
     ];
     // Enable each customer-facing tab only after its preview is approved.
     const customerPickTabs=Object.freeze({'让球单选':false,'胜平负精选':false});
@@ -564,16 +568,54 @@
       if(!response.ok)throw Error('FEATURED_UNAVAILABLE');
       return response.json();
     }
+    let vipIntelGrant=null,vipIntelSeq=0,vipIntelRequest=null,vipIntelTimer=null;
+    function canSeeVipIntel(){return !!vipMember&&parseExpiry(vipMember.expires_at).getTime()>Date.now()&&vipIntelGrant?.member===vipMember&&vipIntelGrant.expires>Date.now()}
+    function clearVipIntel(){
+      vipIntelSeq++;vipIntelGrant=null;clearTimeout(vipIntelTimer);vipIntelRequest?.abort();vipIntelRequest=null;
+      if(active==='赛前深度情报'){$('matches').replaceChildren();active='胜平负'}
+    }
+    async function refreshVipIntelAccess(){
+      const member=vipMember,seq=++vipIntelSeq;
+      if(!member||!window.engine4VipIntelAuth||!window.engine4VipIntel)return;
+      try{
+        const data=await window.engine4VipIntel.read(window.engine4VipIntelAuth,null,AbortSignal.timeout(10000));
+        if(seq!==vipIntelSeq||member!==vipMember)return;
+        const expires=Math.min(Date.parse(data.expires_at),parseExpiry(member.expires_at).getTime());
+        if(!(expires>Date.now()))throw Error('INTEL_DENIED');
+        const was=canSeeVipIntel();vipIntelGrant={member,expires};
+        clearTimeout(vipIntelTimer);vipIntelTimer=setTimeout(()=>{clearVipIntel();navigation();if(report)render()},Math.min(expires-Date.now(),2147483647));
+        if(!was){navigation();if(report)render()}
+      }catch{if(seq===vipIntelSeq){const was=!!vipIntelGrant||active==='赛前深度情报';clearVipIntel();if(was){navigation();if(report)render()}}}
+    }
+    async function renderVipIntel(){
+      vipIntelRequest?.abort();const ctrl=new AbortController();vipIntelRequest=ctrl;
+      const source=report,day=source.sale_day,member=vipMember,root=$('matches');
+      const current=()=>!ctrl.signal.aborted&&vipIntelRequest===ctrl&&report===source&&selectedDay===day&&vipMember===member&&active==='赛前深度情报'&&canSeeVipIntel();
+      $('section-title').textContent='赛前深度情报';$('sale-day').textContent='赛事日期 '+day;$('pool-count').textContent='正在读取赛前情报';$('prediction-updated').textContent='';$('rolling-hit-rate').hidden=true;
+      $('hit-rate-label').textContent='情报模块 · 非预测评测';for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
+      $('fixture-explanation').textContent='赛前资料，未参与正式预测。采集时间以服务端记录为准。';
+      root.replaceChildren(el('div','empty','正在读取已授权情报…'));
+      try{
+        const data=await window.engine4VipIntel.read(window.engine4VipIntelAuth,day,AbortSignal.any([ctrl.signal,AbortSignal.timeout(15000)]));
+        if(!current())return;
+        const rows=window.engine4VipIntel.normalize(data,[...source.matches,...(source.previewMatches||[])],day);
+        if(!current())return;
+        $('pool-count').textContent=rows.length+'场 · '+rows.reduce((s,r)=>s+r.count,0)+'条情报';
+        window.engine4VipIntel.render(root,rows,(container,match)=>fixture(container,match));
+      }catch(error){if(current()){root.replaceChildren();if(error.message==='INTEL_DENIED'){clearVipIntel();navigation();render()}else root.append(el('div','error','情报暂不可用，请刷新重试'))}}
+    }
     function navigation(){
       const root=$('models');root.replaceChildren();
       const admin=canSeeAdminModules();
+      if(active==='赛前深度情报'&&!canSeeVipIntel())active='胜平负';
       if(active==='分差研判'&&!admin)active='胜平负';
       if(Object.hasOwn(customerPickTabs,active)&&!canSeePickTab(active))active='胜平负';
       $('margin-shortcut').hidden=!admin||active!=='让球';
       for(const [key,name] of modules){
+        if(key==='赛前深度情报'&&!canSeeVipIntel())continue;
         if(key==='分差研判'&&!admin)continue;
         if(Object.hasOwn(customerPickTabs,key)&&!canSeePickTab(key))continue;
-        const button=el('button','model'+(key===active?' active':''),name);button.type='button';button.setAttribute('aria-current',key===active?'page':'false');button.onclick=()=>{active=key;navigation();render()};root.append(button)}
+        const button=el('button','model'+(key===active?' active':''),name);button.type='button';button.setAttribute('aria-current',key===active?'page':'false');button.onclick=()=>{vipIntelRequest?.abort();vipIntelRequest=null;active=key;navigation();render()};root.append(button)}
 
     }
 
@@ -1033,7 +1075,7 @@
       const score=el('div','score',match.settlement?.ft||preview?.ft||'VS');
       if(!previewOnly)score.append(el('span','',match.settlement?match.settlement.ht==null?'半场待核验 · 90分钟赛果已确认':`半场 ${label(match.settlement.ht)} · 正式赛果`:preview?`半场 ${label(preview.ht)} · 已核验比分，模块结算同步中`:'赛前预测'));
       row.append(teams,score);card.append(row);
-      if(active==='胜平负'&&!previewOnly&&!match.settlement&&canSeePrivateReadModules()){
+      if(active==='胜平负'&&!previewOnly&&!match.settlement&&canSeePrivateReadModules()&&!canSeeVipIntel()){
         const source=report;
         const context={allowed:()=>canSeePrivateReadModules()&&active==='胜平负'&&report===source};
         if(deviceVerified){
@@ -1646,6 +1688,9 @@
     }
     function render(){
       if(!report)return;
+      if(active==='赛前深度情报'&&canSeeVipIntel()){renderVipIntel();return}
+      if(active==='赛前深度情报'){clearVipIntel();navigation()}
+      vipIntelRequest?.abort();vipIntelRequest=null;
       if(Object.hasOwn(customerPickTabs,active)){
         if(canSeePickTab(active)){
           if(active==='胜平负精选')renderFeatured();
@@ -2054,7 +2099,7 @@
         const fingerprint=reportSignature(data);
         if(fingerprint!==reportFingerprint||!options.silent){
           report=data;reportFingerprint=fingerprint;render();
-        }else if(Object.hasOwn(customerPickTabs,active)&&canSeePickTab(active)){
+        }else if((active==='赛前深度情报'&&canSeeVipIntel())||(Object.hasOwn(customerPickTabs,active)&&canSeePickTab(active))){
           report=data;render();
         }
         renderRollingHitRate();refreshRollingHitRate(options.force);
@@ -2071,6 +2116,7 @@
       }
     }
     $('day-select').onchange=e=>{
+      if(active==='赛前深度情报'){vipIntelRequest?.abort();vipIntelRequest=null;$('matches').replaceChildren()}
       selectedDay=e.target.value;followLatestDay=selectedDay===latestDashboardDay;
       renderRollingHitRate();load();
     };
@@ -2117,9 +2163,11 @@
       if(adminVerified){try{await window.engine4AdminSession.verifiedToken({fresh:true})}catch{setAdminVerified(false)}}
       if(!canSeePrivateReadModules())window.engine4LazqAdmin?.removeAll();
     }
-    setInterval(()=>{if(!document.hidden)recheckPrivateIntel()},30000);
+    setInterval(()=>{if(!document.hidden){recheckPrivateIntel();refreshVipIntelAccess()}},30000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)recheckPrivateIntel()});
     window.addEventListener('focus',recheckPrivateIntel);
+    window.addEventListener('focus',refreshVipIntelAccess);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVipIntelAccess()});
     navigation();initAuth();
   </script>
 </body>
