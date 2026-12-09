@@ -3,4 +3,23 @@ const day='2026-12-09', m={source_id:'1',match_no:'001',home:'H',away:'A',league
 test('identity, count, duplicate, shadow, text and raw categories',()=>{assert.equal(a.normalize(d,[m],day)[0].intel[0].body,'<b>test</b>');for(const x of [{...d,ok:false},{...d,count:2},{...d,matches:[{...f,count:2}]},{...d,match_count:2,matches:[f,f]},{...d,matches:[{...f,away_team:'X'}]},{...d,matches:[{...f,used_in_model:true}]}])assert.throws(()=>a.normalize(x,[m],day));});
 test('no credentials, no-store and disabled/rate-limit errors',async()=>{for(const status of [403,429,503])await assert.rejects(a.read(day,null,async()=>({ok:false,status})));assert.equal((await a.read(day,null,async(u,o)=>{assert.equal(o.cache,'no-store');assert.equal(o.credentials,'omit');assert.equal(o.headers,undefined);assert.ok(u.includes('sale_day='));return {ok:true,json:async()=>d}})).ok,true)});
 
-test('source attribution and optional structured content preserved without fabrication',()=>{const plain=a.normalize(d,[m],day)[0];assert.match(plain.intel[0].source,/拉澳/);assert.equal(plain.structured,undefined);const structured={comparisons:{strength:{home:60,away:50,scale_max:100}}};const out=a.normalize({...d,matches:[{...f,structured}]},[m],day)[0];assert.deepEqual(out.structured,structured);});
+test('source attribution and optional structured content preserved without fabrication',()=>{const plain=a.normalize(d,[m],day)[0];assert.equal(plain.intel[0].source,'拉澳');assert.equal(plain.structured,undefined);const structured={comparisons:{strength:{home:60,away:50,scale_max:100}}};const out=a.normalize({...d,matches:[{...f,structured}]},[m],day)[0];assert.deepEqual(out.structured,structured);});
+
+test('compact attribution, original text and actual capture time render safely',()=>{
+ const original=global.document;
+ const node=tag=>({tag,children:[],style:{},textContent:'',append(...xs){this.children.push(...xs)},replaceChildren(...xs){this.children=xs}});
+ global.document={createElement:node,createDocumentFragment:()=>node('fragment')};
+ try{
+  const root=node('root'), rows=a.normalize(d,[m],day);
+  a.render(root,rows,(summary,match)=>{const x=node('span');x.textContent=match.home+' vs '+match.away;summary.append(x)});
+  const flatten=x=>[x,...x.children.flatMap(flatten)];
+  const all=flatten(root),texts=all.map(x=>x.textContent);
+  assert.ok(texts.includes('H vs A'));
+  assert.ok(texts.includes('主队情报'));
+  assert.ok(texts.includes('伤停'));
+  assert.ok(texts.includes('test'));
+  assert.ok(all.some(x=>x.tag==='p'&&x.textContent==='<b>test</b>'));
+  assert.ok(texts.some(s=>s.includes('采集更新：')&&s.includes('2026/12/10')&&s.includes('00:00')&&s.includes('来源：拉澳')));
+  assert.ok(!texts.some(s=>s.includes('第三方资料，未独立核实')));
+ }finally{global.document=original}
+});
