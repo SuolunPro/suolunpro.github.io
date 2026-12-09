@@ -16,6 +16,7 @@ function scores(ft: string, ht: string) {
 
 // Reviewed cross-source evidence for cup fixtures blocked by the league-only rule.
 const reviewedCupResults = new Map([
+  ["2026-12-09/001/503119696", { ft: "2:1", ht: "1:1", evidence: "https://www.fifa.com/en/tournaments/mens/intercontinentalcup/2026/articles/palmeiras-toluca-highlights-report" }],
   ["2026-12-03/003/503094527", { ft: "2:1", ht: "2:1", evidence: "https://en.wikipedia.org/wiki/2026%E2%80%9327_Coppa_Italia#Round_of_16" }],
   ["2026-12-03/004/503110164", { ft: "5:2", ht: "3:1", evidence: "https://en.wikipedia.org/wiki/2026%E2%80%9327_KNVB_Cup" }],
   ["2026-12-02/007/503110181", { ft: "5:2", ht: "1:0", evidence: "https://datencenter.dfb.de/en/data-center/dfb-pokal/2026-27/round-of-16/2431930" }],
