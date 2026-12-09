@@ -102,6 +102,8 @@ jobs:
         working-directory: source
         env:
           ENGINE4_SKIP_RESULT_LOOKUP: '1'
+          # Only stage minimal primary evidence; no secret is available in calculation.
+          ENGINE4_LAZQ_SHADOW: ${{ vars.ENGINE4_LAZQ_SHADOW == 'true' && '1' || '0' }}
           ENGINE4_PUBLIC_FIXTURE_AUDIT: ../website/diagnostics/engine4-refresh/latest.json
           ENGINE4_ALLOW_EARLY: ${{ !inputs.sp_repair && !inputs.betfair_repair && '1' || '0' }}
           ENGINE4_BETFAIR_REPAIR: ${{ inputs.betfair_repair || '' }}
@@ -231,6 +233,17 @@ jobs:
             echo "::warning::Concurrent site update; replaying forecast against latest main ($attempt/3)"
           done
           exit 1
+      - name: Run isolated LAZQ shadow runtime after forecast publication
+        if: steps.publish.outputs.published == 'true'
+        working-directory: source
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          ENGINE4_LAZQ_SHADOW: ${{ vars.ENGINE4_LAZQ_SHADOW == 'true' && '1' || '0' }}
+          ENGINE4_LAZQ_ANON_KEY: ${{ secrets.ENGINE4_LAZQ_ANON_KEY }}
+          ENGINE4_LAZQ_TOKEN: ${{ secrets.ENGINE4_LAZQ_TOKEN }}
+        run: |
+          python -m engine4.lazq_shadow
       - name: Request Pages publication and refresh portal
         if: steps.publish.outputs.published == 'true'
         env:

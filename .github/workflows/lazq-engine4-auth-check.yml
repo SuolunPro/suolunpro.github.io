@@ -1,0 +1,45 @@
+name: LAZQ runtime authentication and isolated acceptance
+on:
+  push:
+    branches: [lazq-engine4-shadow-v1]
+    paths:
+      - '.github/workflows/lazq-engine4-auth-check.yml'
+      - '.github/workflows/build-engine4.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: website
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: SuolunPro/90scale-engine
+          ref: d88a7d0bfa472cae3d660a23926344dd24d7a4a8
+          token: ${{ secrets.ENGINE4_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check workflow and existing forecast regression
+        working-directory: source
+        env:
+          ENGINE4_LAZQ_SHADOW: '0'
+        run: |
+          python -m unittest discover -s engine4/tests -p 'test_lazq_shadow.py' -v
+          python -m unittest discover -s ../website/scripts -p 'test_*.py'
+          ruby -ryaml -e "YAML.load_file('../website/.github/workflows/build-engine4.yml')"
+      - name: Check secret presence and RPC identity only
+        working-directory: source
+        env:
+          ENGINE4_LAZQ_SHADOW: '0'
+          ENGINE4_LAZQ_ANON_KEY: ${{ secrets.ENGINE4_LAZQ_ANON_KEY }}
+          ENGINE4_LAZQ_TOKEN: ${{ secrets.ENGINE4_LAZQ_TOKEN }}
+        run: |
+          python -m engine4.lazq_shadow
