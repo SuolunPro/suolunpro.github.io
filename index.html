@@ -299,6 +299,8 @@
     .vip-panel .vip-legal{font-size:11px}
     .v4-account-button{border:1px solid #ffffff80;border-radius:7px;background:transparent;color:#fff;padding:6px 9px}
   </style>
+  <script src="./assets/engine4-admin-session-v1.js"></script>
+  <script src="./assets/engine4-lazq-admin-v1.js"></script>
   <script>
     const $=id=>document.getElementById(id);
     // The membership list and forecasts are published on this GitHub Pages origin.
@@ -370,6 +372,7 @@
     }
     function vipShowGate(message='',preserveRemembered=false){
       clearTimeout(vipExpiryTimer);vipExpiryTimer=null;
+      window.engine4AdminSession?.signOut();
       document.getElementById('tricoreAdminPanel')?.remove();handicapAdminRequest++;featuredRequest++;vipCode='';vipMember=null;if(!preserveRemembered)forgetVipCode();
       $('matches').replaceChildren();navigation();
       $('v4-app').hidden=true;$('vip-gate').hidden=false;$('vip-error').textContent=message;
@@ -994,7 +997,10 @@
       const preview=!match.settlement?match.supabase_verified_score:null;
       const score=el('div','score',match.settlement?.ft||preview?.ft||'VS');
       if(!previewOnly)score.append(el('span','',match.settlement?match.settlement.ht==null?'半场待核验 · 90分钟赛果已确认':`半场 ${label(match.settlement.ht)} · 正式赛果`:preview?`半场 ${label(preview.ht)} · 已核验比分，模块结算同步中`:'赛前预测'));
-      row.append(teams,score);card.append(row)
+      row.append(teams,score);card.append(row);
+      if(active==='胜平负'&&!previewOnly&&!match.settlement&&canSeeAdminModules()){
+        window.engine4LazqAdmin?.mount(card,match,report?.sale_day,{allowed:canSeeAdminModules,email:vipMember.email});
+      }
     }
     function choices(card,match,items,probabilities){
       const grid=el('div','triplet'+(active==='比分'?' score-four':items.length===2?' pair':''));

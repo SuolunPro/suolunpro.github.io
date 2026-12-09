@@ -1,10 +1,12 @@
 name: LAZQ runtime authentication and isolated acceptance
 on:
   push:
-    branches: [lazq-engine4-shadow-v1]
+    branches: [lazq-engine4-shadow-v1, lazq-admin-v1-1]
     paths:
       - '.github/workflows/lazq-engine4-auth-check.yml'
       - '.github/workflows/build-engine4.yml'
+      - 'assets/engine4-lazq-admin-v1.js'
+      - 'scripts/lazq-admin-ui.test.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,6 +37,9 @@ jobs:
           python -m unittest discover -s engine4/tests -p 'test_lazq_shadow.py' -v
           python -m unittest discover -s ../website/scripts -p 'test_*.py'
           ruby -ryaml -e "YAML.load_file('../website/.github/workflows/build-engine4.yml')"
+      - name: Admin read UI regression
+        working-directory: website
+        run: node --test scripts/lazq-admin-ui.test.mjs
       - name: Check secret presence and RPC identity only
         working-directory: source
         env:
@@ -42,4 +47,8 @@ jobs:
           ENGINE4_LAZQ_ANON_KEY: ${{ secrets.ENGINE4_LAZQ_ANON_KEY }}
           ENGINE4_LAZQ_TOKEN: ${{ secrets.ENGINE4_LAZQ_TOKEN }}
         run: |
-          python -m engine4.lazq_shadow
+          test -n "$ENGINE4_LAZQ_ANON_KEY" && echo "ENGINE4_LAZQ_ANON_KEY configured" || echo "ENGINE4_LAZQ_ANON_KEY missing"
+          test -n "$ENGINE4_LAZQ_TOKEN" && echo "ENGINE4_LAZQ_TOKEN configured" || echo "ENGINE4_LAZQ_TOKEN missing"
+          output="$(python -m engine4.lazq_shadow)"
+          printf '%s\n' "$output"
+          grep -qx LAZQ_AUTH_CONFIRMED <<< "$output"

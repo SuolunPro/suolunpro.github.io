@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {test} from 'node:test';
+const {sameFixture,readFixture,validSource}=createRequire(import.meta.url)('../assets/engine4-lazq-admin-v1.js');
+const match={source_id:'123',match_no:'001',home:'H',away:'A',league:'L',kickoff:'2026-12-10 01:00'};
+const day='2026-12-09';
+const good={status:'ok',source_id:'123',used_in_model:false,identity:{...match,sale_day:day}};
+test('strict source and identity',()=>{assert.ok(sameFixture(good,match,day));assert.ok(!sameFixture({...good,identity:{...good.identity,away:'X'}},match,day));assert.ok(!sameFixture({...good,used_in_model:true},match,day));assert.ok(!sameFixture(good,match,'2026-12-08'));assert.ok(!validSource('sporttery:12'))});
+test('only user bearer and public key; no store',async()=>{let called=false;const result=await readFixture('123','user-token',async(url,options)=>{called=true;assert.ok(url.endsWith('/lazq_admin_fixture_v1'));assert.equal(options.headers.Authorization,'Bearer user-token');assert.equal(options.cache,'no-store');assert.equal(options.headers['x-lazq-engine4-token'],undefined);assert.deepEqual(JSON.parse(options.body),{p_source:'123'});return {ok:true,json:async()=>good}});assert.ok(called);assert.deepEqual(result,good)});
+test('no auth or invalid source never calls network',async()=>{const fail=()=>{throw Error('NETWORK_UNEXPECTED')};await assert.rejects(readFixture('123','',fail),/ADMIN_AUTH_DENIED/);await assert.rejects(readFixture('bad','token',fail),/ADMIN_AUTH_DENIED/)});
+test('authorization and transport errors fail closed',async()=>{await assert.rejects(readFixture('123','token',async()=>({ok:false,status:403})),/ADMIN_AUTH_DENIED/);await assert.rejects(readFixture('123','token',async()=>({ok:false,status:503})),/LAZQ_UNAVAILABLE/);await assert.rejects(readFixture('123','token',async()=>({ok:true,json:async()=>({...good,used_in_model:true})})),/LAZQ_UNAVAILABLE/)});
+test('empty data accepted only with matched source and false model flag',async()=>{const data={status:'not_available',source_id:'123',used_in_model:false,basic:null,intel:[],market:[]};assert.deepEqual(await readFixture('123','token',async()=>({ok:true,json:async()=>data})),data);await assert.rejects(readFixture('123','token',async()=>({ok:true,json:async()=>({...data,source_id:'456'})})),/LAZQ_UNAVAILABLE/)});
