@@ -34,8 +34,9 @@
   async function mount(card,match,day,context){
     if(!context.allowed()||!validSource(match.source_id))return;
     const session=window.engine4AdminSession;
-    if(!session?.verifiedToken)return;
-    try{await session.verifiedToken()}catch{return}
+    const authorize=context.authorize||(()=>session.verifiedToken());
+    if(!context.authorize&&!session?.verifiedToken)return;
+    try{await authorize()}catch{return}
     if(!context.allowed()||!card.isConnected||card.querySelector('[data-lazq-admin-detail]'))return;
     const root=element('details');root.className='intel-review';root.style.marginTop='10px';
     root.dataset.lazqAdminDetail='1';
@@ -47,9 +48,9 @@
       if(!current(id))return;
       body.replaceChildren(element('p','正在读取影子资料…'));
       try{
-        const token=await session.verifiedToken({fresh:true});
+        const token=await (context.authorize?authorize():session.verifiedToken({fresh:true}));
         if(!current(id))return;
-        const data=await readFixture(match.source_id,token);
+        const data=await (context.read?context.read(match.source_id):readFixture(match.source_id,token));
         if(!current(id))return;
         body.replaceChildren();
         body.append(element('p','来源：拉澳 · 影子资料 · 未参与正式预测 · 第三方资料未独立核实'));
@@ -71,7 +72,7 @@
         if(!count)body.append(element('p','暂无数据'));
       }catch(error){
         if(!current(id))return;
-        if(error.message==='ADMIN_AUTH_DENIED'){session.clear();root.remove()}
+        if(error.message==='ADMIN_AUTH_DENIED'||error.message==='DEVICE_DENIED'){if(context.clear)context.clear();else session.clear();root.remove()}
         else body.replaceChildren(element('p','影子资料暂时无法读取，正式预测不受影响。'));
       }
     }

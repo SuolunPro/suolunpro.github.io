@@ -4,6 +4,8 @@ on:
     paths:
       - 'index.html'
       - 'assets/engine4-admin-session-v1.js'
+      - 'assets/engine4-admin-device-v1.js'
+      - 'scripts/engine4-admin-device.test.mjs'
       - 'assets/engine4-lazq-admin-v1.js'
       - 'scripts/lazq-admin-ui.test.mjs'
       - 'scripts/customer-cold-warning.test.cjs'
@@ -56,7 +58,7 @@ jobs:
       - name: Test customer cold-warning list and statistics
         run: node --test scripts/customer-cold-warning.test.cjs
       - name: Verify private intelligence session and rendering
-        run: node --test scripts/lazq-admin-ui.test.mjs
+        run: node --test scripts/lazq-admin-ui.test.mjs scripts/engine4-admin-device.test.mjs
       - name: Check published snapshots
         run: |
           python - <<'PY'
@@ -79,18 +81,18 @@ jobs:
           for attempt in $(seq 1 12); do
             probe="$GITHUB_SHA-$attempt"
             if curl -fsS --max-time 10 "https://suolunpro.github.io/?verify=$probe" -o /tmp/intel-home &&
-               curl -fsS --max-time 10 "https://suolunpro.github.io/assets/engine4-admin-session-v1.js?verify=$probe" -o /tmp/intel-session &&
+               curl -fsS --max-time 10 "https://suolunpro.github.io/assets/engine4-admin-device-v1.js?verify=$probe" -o /tmp/intel-session &&
                curl -fsS --max-time 10 "https://suolunpro.github.io/assets/engine4-lazq-admin-v1.js?verify=$probe" -o /tmp/intel-detail &&
-               grep -Fq '20261209-admin-otp-v4' /tmp/intel-home &&
-               grep -Fq 'async function sendOtp' /tmp/intel-session &&
-               grep -Fq 'async function verifyOtp' /tmp/intel-session &&
+               grep -Fq '20261210-admin-device-v5' /tmp/intel-home &&
+               grep -Fq 'ninety-engine4-device-read-v1' /tmp/intel-session &&
+               grep -Fq 'async function verifiedToken' /tmp/intel-session &&
                ! grep -Fq "exchange('password'" /tmp/intel-session &&
                grep -Fq '赛前深度情报' /tmp/intel-detail &&
                ! grep -Fq 'function login(id)' /tmp/intel-detail; then
-              echo 'LIVE_ADMIN_OTP_V4_CONFIRMED'
+              echo 'LIVE_ADMIN_DEVICE_V5_CONFIRMED'
               exit 0
             fi
             sleep 5
           done
-          echo 'LIVE_ADMIN_OTP_V4_NOT_CONFIRMED'
+          echo 'LIVE_ADMIN_DEVICE_V5_NOT_CONFIRMED'
           exit 1

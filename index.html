@@ -300,8 +300,9 @@
     .vip-panel .vip-legal{font-size:11px}
     .v4-account-button{border:1px solid #ffffff80;border-radius:7px;background:transparent;color:#fff;padding:6px 9px}
   </style>
-  <script src="./assets/engine4-admin-session-v1.js?v=20261209-admin-otp-v4"></script>
-  <script src="./assets/engine4-lazq-admin-v1.js?v=20261209-admin-otp-v4"></script>
+  <script src="./assets/engine4-admin-device-v1.js?v=20261210-admin-device-v5"></script>
+  <script src="./assets/engine4-admin-session-v1.js?v=20261210-admin-device-v5"></script>
+  <script src="./assets/engine4-lazq-admin-v1.js?v=20261210-admin-device-v5"></script>
   <script>
     const $=id=>document.getElementById(id);
     // The membership list and forecasts are published on this GitHub Pages origin.
@@ -374,7 +375,8 @@
     function vipShowGate(message='',preserveRemembered=false){
       clearTimeout(vipExpiryTimer);vipExpiryTimer=null;
       window.engine4AdminSession?.suspend();
-      adminVerified=false;document.getElementById('admin-email-notice')?.remove();
+      window.engine4AdminDevice?.suspend();
+      adminVerified=false;deviceVerified=false;document.getElementById('admin-email-notice')?.remove();
       document.getElementById('tricoreAdminPanel')?.remove();handicapAdminRequest++;featuredRequest++;vipCode='';vipMember=null;if(!preserveRemembered)forgetVipCode();
       $('matches').replaceChildren();navigation();
       $('v4-app').hidden=true;$('vip-gate').hidden=false;$('vip-error').textContent=message;
@@ -424,7 +426,7 @@
       $('v4-account').title=me.email+' · 有效期至 '+new Date(me.expires_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'});
       // Existing member code is only a candidate hint; real admin rights require a verified Auth session.
       if(isAdminCandidate())resumeAdminSession({interactive}).catch(()=>{});
-      else window.engine4AdminSession?.suspend();
+      else {window.engine4AdminSession?.suspend();window.engine4AdminDevice?.suspend();setDeviceVerified(false)}
       await loadDays().catch(error=>console.warn('历史日期加载失败，保留页面已有日期',error));
       load();
     }
@@ -481,17 +483,15 @@
       add('到期时间',dateValue(me.expires_at));
       add('剩余天数',remaining===null?'暂未提供':remaining+'天');
       if(me.starts_at||me.created_at)add('开通时间',dateValue(me.starts_at||me.created_at));
-      if(isAdminCandidate()){
-        const authButton=document.createElement('button');authButton.type='button';
-        authButton.textContent=canSeeAdminModules()?'取消此设备管理员授权':'邮箱验证码确认';
+      if(isAdminCandidate()&&deviceVerified){
+        const authButton=document.createElement('button');authButton.type='button';authButton.textContent='取消此设备的专属模块授权';
         authButton.style.cssText='margin-top:14px;width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;background:#fff';
         authButton.onclick=async()=>{
           if(!isAdminCandidate())return;
-          overlay.remove();
-          if(canSeeAdminModules()){
-            await window.engine4AdminSession.signOut();setAdminVerified(false);
-            adminNotice('此设备管理员授权已取消。需要时可重新获取验证码。');
-          }else await resumeAdminSession({interactive:true});
+          authButton.disabled=true;
+          try{await window.engine4AdminDevice.revoke();setDeviceVerified(false);overlay.remove()}
+          catch{authButton.textContent='撤销暂未成功，点击重试'}
+          finally{authButton.disabled=false}
         };
         details.append(authButton);
       }
@@ -529,7 +529,7 @@
     // Enable each customer-facing tab only after its preview is approved.
     const customerPickTabs=Object.freeze({'让球单选':false,'胜平负精选':false});
     function canSeePickTab(name){
-      return canSeeAdminModules()||(customerPickTabs[name]===true&&
+      return canSeePrivateReadModules()||(customerPickTabs[name]===true&&
         parseExpiry(vipMember?.expires_at).getTime()>Date.now());
     }
     let featuredRequest=0;
@@ -543,7 +543,12 @@
     const visibleName=name=>modules.find(([key])=>key===name)?.[1]||name;
     const featuredDataUrl='https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-spf-featured-v1';
     async function protectedModuleRead(endpoint,day){
-      if(!canSeeAdminModules())throw Error('ADMIN_AUTH_DENIED');
+      if(!canSeePrivateReadModules())throw Error('ADMIN_AUTH_DENIED');
+      if(deviceVerified){
+        const action=endpoint===featuredDataUrl?'featured':endpoint===handicapAdminDataUrl?'handicap':null;
+        if(!action)throw Error('ADMIN_AUTH_DENIED');
+        return window.engine4AdminDevice.read(action,{sale_day:day});
+      }
       const session=window.engine4AdminSession;
       if(!session)throw Error('ADMIN_AUTH_UNAVAILABLE');
       const token=await session.ensureToken(vipMember.email);
@@ -1028,9 +1033,15 @@
       const score=el('div','score',match.settlement?.ft||preview?.ft||'VS');
       if(!previewOnly)score.append(el('span','',match.settlement?match.settlement.ht==null?'半场待核验 · 90分钟赛果已确认':`半场 ${label(match.settlement.ht)} · 正式赛果`:preview?`半场 ${label(preview.ht)} · 已核验比分，模块结算同步中`:'赛前预测'));
       row.append(teams,score);card.append(row);
-      if(active==='胜平负'&&!previewOnly&&!match.settlement&&canSeeAdminModules()){
+      if(active==='胜平负'&&!previewOnly&&!match.settlement&&canSeePrivateReadModules()){
         const source=report;
-        window.engine4LazqAdmin?.mount(card,match,source?.sale_day,{allowed:()=>canSeeAdminModules()&&active==='胜平负'&&report===source});
+        const context={allowed:()=>canSeePrivateReadModules()&&active==='胜平负'&&report===source};
+        if(deviceVerified){
+          context.authorize=()=>window.engine4AdminDevice.verifiedToken();
+          context.read=async id=>{const response=await window.engine4AdminDevice.read('fixture',{source_id:String(id)});if(!response.ok)throw Error('LAZQ_UNAVAILABLE');return response.json()};
+          context.clear=()=>window.engine4AdminDevice.clear();
+        }
+        window.engine4LazqAdmin?.mount(card,match,source?.sale_day,context);
       }
     }
     function choices(card,match,items,probabilities){
@@ -1389,8 +1400,13 @@
       /* Technical timestamps are not shown to customers. */
     }
     const isAdminCandidate=()=>vipMember?.email?.toLowerCase()==='877229723@qq.com' && parseExpiry(vipMember.expires_at).getTime()>Date.now();
-    let adminVerified=false,adminResume=null;
+    let adminVerified=false,deviceVerified=false,adminResume=null;
     const canSeeAdminModules=()=>isAdminCandidate()&&adminVerified===true;
+    const canSeePrivateReadModules=()=>isAdminCandidate()&&(adminVerified===true||deviceVerified===true);
+    function setDeviceVerified(value){
+      const next=value===true&&isAdminCandidate();if(deviceVerified===next)return;
+      deviceVerified=next;navigation();if(report)render();
+    }
     function setAdminVerified(value){
       const next=value===true&&isAdminCandidate();
       if(adminVerified===next)return;
@@ -1398,51 +1414,25 @@
       navigation();
       if(report)render();
     }
-    function adminNotice(message){
-      const account=$('v4-account');account.title=message;
-      document.getElementById('admin-email-notice')?.remove();
-      if(!isAdminCandidate()||canSeeAdminModules())return;
-      const note=el('div','');note.id='admin-email-notice';note.style.cssText='padding:8px 12px;background:#fff8e8;color:#795500;font-size:12px';
-      const status=el('p','',message);status.setAttribute('role','status');
-      const form=document.createElement('form');form.style.cssText='display:flex;gap:6px;flex-wrap:wrap;align-items:center';
-      const input=document.createElement('input');input.type='text';input.inputMode='numeric';input.autocomplete='one-time-code';input.pattern='[0-9]{6}';input.maxLength=6;input.required=true;input.placeholder='6位邮箱验证码';input.setAttribute('aria-label','管理员邮箱验证码');
-      const submit=el('button','','确认并授权90天');submit.type='submit';
-      const resend=el('button','','获取验证码');resend.type='button';
-      const current=()=>note.isConnected&&isAdminCandidate()&&!canSeeAdminModules();
-      resend.onclick=async()=>{
-        if(!current())return;resend.disabled=true;
-        try{const result=await window.engine4AdminSession.sendOtp(vipMember.email);if(current())status.textContent=result==='pending'?'验证码已申请，请查收邮箱；60秒后可重新发送。':'请查收邮箱中的6位数字验证码。'}
-        catch{if(current())status.textContent='验证码发送暂不可用，请稍后重试。'}
-        finally{resend.disabled=false}
-      };
-      form.onsubmit=async event=>{
-        event.preventDefault();if(!current())return;
-        const code=input.value;input.value='';submit.disabled=true;resend.disabled=true;
-        try{await window.engine4AdminSession.verifyOtp(vipMember.email,code);if(isAdminCandidate()){setAdminVerified(true);note.remove()}}
-        catch{if(current())status.textContent='验证码错误、过期或管理员权限未确认，请重试。'}
-        finally{submit.disabled=false;resend.disabled=false}
-      };
-      form.append(input,submit,resend);note.append(status,form);$('models').before(note);
-    }
-    async function resumeAdminSession({interactive=false}={}){
+    async function resumeAdminSession(){
       if(!isAdminCandidate())return false;
       if(adminResume)return adminResume;
-      const member=vipMember,session=window.engine4AdminSession;
-      if(!session)return false;
+      const member=vipMember,device=window.engine4AdminDevice;
       adminResume=(async()=>{
         try{
-          await session.verifiedToken({fresh:true});
+          await device.verifiedToken({fresh:true});
           if(vipMember!==member||!isAdminCandidate())return false;
-          setAdminVerified(true);document.getElementById('admin-email-notice')?.remove();return true;
+          setDeviceVerified(true);return true;
         }catch{
           if(vipMember!==member||!isAdminCandidate())return false;
-          setAdminVerified(false);
-          if(interactive){
-            try{await session.sendOtp(member.email);adminNotice('请查收管理员邮箱中的6位数字验证码。仅首次需要确认，授权最长90天。')}
-            catch{adminNotice('验证码发送暂不可用，可点击获取验证码重试。')}
-          }else adminNotice(session.otpPending()?'验证码已申请，请查收邮箱。':'首次管理员授权，请获取邮箱数字验证码。');
-          return false;
+          setDeviceVerified(false);
         }
+        // Existing genuine Auth sessions are still accepted; never prompt for email/password.
+        try{
+          await window.engine4AdminSession.verifiedToken({fresh:true});
+          if(vipMember!==member||!isAdminCandidate())return false;
+          setAdminVerified(true);return true;
+        }catch{setAdminVerified(false);return false}
       })();
       try{return await adminResume}finally{adminResume=null}
     }
@@ -2118,11 +2108,14 @@
       if(event.detail?.state==='verified'&&isAdminCandidate())setAdminVerified(true);
       else if(event.detail?.state!=='verified')setAdminVerified(false);
     });
+    window.addEventListener('engine4-admin-device-change',event=>{
+      if(event.detail?.state!=='verified')setDeviceVerified(false);
+    });
     async function recheckPrivateIntel(){
-      if(!isAdminCandidate()){setAdminVerified(false);window.engine4LazqAdmin?.removeAll();return}
-      if(!adminVerified)return;
-      try{await window.engine4AdminSession.verifiedToken({fresh:true})}
-      catch{setAdminVerified(false);window.engine4LazqAdmin?.removeAll()}
+      if(!isAdminCandidate()){setAdminVerified(false);setDeviceVerified(false);window.engine4LazqAdmin?.removeAll();return}
+      if(deviceVerified){try{await window.engine4AdminDevice.verifiedToken({fresh:true})}catch{setDeviceVerified(false)}}
+      if(adminVerified){try{await window.engine4AdminSession.verifiedToken({fresh:true})}catch{setAdminVerified(false)}}
+      if(!canSeePrivateReadModules())window.engine4LazqAdmin?.removeAll();
     }
     setInterval(()=>{if(!document.hidden)recheckPrivateIntel()},30000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)recheckPrivateIntel()});
