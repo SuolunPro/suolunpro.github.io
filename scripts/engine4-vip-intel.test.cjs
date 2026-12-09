@@ -20,7 +20,15 @@ test('compact attribution and original text render safely without displaying cap
   assert.ok(texts.includes('test'));
   assert.ok(all.some(x=>x.tag==='p'&&x.textContent==='<b>test</b>'));
   assert.ok(texts.includes('1条情报'));
-  assert.ok(texts.includes('来源：拉澳'));
+  assert.ok(texts.includes('来源：互联网'));
+  assert.ok(!texts.includes('来源：拉澳'));
+  assert.equal(texts.filter(s=>s==='资料提供：拉澳').length,1);
+  assert.ok(all.some(x=>x.tag==='footer'&&x.textContent==='资料提供：拉澳'));
+  const multiple=node('root');a.render(multiple,[rows[0],rows[0]],()=>{});
+  assert.equal(flatten(multiple).filter(x=>x.textContent==='来源：互联网').length,2);
+  assert.equal(flatten(multiple).filter(x=>x.textContent==='资料提供：拉澳').length,1);
+  const empty=node('root');a.render(empty,[],()=>{});
+  assert.ok(!flatten(empty).some(x=>x.tag==='footer'));
   assert.ok(!texts.some(s=>/采集|2026\/12\/10|00:00|北京时间/.test(s)));
   assert.equal(rows[0].captured_at,f.captured_at);
   assert.equal(rows[0].intel[0].captured_at,item.captured_at);
