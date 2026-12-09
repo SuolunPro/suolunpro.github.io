@@ -31,18 +31,17 @@ const createIntel=function createIntel(){
   return d;
  }
  const n=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=String(txt);return x};
- const time=v=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(v));
  function render(root,rows,fixture){
   const frag=document.createDocumentFragment();
   for(const r of rows){
    const card=n('article','card vip-intel-card'),detail=n('details','vip-intel-details'),summary=n('summary','vip-intel-summary'),body=n('div','vip-intel-body');
-   fixture(summary,r.match);summary.append(n('small','vip-intel-meta',`${r.count}条情报 · 采集更新 ${time(r.captured_at)}（北京时间）`));
+   fixture(summary,r.match);summary.append(n('small','vip-intel-meta',`${r.count}条情报`));
    for(const [side,label] of Object.entries(sides)){
     const list=r.intel.filter(x=>x.side===side);if(!list.length)continue;
     const sec=n('section','vip-intel-section');sec.append(n('h3','',label));
     for(const cat of new Set(list.map(x=>x.category))){const name=Object.hasOwn(cats,cat)?cats[cat]:cat;
      const items=list.filter(x=>x.category===cat);if(!items.length)continue;sec.append(n('h4','',name));
-     for(const x of items){const item=n('article','vip-intel-item');item.append(n('strong','',x.title),n('p','vip-intel-copy',x.body),n('small','vip-intel-meta',['采集更新：'+time(x.captured_at),'来源：'+x.source].join(' · ')));sec.append(item)}
+     for(const x of items){const item=n('article','vip-intel-item');item.append(n('strong','',x.title),n('p','vip-intel-copy',x.body),n('small','vip-intel-meta','来源：'+x.source));sec.append(item)}
     }body.append(sec);
    }
    for(const [k,label] of Object.entries(charts)){
