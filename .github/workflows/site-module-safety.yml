@@ -16,6 +16,9 @@ jobs:
   frontend-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pages: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -64,3 +67,28 @@ jobs:
           days=json.loads(Path('data/engine4/sales/index.json').read_text())['days']
           assert days and all((Path('data/engine4/sales')/(day+'.json')).exists() for day in days)
           PY
+      - name: Request production Pages refresh after UI tests
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --jq .status
+      - name: Verify live intelligence assets without login or collection
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            probe="$GITHUB_SHA-$attempt"
+            if curl -fsS --max-time 10 "https://suolunpro.github.io/?verify=$probe" -o /tmp/intel-home &&
+               curl -fsS --max-time 10 "https://suolunpro.github.io/assets/engine4-admin-session-v1.js?verify=$probe" -o /tmp/intel-session &&
+               curl -fsS --max-time 10 "https://suolunpro.github.io/assets/engine4-lazq-admin-v1.js?verify=$probe" -o /tmp/intel-detail &&
+               grep -Fq '20261209-intel-v2' /tmp/intel-home &&
+               grep -Fq 'async function verifiedToken' /tmp/intel-session &&
+               grep -Fq '赛前深度情报' /tmp/intel-detail &&
+               ! grep -Fq 'function login(id)' /tmp/intel-detail; then
+              echo 'LIVE_INTEL_DISPLAY_V2_CONFIRMED'
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'LIVE_INTEL_DISPLAY_V2_NOT_CONFIRMED'
+          exit 1
