@@ -300,8 +300,8 @@
     .vip-panel .vip-legal{font-size:11px}
     .v4-account-button{border:1px solid #ffffff80;border-radius:7px;background:transparent;color:#fff;padding:6px 9px}
   </style>
-  <script src="./assets/engine4-admin-session-v1.js?v=20261209-intel-v2"></script>
-  <script src="./assets/engine4-lazq-admin-v1.js?v=20261209-intel-v2"></script>
+  <script src="./assets/engine4-admin-session-v1.js?v=20261209-admin-mail-v3"></script>
+  <script src="./assets/engine4-lazq-admin-v1.js?v=20261209-admin-mail-v3"></script>
   <script>
     const $=id=>document.getElementById(id);
     // The membership list and forecasts are published on this GitHub Pages origin.
@@ -374,6 +374,7 @@
     function vipShowGate(message='',preserveRemembered=false){
       clearTimeout(vipExpiryTimer);vipExpiryTimer=null;
       window.engine4AdminSession?.signOut();
+      adminVerified=false;document.getElementById('admin-email-notice')?.remove();
       document.getElementById('tricoreAdminPanel')?.remove();handicapAdminRequest++;featuredRequest++;vipCode='';vipMember=null;if(!preserveRemembered)forgetVipCode();
       $('matches').replaceChildren();navigation();
       $('v4-app').hidden=true;$('vip-gate').hidden=false;$('vip-error').textContent=message;
@@ -397,7 +398,7 @@
       selectedDay=select.value;
     }
     let vipMember=null;
-    async function vipEnter(){
+    async function vipEnter({interactive=false}={}){
       const me=await checkMember(vipCode);
       vipMember=me;
       navigation();
@@ -421,6 +422,9 @@
         window.scrollTo({left:0,top:0,behavior:'instant'});
       }
       $('v4-account').title=me.email+' · 有效期至 '+new Date(me.expires_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'});
+      // Existing member code is only a candidate hint; real admin rights require a verified Auth session.
+      if(isAdminCandidate())resumeAdminSession({interactive}).catch(()=>{});
+      else window.engine4AdminSession?.clear();
       await loadDays().catch(error=>console.warn('历史日期加载失败，保留页面已有日期',error));
       load();
     }
@@ -443,7 +447,7 @@
         vipCode=$('vip-code').value.trim().toLowerCase();
         await checkMember(vipCode);
         rememberVipCode(vipCode);$('vip-code').value='';
-        await vipEnter();
+        await vipEnter({interactive:true});
       }catch(error){
         vipShowGate(error.message==='vip_inactive'?'会员已到期或未启用，请联系管理员。':error.message==='invalid_code'?'会员账号无效。请在原邮箱前添加 vip+（包含加号），例如 vip+123456@qq.com。':'会员名单暂时无法加载，请稍后重试。',error.message==='vip_inactive');
       }finally{button.disabled=false}
@@ -477,18 +481,14 @@
       add('到期时间',dateValue(me.expires_at));
       add('剩余天数',remaining===null?'暂未提供':remaining+'天');
       if(me.starts_at||me.created_at)add('开通时间',dateValue(me.starts_at||me.created_at));
-      if(canSeeAdminModules()){
-        const authButton=document.createElement('button');authButton.type='button';authButton.textContent='全站管理员认证';
+      if(isAdminCandidate()&&!canSeeAdminModules()){
+        const authButton=document.createElement('button');authButton.type='button';authButton.textContent='邮箱确认管理员身份';
         authButton.style.cssText='margin-top:14px;width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;background:#fff';
         authButton.onclick=async()=>{
-          if(!canSeeAdminModules())return;
+          if(!isAdminCandidate())return;
           authButton.disabled=true;
-          try{
-            await window.engine4AdminSession.ensureToken(me.email);
-            if(!canSeeAdminModules())return;
-            overlay.remove();
-            if(active==='胜平负')render();
-          }catch{authButton.textContent='管理员认证未完成，点击重试'}
+          try{await resumeAdminSession({interactive:true});authButton.textContent=canSeeAdminModules()?'管理员身份已确认':'请查看管理员邮箱中的确认链接'}
+          catch{authButton.textContent='邮件确认暂不可用，点击重试'}
           finally{authButton.disabled=false}
         };
         details.append(authButton);
@@ -1386,7 +1386,49 @@
       card.append(box);
       /* Technical timestamps are not shown to customers. */
     }
-    const canSeeAdminModules=()=>vipMember?.email?.toLowerCase()==='877229723@qq.com' && parseExpiry(vipMember.expires_at).getTime()>Date.now();
+    const isAdminCandidate=()=>vipMember?.email?.toLowerCase()==='877229723@qq.com' && parseExpiry(vipMember.expires_at).getTime()>Date.now();
+    let adminVerified=false,adminResume=null;
+    const canSeeAdminModules=()=>isAdminCandidate()&&adminVerified===true;
+    function setAdminVerified(value){
+      const next=value===true&&isAdminCandidate();
+      if(adminVerified===next)return;
+      adminVerified=next;
+      navigation();
+      if(report)render();
+    }
+    function adminNotice(message){
+      const account=$('v4-account');
+      account.title=message;
+      const current=document.getElementById('admin-email-notice');
+      current?.remove();
+      if(!isAdminCandidate()||canSeeAdminModules())return;
+      const note=el('div','',message);
+      note.id='admin-email-notice';note.style.cssText='padding:8px 12px;background:#fff8e8;color:#795500;font-size:12px';
+      $('models').before(note);
+    }
+    async function resumeAdminSession({interactive=false}={}){
+      if(!isAdminCandidate())return false;
+      if(adminResume)return adminResume;
+      const member=vipMember,session=window.engine4AdminSession;
+      if(!session)return false;
+      adminResume=(async()=>{
+        try{
+          await session.completeLink(member.email);
+          await session.verifiedToken({fresh:true});
+          if(vipMember!==member||!isAdminCandidate())return false;
+          setAdminVerified(true);document.getElementById('admin-email-notice')?.remove();return true;
+        }catch{
+          if(vipMember!==member||!isAdminCandidate())return false;
+          setAdminVerified(false);
+          if(interactive){
+            try{await session.sendLink(member.email);adminNotice('请打开管理员邮箱中的一次性确认链接；确认后自动显示管理员模块。')}
+            catch{adminNotice('管理员邮件确认暂不可用，可从「我的会员」重试。')}
+          }else adminNotice(session.linkPending()?'请打开管理员邮箱中的确认链接。':'管理员邮箱尚未确认，可从「我的会员」发起一次性确认。');
+          return false;
+        }
+      })();
+      try{return await adminResume}finally{adminResume=null}
+    }
     const handicapAdminDataUrl='https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-handicap-single-v1';
     let handicapAdminRequest=0;
 
@@ -2054,15 +2096,16 @@
       }
       load({silent:true});
     });
-    // Reuse the global administrator session for this private display only.
+    // All three administrator modules share one verified server session.
     window.addEventListener('engine4-admin-session-change',event=>{
-      if(event.detail?.state==='verified'&&canSeeAdminModules()&&active==='胜平负'&&report)render();
+      if(event.detail?.state==='verified'&&isAdminCandidate())setAdminVerified(true);
+      else if(event.detail?.state!=='verified')setAdminVerified(false);
     });
     async function recheckPrivateIntel(){
-      if(!canSeeAdminModules()){window.engine4LazqAdmin?.removeAll();return}
-      if(!document.querySelector('[data-lazq-admin-detail]'))return;
+      if(!isAdminCandidate()){setAdminVerified(false);window.engine4LazqAdmin?.removeAll();return}
+      if(!adminVerified)return;
       try{await window.engine4AdminSession.verifiedToken({fresh:true})}
-      catch{window.engine4LazqAdmin?.removeAll()}
+      catch{setAdminVerified(false);window.engine4LazqAdmin?.removeAll()}
     }
     setInterval(()=>{if(!document.hidden)recheckPrivateIntel()},30000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)recheckPrivateIntel()});

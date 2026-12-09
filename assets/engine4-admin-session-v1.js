@@ -2,6 +2,9 @@
   const authUrl='https://zssourkgabcxibggwhqm.supabase.co/auth/v1/';
   const apiKey='sb_publishable_94kSLoSqua2oF4T0C-qBmA_t3jlZ4h7';
   const key='ninety_engine4_admin_session_v1';
+  const pendingKey='ninety_engine4_admin_pkce_v1';
+  const adminEmail='877229723@qq.com';
+  const callbackUrl='https://suolunpro.github.io/';
   let session=null,refresh=null,generation=0,verified=null,verification=null;
   const notify=state=>window.dispatchEvent(new CustomEvent('engine4-admin-session-change',{detail:{state}}));
   function save(value){
@@ -15,6 +18,7 @@
     generation++;
     refresh=null;verified=null;verification=null;
     save(null);
+    try{localStorage.removeItem(pendingKey)}catch{}
     notify('cleared');
     try{sessionStorage.removeItem('ninety_spf_admin_session')}catch{}
   }
@@ -79,13 +83,64 @@
     verification=pending;
     return pending.promise;
   }
-  async function signIn(email,password){
-    clear();
+  function readPending(){
     try{
-      await exchange('password',{email,password});
+      const item=JSON.parse(localStorage.getItem(pendingKey)||'null');
+      if(item?.email===adminEmail&&/^[A-Za-z0-9_-]{43}$/.test(item.verifier)&&Number.isFinite(item.created)&&Date.now()>=item.created&&Date.now()-item.created<600000)return item;
+      localStorage.removeItem(pendingKey);
+    }catch{}
+    return null;
+  }
+  const base64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  let sendPending=null;
+  async function sendLink(email){
+    if(String(email).toLowerCase()!==adminEmail)throw Error('ADMIN_AUTH_DENIED');
+    if(sendPending)return sendPending;
+    if(readPending())return 'pending';
+    const before=generation;
+    sendPending=(async()=>{
+      const verifier=base64url(crypto.getRandomValues(new Uint8Array(32)));
+      const challenge=base64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+      if(before!==generation)throw Error('ADMIN_AUTH_DENIED');
+      const pending={email:adminEmail,verifier,created:Date.now()};
+      localStorage.setItem(pendingKey,JSON.stringify(pending));
+      try{
+        const response=await request('otp?redirect_to='+encodeURIComponent(callbackUrl),{body:{
+          email:adminEmail,create_user:false,code_challenge:challenge,code_challenge_method:'s256'}});
+        if(!response.ok||before!==generation)throw Error('ADMIN_LINK_UNAVAILABLE');
+        return 'sent';
+      }catch(error){
+        if(readPending()?.verifier===verifier)localStorage.removeItem(pendingKey);
+        throw error;
+      }
+    })();
+    try{return await sendPending}finally{sendPending=null}
+  }
+  // Capture and remove the one-time callback before any further page requests.
+  // The code is useless without the browser-generated verifier.
+  let callbackCode='';
+  if(typeof location!=='undefined'&&location.origin===new URL(callbackUrl).origin){
+    const url=new URL(location.href);
+    if(url.searchParams.has('code')||url.searchParams.has('error')||url.searchParams.has('error_code')){
+      if(readPending())callbackCode=url.searchParams.get('code')||'';
+      for(const name of ['code','error','error_code','error_description'])url.searchParams.delete(name);
+      history.replaceState(null,'',url.pathname+url.search+url.hash);
+    }
+  }
+  async function completeLink(email){
+    if(String(email).toLowerCase()!==adminEmail||!callbackCode)return false;
+    const pending=readPending(),code=callbackCode;callbackCode='';
+    if(!pending)throw Error('ADMIN_AUTH_DENIED');
+    localStorage.removeItem(pendingKey);
+    try{
+      await exchange('pkce',{auth_code:code,code_verifier:pending.verifier});
       await verifiedToken({fresh:true});
       notify('verified');
+      return true;
     }catch(error){clear();throw error}
+  }
+  function isVerified(){
+    return !!session&&verified?.bearer===session.access_token&&verified.until>Date.now();
   }
   function restore(){
     try{
@@ -102,39 +157,9 @@
     clear();
     if(accessToken)request('logout?scope=local',{token:accessToken}).catch(()=>{});
   }
-  let loginPending=null;
   async function ensureToken(email){
-    if(session||restore()){
-      try{return await verifiedToken()}catch{clear()}
-    }
-    if(loginPending)return loginPending;
-    if(typeof email!=='string'||!email)throw Error('ADMIN_AUTH_DENIED');
-    const dialog=document.createElement('dialog');
-    const form=document.createElement('form');
-    const label=document.createElement('label');
-    label.textContent='管理员身份验证';
-    const password=document.createElement('input');
-    password.type='password';password.autocomplete='current-password';password.required=true;
-    password.placeholder='管理员登录密码';
-    const submit=document.createElement('button');submit.type='submit';submit.textContent='验证';
-    const cancel=document.createElement('button');cancel.type='button';cancel.textContent='取消';
-    const message=document.createElement('p');message.setAttribute('role','status');
-    label.append(password);form.append(label,submit,cancel,message);dialog.append(form);
-    document.body.append(dialog);
-    loginPending=new Promise((resolve,reject)=>{
-      let done=false;
-      const finish=(error,value)=>{if(done)return;done=true;password.value='';dialog.close();dialog.remove();error?reject(error):resolve(value)};
-      cancel.onclick=()=>finish(Error('ADMIN_AUTH_DENIED'));
-      dialog.addEventListener('cancel',event=>{event.preventDefault();finish(Error('ADMIN_AUTH_DENIED'))});
-      form.onsubmit=async event=>{
-        event.preventDefault();submit.disabled=true;cancel.disabled=true;
-        const value=password.value;password.value='';
-        try{await signIn(email,value);finish(null,await token())}
-        catch{message.textContent='管理员验证失败。请重试。';submit.disabled=false;cancel.disabled=false}
-      };
-      dialog.showModal();
-    });
-    try{return await loginPending}finally{loginPending=null}
+    if(String(email).toLowerCase()!==adminEmail)throw Error('ADMIN_AUTH_DENIED');
+    return verifiedToken();
   }
-  window.engine4AdminSession={signIn,signOut,restore,token,clear,ensureToken,verifiedToken};
+  window.engine4AdminSession={signOut,restore,token,clear,ensureToken,verifiedToken,isVerified,sendLink,completeLink,linkPending:()=>!!readPending()};
 })();
