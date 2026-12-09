@@ -4,27 +4,30 @@ const createIntel=function createIntel(){
  const iso=v=>typeof v==='string'&&Number.isFinite(Date.parse(v)),str=v=>typeof v==='string'&&!!v.trim(),dayOk=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||''),kick=v=>String(v??'').replace('T',' ').slice(0,16);
  const endpointOk=v=>typeof v==='string'&&/^https:\/\/zssourkgabcxibggwhqm\.supabase\.co\/functions\/v1\/[a-z0-9-]+$/.test(v);
  function normalize(d,matches,day){
-  if(!dayOk(day)||d?.sale_day!==day||d.authorized!==true||d.enabled!==true||!Array.isArray(d.fixtures))throw Error('INVALID_INTEL');
+  if(!dayOk(day)||d?.sale_day!==day||d.ok!==true||d.used_in_model!==false||!Array.isArray(d.matches)||d.match_count!==d.matches.length)throw Error('INVALID_INTEL');
   const map=new Map(matches.map(m=>[String(m.source_id),m])),seen=new Set();
-  return d.fixtures.map(f=>{
-   const i=f?.identity,id=String(i?.source_id),m=map.get(id);
-   if(!m||seen.has(id)||i.sale_day!==day||String(i.match_no)!==String(m.match_no)||i.home!==m.home||i.away!==m.away||i.league!==m.league||kick(i.kickoff)!==kick(m.kickoff)||f.used_in_model!==false||!Array.isArray(f.intel)||f.count!==f.intel.length||!iso(f.captured_at))throw Error('INVALID_INTEL');
+  const rows=d.matches.map(f=>{
+   const id=String(f.match_id),m=map.get(id);
+   if(!m||seen.has(id)||f.sale_day!==day||String(f.match_no)!==String(m.match_no)||f.home_team!==m.home||f.away_team!==m.away||f.league!==m.league||Date.parse(f.kickoff_at)!==Date.parse(kick(m.kickoff).replace(' ','T')+':00+08:00')||f.used_in_model!==false||!Array.isArray(f.items)||f.count!==f.items.length||!iso(f.captured_at))throw Error('INVALID_INTEL');
    seen.add(id);
-   const intel=f.intel.map(x=>{
-    if(!x||!Object.hasOwn(sides,x.side)||!Object.hasOwn(cats,x.category)||!str(x.title)||!str(x.body)||!iso(x.captured_at)||x.used_in_model!==false)throw Error('INVALID_INTEL');
-    return {side:x.side,category:x.category,title:x.title,body:x.body,captured_at:x.captured_at,published_at:iso(x.published_at)?x.published_at:null,source:str(x.source)?x.source:null};
+   const intel=f.items.map(x=>{
+    if(!x||!['home','away','unknown'].includes(x.side)||!str(x.category)||!str(x.title)||!str(x.body)||!iso(x.captured_at))throw Error('INVALID_INTEL');
+    return {side:x.side==='unknown'?'neutral':x.side,category:x.category,title:x.title,body:x.body,captured_at:x.captured_at};
    });
-   return {match:m,count:f.count,captured_at:f.captured_at,intel,structured:f.structured};
+   return {match:m,count:f.count,captured_at:f.captured_at,intel};
   });
+  if(d.count!==rows.reduce((sum,r)=>sum+r.count,0))throw Error('INVALID_INTEL');
+  return rows;
  }
- async function read(config,day,signal,fetcher=fetch){
-  if(!config||!endpointOk(config.endpoint)||typeof config.getAccessToken!=='function'||(day!==null&&!dayOk(day)))throw Error('INTEL_DENIED');
-  const token=await config.getAccessToken();
-  if(!str(token)||signal?.aborted)throw Error('INTEL_DENIED');
-  const response=await fetcher(config.endpoint+(day===null?'?action=access':'?action=fixtures&sale_day='+encodeURIComponent(day)),{headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal});
-  if(!response.ok)throw Error('INTEL_DENIED');
+ async function read(day,signal,fetcher=fetch){
+  if(!dayOk(day)||signal?.aborted)throw Error('INVALID_INTEL');
+  const endpoint='https://zssourkgabcxibggwhqm.supabase.co/functions/v1/ninety-engine4-vip-intel-v1';
+  const response=await fetcher(endpoint+'?sale_day='+encodeURIComponent(day),{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal});
+  if(response.status===403)throw Error('MODULE_DISABLED');
+  if(response.status===429)throw Error('RATE_LIMITED');
+  if(!response.ok)throw Error('INTEL_UNAVAILABLE');
   const d=await response.json();
-  if(signal?.aborted||d?.authorized!==true||d.enabled!==true||d.commercial_approved!==true||!iso(d.expires_at)||Date.parse(d.expires_at)<=Date.now())throw Error('INTEL_DENIED');
+  if(signal?.aborted||d?.ok!==true)throw Error('INVALID_INTEL');
   return d;
  }
  const n=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=String(txt);return x};
@@ -37,7 +40,7 @@ const createIntel=function createIntel(){
    for(const [side,label] of Object.entries(sides)){
     const list=r.intel.filter(x=>x.side===side);if(!list.length)continue;
     const sec=n('section','vip-intel-section');sec.append(n('h3','',label));
-    for(const [cat,name] of Object.entries(cats)){
+    for(const cat of new Set(list.map(x=>x.category))){const name=Object.hasOwn(cats,cat)?cats[cat]:cat;
      const items=list.filter(x=>x.category===cat);if(!items.length)continue;sec.append(n('h4','',name));
      for(const x of items){const item=n('article','vip-intel-item');item.append(n('strong','',x.title),n('p','vip-intel-copy',x.body),n('small','vip-intel-meta',[x.source&&'来源：'+x.source,'采集：'+time(x.captured_at),x.published_at&&'发布：'+time(x.published_at)].filter(Boolean).join(' · ')));sec.append(item)}
     }body.append(sec);
