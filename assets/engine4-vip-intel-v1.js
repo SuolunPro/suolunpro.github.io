@@ -41,7 +41,7 @@ const createIntel=function createIntel(){
     const sec=n('section','vip-intel-section');sec.append(n('h3','',label));
     for(const cat of new Set(list.map(x=>x.category))){const name=Object.hasOwn(cats,cat)?cats[cat]:cat;
      const items=list.filter(x=>x.category===cat);if(!items.length)continue;sec.append(n('h4','',name));
-     for(const x of items){const item=n('article','vip-intel-item');item.append(n('strong','',x.title),n('p','vip-intel-copy',x.body),n('small','vip-intel-meta','来源：'+x.source));sec.append(item)}
+     for(const x of items){const item=n('article','vip-intel-item');item.append(n('strong','',x.title),n('p','vip-intel-copy',x.body),n('small','vip-intel-meta','来源：互联网'));sec.append(item)}
     }body.append(sec);
    }
    for(const [k,label] of Object.entries(charts)){
@@ -55,7 +55,10 @@ const createIntel=function createIntel(){
    }
    detail.append(summary,body);card.append(detail);frag.append(card);
   }
-  if(!rows.length)frag.append(n('div','empty','所选销售日期暂无已授权情报'));root.replaceChildren(frag);
+  if(!rows.length)frag.append(n('div','empty','所选销售日期暂无已授权情报'));
+  const sources=[...new Set(rows.flatMap(r=>r.intel.map(x=>x.source)).filter(str))];
+  if(sources.length)frag.append(n('footer','vip-intel-meta','资料提供：'+sources.join('、')));
+  root.replaceChildren(frag);
  }
  return {normalize,read,endpointOk,render};
 };
