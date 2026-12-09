@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'index.html'
+      - 'assets/engine4-vip-intel-v1.js'
+      - 'scripts/engine4-vip-intel.test.cjs'
       - 'assets/engine4-admin-session-v1.js'
       - 'assets/engine4-admin-device-v1.js'
       - 'scripts/engine4-admin-device.test.mjs'
@@ -59,6 +61,8 @@ jobs:
         run: node --test scripts/customer-cold-warning.test.cjs
       - name: Verify private intelligence session and rendering
         run: node --test scripts/lazq-admin-ui.test.mjs scripts/engine4-admin-device.test.mjs
+      - name: Test independent VIP intelligence contract
+        run: node --test scripts/engine4-vip-intel.test.cjs
       - name: Check published snapshots
         run: |
           python - <<'PY'
