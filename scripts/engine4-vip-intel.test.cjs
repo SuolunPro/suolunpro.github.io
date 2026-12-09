@@ -5,7 +5,7 @@ test('no credentials, no-store and disabled/rate-limit errors',async()=>{for(con
 
 test('source attribution and optional structured content preserved without fabrication',()=>{const plain=a.normalize(d,[m],day)[0];assert.equal(plain.intel[0].source,'拉澳');assert.equal(plain.structured,undefined);const structured={comparisons:{strength:{home:60,away:50,scale_max:100}}};const out=a.normalize({...d,matches:[{...f,structured}]},[m],day)[0];assert.deepEqual(out.structured,structured);});
 
-test('compact attribution, original text and actual capture time render safely',()=>{
+test('compact attribution and original text render safely without displaying capture time',()=>{
  const original=global.document;
  const node=tag=>({tag,children:[],style:{},textContent:'',append(...xs){this.children.push(...xs)},replaceChildren(...xs){this.children=xs}});
  global.document={createElement:node,createDocumentFragment:()=>node('fragment')};
@@ -19,7 +19,13 @@ test('compact attribution, original text and actual capture time render safely',
   assert.ok(texts.includes('伤停'));
   assert.ok(texts.includes('test'));
   assert.ok(all.some(x=>x.tag==='p'&&x.textContent==='<b>test</b>'));
-  assert.ok(texts.some(s=>s.includes('采集更新：')&&s.includes('2026/12/10')&&s.includes('00:00')&&s.includes('来源：拉澳')));
+  assert.ok(texts.includes('1条情报'));
+  assert.ok(texts.includes('来源：拉澳'));
+  assert.ok(!texts.some(s=>/采集|2026\/12\/10|00:00|北京时间/.test(s)));
+  assert.equal(rows[0].captured_at,f.captured_at);
+  assert.equal(rows[0].intel[0].captured_at,item.captured_at);
   assert.ok(!texts.some(s=>s.includes('第三方资料，未独立核实')));
  }finally{global.document=original}
 });
+
+test('prematch module uses the exact short disclaimer',()=>{const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');const section=html.split('async function renderVipIntel(){')[1].split('function navigation(){')[0];assert.ok(section.includes("$('fixture-explanation').textContent='赛前情报来源互联网，仅供参考。';"));assert.ok(!section.includes('采集时间'));});
