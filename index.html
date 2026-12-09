@@ -301,7 +301,7 @@
     .v4-account-button{border:1px solid #ffffff80;border-radius:7px;background:transparent;color:#fff;padding:6px 9px}
   .vip-intel-card{min-width:0}.vip-intel-summary{cursor:pointer;overflow-wrap:anywhere}.vip-intel-meta{font-size:12px;color:#697586;overflow-wrap:anywhere}.vip-intel-body{padding-top:12px;min-width:0}.vip-intel-section{margin:12px 0;padding:10px 0;border-top:1px solid #dce2e9}.vip-intel-section h3,.vip-intel-section h4{margin:8px 0;font-size:14px}.vip-intel-item{padding:10px 0;border-bottom:1px solid #dce2e9}.vip-intel-copy{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}.vip-intel-bar-row{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:8px;align-items:center;margin:7px 0}.vip-intel-track{background:#e6ebf0;height:9px;border-radius:5px;overflow:hidden}.vip-intel-bar{display:block;background:#a88a52;height:100%}.vip-intel-scroll{max-width:100%;overflow-x:auto}.vip-intel-table{border-collapse:collapse;width:100%;font-size:12px}.vip-intel-table th,.vip-intel-table td{padding:7px;text-align:left;border-bottom:1px solid #dce2e9;white-space:nowrap}@media(max-width:600px){.vip-intel-card{padding:10px}.vip-intel-copy{font-size:13px}}
 </style>
-  <script src="./assets/engine4-vip-intel-v1.js?v=20261210-v1"></script>
+  <script src="./assets/engine4-vip-intel-v1.js?v=20261210-v12"></script>
   <script src="./assets/engine4-admin-device-v1.js?v=20261210-admin-device-v5"></script>
   <script src="./assets/engine4-admin-session-v1.js?v=20261210-admin-device-v5"></script>
   <script src="./assets/engine4-lazq-admin-v1.js?v=20261210-admin-device-v5"></script>
@@ -430,7 +430,6 @@
       // Existing member code is only a candidate hint; real admin rights require a verified Auth session.
       if(isAdminCandidate())resumeAdminSession({interactive}).catch(()=>{});
       else {window.engine4AdminSession?.suspend();window.engine4AdminDevice?.suspend();setDeviceVerified(false)}
-      refreshVipIntelAccess();
       await loadDays().catch(error=>console.warn('历史日期加载失败，保留页面已有日期',error));
       load();
     }
@@ -568,24 +567,11 @@
       if(!response.ok)throw Error('FEATURED_UNAVAILABLE');
       return response.json();
     }
-    let vipIntelGrant=null,vipIntelSeq=0,vipIntelRequest=null,vipIntelTimer=null;
-    function canSeeVipIntel(){return !!vipMember&&parseExpiry(vipMember.expires_at).getTime()>Date.now()&&vipIntelGrant?.member===vipMember&&vipIntelGrant.expires>Date.now()}
+    let vipIntelRequest=null;
+    function canSeeVipIntel(){return !!vipMember&&parseExpiry(vipMember.expires_at).getTime()>Date.now()}
     function clearVipIntel(){
-      vipIntelSeq++;vipIntelGrant=null;clearTimeout(vipIntelTimer);vipIntelRequest?.abort();vipIntelRequest=null;
+      vipIntelRequest?.abort();vipIntelRequest=null;
       if(active==='赛前深度情报'){$('matches').replaceChildren();active='胜平负'}
-    }
-    async function refreshVipIntelAccess(){
-      const member=vipMember,seq=++vipIntelSeq;
-      if(!member||!window.engine4VipIntelAuth||!window.engine4VipIntel)return;
-      try{
-        const data=await window.engine4VipIntel.read(window.engine4VipIntelAuth,null,AbortSignal.timeout(10000));
-        if(seq!==vipIntelSeq||member!==vipMember)return;
-        const expires=Math.min(Date.parse(data.expires_at),parseExpiry(member.expires_at).getTime());
-        if(!(expires>Date.now()))throw Error('INTEL_DENIED');
-        const was=canSeeVipIntel();vipIntelGrant={member,expires};
-        clearTimeout(vipIntelTimer);vipIntelTimer=setTimeout(()=>{clearVipIntel();navigation();if(report)render()},Math.min(expires-Date.now(),2147483647));
-        if(!was){navigation();if(report)render()}
-      }catch{if(seq===vipIntelSeq){const was=!!vipIntelGrant||active==='赛前深度情报';clearVipIntel();if(was){navigation();if(report)render()}}}
     }
     async function renderVipIntel(){
       vipIntelRequest?.abort();const ctrl=new AbortController();vipIntelRequest=ctrl;
@@ -596,13 +582,13 @@
       $('fixture-explanation').textContent='赛前资料，未参与正式预测。采集时间以服务端记录为准。';
       root.replaceChildren(el('div','empty','正在读取已授权情报…'));
       try{
-        const data=await window.engine4VipIntel.read(window.engine4VipIntelAuth,day,AbortSignal.any([ctrl.signal,AbortSignal.timeout(15000)]));
+        const data=await window.engine4VipIntel.read(day,AbortSignal.any([ctrl.signal,AbortSignal.timeout(15000)]));
         if(!current())return;
         const rows=window.engine4VipIntel.normalize(data,[...source.matches,...(source.previewMatches||[])],day);
         if(!current())return;
         $('pool-count').textContent=rows.length+'场 · '+rows.reduce((s,r)=>s+r.count,0)+'条情报';
         window.engine4VipIntel.render(root,rows,(container,match)=>fixture(container,match));
-      }catch(error){if(current()){root.replaceChildren();if(error.message==='INTEL_DENIED'){clearVipIntel();navigation();render()}else root.append(el('div','error','情报暂不可用，请刷新重试'))}}
+      }catch(error){if(current()){root.replaceChildren();root.append(el('div','error',error.message==='MODULE_DISABLED'?'赛前深度情报尚未开放，待商业展示授权确认。':error.message==='RATE_LIMITED'?'访问较频繁，请稍后重试。':'情报暂不可用，请刷新重试'))}}
     }
     function navigation(){
       const root=$('models');root.replaceChildren();
@@ -1075,7 +1061,7 @@
       const score=el('div','score',match.settlement?.ft||preview?.ft||'VS');
       if(!previewOnly)score.append(el('span','',match.settlement?match.settlement.ht==null?'半场待核验 · 90分钟赛果已确认':`半场 ${label(match.settlement.ht)} · 正式赛果`:preview?`半场 ${label(preview.ht)} · 已核验比分，模块结算同步中`:'赛前预测'));
       row.append(teams,score);card.append(row);
-      if(active==='胜平负'&&!previewOnly&&!match.settlement&&canSeePrivateReadModules()&&!canSeeVipIntel()){
+      if(active==='胜平负'&&!previewOnly&&!match.settlement&&canSeePrivateReadModules()){
         const source=report;
         const context={allowed:()=>canSeePrivateReadModules()&&active==='胜平负'&&report===source};
         if(deviceVerified){
@@ -2163,11 +2149,9 @@
       if(adminVerified){try{await window.engine4AdminSession.verifiedToken({fresh:true})}catch{setAdminVerified(false)}}
       if(!canSeePrivateReadModules())window.engine4LazqAdmin?.removeAll();
     }
-    setInterval(()=>{if(!document.hidden){recheckPrivateIntel();refreshVipIntelAccess()}},30000);
+    setInterval(()=>{if(!document.hidden){recheckPrivateIntel()}},30000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)recheckPrivateIntel()});
     window.addEventListener('focus',recheckPrivateIntel);
-    window.addEventListener('focus',refreshVipIntelAccess);
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVipIntelAccess()});
     navigation();initAuth();
   </script>
 </body>
