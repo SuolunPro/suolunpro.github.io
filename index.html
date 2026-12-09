@@ -959,6 +959,8 @@
       $('hit-count').textContent=hit+'/'+total;
       $('pending').textContent=Math.max(0,(Number(stat?.predicted)||0)-total);
     }
+    // FotMob team profiles independently confirm these exact display names.
+    const verifiedCrestAliases=new Map([['托卢卡',6618],['LA林茨',9977]]);
     function fixture(card,match,previewOnly=false){
       const head=el('div','card-head'),id=el('div','match-id');
       id.append(el('span','league',label(match.league)),document.createTextNode(label(match.kickoff)+' · '+label(match.match_no)));
@@ -970,7 +972,7 @@
       for(const [side,name] of [['home',match.home],['away',match.away]]){
         const team=el('div','team'),crest=el('span','crest',label(name).slice(0,1));
         crest.setAttribute('aria-hidden','true');
-        const rawId=match['fotmob_'+side+'_team_id'];
+        const rawId=match['fotmob_'+side+'_team_id']??verifiedCrestAliases.get(name);
         const teamId=/^[1-9][0-9]{0,9}$/.test(String(rawId||''))?String(rawId):null;
         if(teamId){
           const img=document.createElement('img');
