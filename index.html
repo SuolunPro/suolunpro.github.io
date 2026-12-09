@@ -301,7 +301,7 @@
     .v4-account-button{border:1px solid #ffffff80;border-radius:7px;background:transparent;color:#fff;padding:6px 9px}
   .vip-intel-card{min-width:0}.vip-intel-summary{cursor:pointer;overflow-wrap:anywhere}.vip-intel-meta{font-size:12px;color:#697586;overflow-wrap:anywhere}.vip-intel-body{padding-top:12px;min-width:0}.vip-intel-section{margin:12px 0;padding:10px 0;border-top:1px solid #dce2e9}.vip-intel-section h3,.vip-intel-section h4{margin:8px 0;font-size:14px}.vip-intel-item{padding:10px 0;border-bottom:1px solid #dce2e9}.vip-intel-copy{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}.vip-intel-bar-row{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:8px;align-items:center;margin:7px 0}.vip-intel-track{background:#e6ebf0;height:9px;border-radius:5px;overflow:hidden}.vip-intel-bar{display:block;background:#a88a52;height:100%}.vip-intel-scroll{max-width:100%;overflow-x:auto}.vip-intel-table{border-collapse:collapse;width:100%;font-size:12px}.vip-intel-table th,.vip-intel-table td{padding:7px;text-align:left;border-bottom:1px solid #dce2e9;white-space:nowrap}@media(max-width:600px){.vip-intel-card{padding:10px}.vip-intel-copy{font-size:13px}}
 </style>
-  <script src="./assets/engine4-vip-intel-v1.js?v=20261210-v12a"></script>
+  <script src="./assets/engine4-vip-intel-v1.js?v=20261210-v12b"></script>
   <script src="./assets/engine4-admin-device-v1.js?v=20261210-admin-device-v5"></script>
   <script src="./assets/engine4-admin-session-v1.js?v=20261210-admin-device-v5"></script>
   <script src="./assets/engine4-lazq-admin-v1.js?v=20261210-admin-device-v5"></script>
@@ -579,7 +579,7 @@
       const current=()=>!ctrl.signal.aborted&&vipIntelRequest===ctrl&&report===source&&selectedDay===day&&vipMember===member&&active==='赛前深度情报'&&canSeeVipIntel();
       $('section-title').textContent='赛前深度情报';$('sale-day').textContent='赛事日期 '+day;$('pool-count').textContent='正在读取赛前情报';$('prediction-updated').textContent='';$('rolling-hit-rate').hidden=true;
       $('hit-rate-label').textContent='情报模块 · 非预测评测';for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
-      $('fixture-explanation').textContent='赛前资料，未参与正式预测。采集时间以服务端记录为准。';
+      $('fixture-explanation').textContent='第三方赛前资料，未独立核实，未参与正式预测。采集时间以服务端记录为准。';
       root.replaceChildren(el('div','empty','正在读取已授权情报…'));
       try{
         const data=await window.engine4VipIntel.read(day,AbortSignal.any([ctrl.signal,AbortSignal.timeout(15000)]));
