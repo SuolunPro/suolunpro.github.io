@@ -12,7 +12,7 @@ const createIntel=function createIntel(){
    seen.add(id);
    const intel=f.items.map(x=>{
     if(!x||!['home','away','unknown'].includes(x.side)||!str(x.category)||!str(x.title)||!str(x.body)||!iso(x.captured_at))throw Error('INVALID_INTEL');
-    return {side:x.side==='unknown'?'neutral':x.side,category:x.category,title:x.title,body:x.body,captured_at:x.captured_at,source:'拉澳（第三方资料，未独立核实）'};
+    return {side:x.side==='unknown'?'neutral':x.side,category:x.category,title:x.title,body:x.body,captured_at:x.captured_at,source:'拉澳'};
    });
    return {match:m,count:f.count,captured_at:f.captured_at,intel,structured:f.structured};
   });
@@ -42,7 +42,7 @@ const createIntel=function createIntel(){
     const sec=n('section','vip-intel-section');sec.append(n('h3','',label));
     for(const cat of new Set(list.map(x=>x.category))){const name=Object.hasOwn(cats,cat)?cats[cat]:cat;
      const items=list.filter(x=>x.category===cat);if(!items.length)continue;sec.append(n('h4','',name));
-     for(const x of items){const item=n('article','vip-intel-item');item.append(n('strong','',x.title),n('p','vip-intel-copy',x.body),n('small','vip-intel-meta',[x.source&&'来源：'+x.source,'采集：'+time(x.captured_at),x.published_at&&'发布：'+time(x.published_at)].filter(Boolean).join(' · ')));sec.append(item)}
+     for(const x of items){const item=n('article','vip-intel-item');item.append(n('strong','',x.title),n('p','vip-intel-copy',x.body),n('small','vip-intel-meta',['采集更新：'+time(x.captured_at),'来源：'+x.source].join(' · ')));sec.append(item)}
     }body.append(sec);
    }
    for(const [k,label] of Object.entries(charts)){
