@@ -81,16 +81,16 @@ jobs:
             if curl -fsS --max-time 10 "https://suolunpro.github.io/?verify=$probe" -o /tmp/intel-home &&
                curl -fsS --max-time 10 "https://suolunpro.github.io/assets/engine4-admin-session-v1.js?verify=$probe" -o /tmp/intel-session &&
                curl -fsS --max-time 10 "https://suolunpro.github.io/assets/engine4-lazq-admin-v1.js?verify=$probe" -o /tmp/intel-detail &&
-               grep -Fq '20261209-admin-mail-v3' /tmp/intel-home &&
-               grep -Fq 'async function sendLink' /tmp/intel-session &&
-               grep -Fq 'async function completeLink' /tmp/intel-session &&
+               grep -Fq '20261209-admin-otp-v4' /tmp/intel-home &&
+               grep -Fq 'async function sendOtp' /tmp/intel-session &&
+               grep -Fq 'async function verifyOtp' /tmp/intel-session &&
                ! grep -Fq "exchange('password'" /tmp/intel-session &&
                grep -Fq '赛前深度情报' /tmp/intel-detail &&
                ! grep -Fq 'function login(id)' /tmp/intel-detail; then
-              echo 'LIVE_ADMIN_MAIL_V3_CONFIRMED'
+              echo 'LIVE_ADMIN_OTP_V4_CONFIRMED'
               exit 0
             fi
             sleep 5
           done
-          echo 'LIVE_ADMIN_MAIL_V3_NOT_CONFIRMED'
+          echo 'LIVE_ADMIN_OTP_V4_NOT_CONFIRMED'
           exit 1

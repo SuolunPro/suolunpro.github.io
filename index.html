@@ -300,8 +300,8 @@
     .vip-panel .vip-legal{font-size:11px}
     .v4-account-button{border:1px solid #ffffff80;border-radius:7px;background:transparent;color:#fff;padding:6px 9px}
   </style>
-  <script src="./assets/engine4-admin-session-v1.js?v=20261209-admin-mail-v3"></script>
-  <script src="./assets/engine4-lazq-admin-v1.js?v=20261209-admin-mail-v3"></script>
+  <script src="./assets/engine4-admin-session-v1.js?v=20261209-admin-otp-v4"></script>
+  <script src="./assets/engine4-lazq-admin-v1.js?v=20261209-admin-otp-v4"></script>
   <script>
     const $=id=>document.getElementById(id);
     // The membership list and forecasts are published on this GitHub Pages origin.
@@ -373,7 +373,7 @@
     }
     function vipShowGate(message='',preserveRemembered=false){
       clearTimeout(vipExpiryTimer);vipExpiryTimer=null;
-      window.engine4AdminSession?.signOut();
+      window.engine4AdminSession?.suspend();
       adminVerified=false;document.getElementById('admin-email-notice')?.remove();
       document.getElementById('tricoreAdminPanel')?.remove();handicapAdminRequest++;featuredRequest++;vipCode='';vipMember=null;if(!preserveRemembered)forgetVipCode();
       $('matches').replaceChildren();navigation();
@@ -424,7 +424,7 @@
       $('v4-account').title=me.email+' · 有效期至 '+new Date(me.expires_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'});
       // Existing member code is only a candidate hint; real admin rights require a verified Auth session.
       if(isAdminCandidate())resumeAdminSession({interactive}).catch(()=>{});
-      else window.engine4AdminSession?.clear();
+      else window.engine4AdminSession?.suspend();
       await loadDays().catch(error=>console.warn('历史日期加载失败，保留页面已有日期',error));
       load();
     }
@@ -481,15 +481,17 @@
       add('到期时间',dateValue(me.expires_at));
       add('剩余天数',remaining===null?'暂未提供':remaining+'天');
       if(me.starts_at||me.created_at)add('开通时间',dateValue(me.starts_at||me.created_at));
-      if(isAdminCandidate()&&!canSeeAdminModules()){
-        const authButton=document.createElement('button');authButton.type='button';authButton.textContent='邮箱确认管理员身份';
+      if(isAdminCandidate()){
+        const authButton=document.createElement('button');authButton.type='button';
+        authButton.textContent=canSeeAdminModules()?'取消此设备管理员授权':'邮箱验证码确认';
         authButton.style.cssText='margin-top:14px;width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;background:#fff';
         authButton.onclick=async()=>{
           if(!isAdminCandidate())return;
-          authButton.disabled=true;
-          try{await resumeAdminSession({interactive:true});authButton.textContent=canSeeAdminModules()?'管理员身份已确认':'请查看管理员邮箱中的确认链接'}
-          catch{authButton.textContent='邮件确认暂不可用，点击重试'}
-          finally{authButton.disabled=false}
+          overlay.remove();
+          if(canSeeAdminModules()){
+            await window.engine4AdminSession.signOut();setAdminVerified(false);
+            adminNotice('此设备管理员授权已取消。需要时可重新获取验证码。');
+          }else await resumeAdminSession({interactive:true});
         };
         details.append(authButton);
       }
@@ -1397,14 +1399,30 @@
       if(report)render();
     }
     function adminNotice(message){
-      const account=$('v4-account');
-      account.title=message;
-      const current=document.getElementById('admin-email-notice');
-      current?.remove();
+      const account=$('v4-account');account.title=message;
+      document.getElementById('admin-email-notice')?.remove();
       if(!isAdminCandidate()||canSeeAdminModules())return;
-      const note=el('div','',message);
-      note.id='admin-email-notice';note.style.cssText='padding:8px 12px;background:#fff8e8;color:#795500;font-size:12px';
-      $('models').before(note);
+      const note=el('div','');note.id='admin-email-notice';note.style.cssText='padding:8px 12px;background:#fff8e8;color:#795500;font-size:12px';
+      const status=el('p','',message);status.setAttribute('role','status');
+      const form=document.createElement('form');form.style.cssText='display:flex;gap:6px;flex-wrap:wrap;align-items:center';
+      const input=document.createElement('input');input.type='text';input.inputMode='numeric';input.autocomplete='one-time-code';input.pattern='[0-9]{6}';input.maxLength=6;input.required=true;input.placeholder='6位邮箱验证码';input.setAttribute('aria-label','管理员邮箱验证码');
+      const submit=el('button','','确认并授权90天');submit.type='submit';
+      const resend=el('button','','获取验证码');resend.type='button';
+      const current=()=>note.isConnected&&isAdminCandidate()&&!canSeeAdminModules();
+      resend.onclick=async()=>{
+        if(!current())return;resend.disabled=true;
+        try{const result=await window.engine4AdminSession.sendOtp(vipMember.email);if(current())status.textContent=result==='pending'?'验证码已申请，请查收邮箱；60秒后可重新发送。':'请查收邮箱中的6位数字验证码。'}
+        catch{if(current())status.textContent='验证码发送暂不可用，请稍后重试。'}
+        finally{resend.disabled=false}
+      };
+      form.onsubmit=async event=>{
+        event.preventDefault();if(!current())return;
+        const code=input.value;input.value='';submit.disabled=true;resend.disabled=true;
+        try{await window.engine4AdminSession.verifyOtp(vipMember.email,code);if(isAdminCandidate()){setAdminVerified(true);note.remove()}}
+        catch{if(current())status.textContent='验证码错误、过期或管理员权限未确认，请重试。'}
+        finally{submit.disabled=false;resend.disabled=false}
+      };
+      form.append(input,submit,resend);note.append(status,form);$('models').before(note);
     }
     async function resumeAdminSession({interactive=false}={}){
       if(!isAdminCandidate())return false;
@@ -1413,7 +1431,6 @@
       if(!session)return false;
       adminResume=(async()=>{
         try{
-          await session.completeLink(member.email);
           await session.verifiedToken({fresh:true});
           if(vipMember!==member||!isAdminCandidate())return false;
           setAdminVerified(true);document.getElementById('admin-email-notice')?.remove();return true;
@@ -1421,9 +1438,9 @@
           if(vipMember!==member||!isAdminCandidate())return false;
           setAdminVerified(false);
           if(interactive){
-            try{await session.sendLink(member.email);adminNotice('请打开管理员邮箱中的一次性确认链接；确认后自动显示管理员模块。')}
-            catch{adminNotice('管理员邮件确认暂不可用，可从「我的会员」重试。')}
-          }else adminNotice(session.linkPending()?'请打开管理员邮箱中的确认链接。':'管理员邮箱尚未确认，可从「我的会员」发起一次性确认。');
+            try{await session.sendOtp(member.email);adminNotice('请查收管理员邮箱中的6位数字验证码。仅首次需要确认，授权最长90天。')}
+            catch{adminNotice('验证码发送暂不可用，可点击获取验证码重试。')}
+          }else adminNotice(session.otpPending()?'验证码已申请，请查收邮箱。':'首次管理员授权，请获取邮箱数字验证码。');
           return false;
         }
       })();
