@@ -15,7 +15,7 @@ test('compact attribution and original text render safely without displaying cap
   const flatten=x=>[x,...x.children.flatMap(flatten)];
   const all=flatten(root),texts=all.map(x=>x.textContent);
   assert.ok(texts.includes('H vs A'));
-  assert.ok(texts.includes('主队情报'));
+  assert.ok(texts.includes('主队完整情报'));
   assert.ok(texts.includes('伤停'));
   assert.ok(texts.includes('test'));
   assert.ok(all.some(x=>x.tag==='p'&&x.textContent==='<b>test</b>'));
@@ -36,4 +36,22 @@ test('compact attribution and original text render safely without displaying cap
  }finally{global.document=original}
 });
 
-test('prematch module uses the exact short disclaimer',()=>{const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');const section=html.split('async function renderVipIntel(){')[1].split('function navigation(){')[0];assert.ok(section.includes("$('fixture-explanation').textContent='赛前情报仅供参考。';"));assert.ok(!section.includes('采集时间'));});
+test('prematch module uses the exact short disclaimer',()=>{const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');const section=html.split('async function renderVipIntel(')[1].split('function navigation(){')[0];assert.ok(section.includes("$('fixture-explanation').textContent='赛前情报仅供参考。';"));assert.ok(!section.includes('采集时间'));});
+
+test('empty text and absent API rows remain visible, without invented data',()=>{
+ const m2={...m,source_id:'2',match_no:'002'},f0={...f,count:0,items:[],structured:{comparisons:{strength:{home:60,away:40,scale_max:100}}}};
+ const rows=a.normalize({...d,count:0,matches:[f0]},[m,m2],day);
+ assert.equal(rows.length,2);assert.equal(rows[0].count,0);assert.equal(rows[0].structured.comparisons.strength.home,60);assert.equal(rows[1].structured,undefined);
+});
+test('recent groups sort dates, compute team-relative results and support verified-side alias',()=>{
+ const v={columns:['球队','日期','赛事','主队','客队','比分'],rows:[['主队','2026-11-01','L','H full','X','1:0'],['主队','2026-12-01','L','Y','H full','2:0'],['主队','2026-12-03','L','H full','Z','1:1'],['主队','2026-12-10','L','H full','Q','3:1']]};
+ const g=a.recentGroups(v,m)[0];assert.deepEqual(g.rows.map(x=>x.result),['平','负','胜']);assert.equal(g.rows[0].date,'2026-12-03');
+});
+test('summaries never invent or pad and mixed titles stay neutral',()=>{
+ const items=[{...item,title:'主力球员缺席'},{...item,title:'球队四连胜'},{...item,title:'一人回归而另一人缺席'}];
+ assert.equal(a.tone(items[0]),'bad');assert.equal(a.tone(items[1]),'good');assert.equal(a.tone(items[2]),'neutral');assert.equal(a.highlights(items).length,3);assert.equal(a.highlights([]).length,0);
+});
+test('future spacing is computed from real kickoff times',()=>{
+ const v={columns:['球队','时间'],rows:[['主队','2026-12-12 01:00'],['主队','2026-12-14 01:00']]};
+ assert.deepEqual(a.futureRows(v,m).map(r=>r[2]),['48.0小时','48.0小时']);
+});
