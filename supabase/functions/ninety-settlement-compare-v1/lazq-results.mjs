@@ -1,6 +1,6 @@
 const BASE = "https://api.lazq.com/MobileFoot/";
 const DAY_MS = 86400000;
-const TIMEOUT_MS = 12000;
+const TIMEOUT_MS = 4000;
 const BREAK_MS = 600000;
 const weekday = "日一二三四五六";
 const id = (value) => /^[a-f0-9]{32}$/i.test(value ?? "");
@@ -19,6 +19,36 @@ async function requestRows(fetcher, name, time) {
   }
   return {http: response.status, rows: game.map((row) =>
     Object.fromEntries(field.map((key, i) => [key, row[i]])))};
+}
+
+export function trustedLazqIdentity(day, match, mapping) {
+  const expected = mapping?.engine4_evidence;
+  const source = mapping?.lazq_evidence;
+  const start = dayStart(day);
+  const kickoff = Date.parse(String(match.kickoff).replace(" ", "T") + ":00+08:00");
+  const number = "周" + weekday[new Date(start + 28800000).getUTCDay()] + match.match_no;
+  const verifiedAt = Date.parse(mapping?.verified_at ?? "");
+  if (!expected || !source || mapping.sale_day !== day ||
+      mapping.match_no !== String(match.match_no) || mapping.source_id !== String(match.source_id) ||
+      expected.sale_day !== day || expected.match_no !== String(match.match_no) ||
+      String(expected.source_id) !== String(match.source_id) ||
+      expected.kickoff !== match.kickoff || expected.league !== match.league ||
+      !Number.isFinite(kickoff) || !Number.isFinite(verifiedAt) || verifiedAt >= kickoff ||
+      !id(mapping.game_id) || mapping.game_id !== source.gameId ||
+      !id(source.homeTeamId) || !id(source.awayTeamId) ||
+      source.homeTeamId.toLowerCase() === source.awayTeamId.toLowerCase() ||
+      source.jinCai !== 1 || source.matchNumStr !== number ||
+      Number(source.matchTime) * 1000 !== kickoff) return null;
+
+  const competition = source.competitionName ?? source.sclassName;
+  if (typeof competition !== "string" || !competition.trim()) return null;
+  return {gameId: mapping.game_id, homeTeamId: source.homeTeamId,
+    awayTeamId: source.awayTeamId, competition, verifiedAt: mapping.verified_at};
+}
+
+export function canTryLazq(result, issues, deferred) {
+  return !result && (!deferred || deferred === "SOURCE_UNAVAILABLE" || deferred === "SOURCE_TIMEOUT") &&
+    !issues?.some(issue => /CONFLICT|CANCELLED|POSTPONED/.test(issue));
 }
 
 export function lazqResults(enabled, fetcher = fetch) {
@@ -49,7 +79,7 @@ export function lazqResults(enabled, fetcher = fetch) {
       }
       return requests.get(time);
     }
-    return async function resolve(day, match) {
+    return async function resolve(day, match, mapping) {
       if (!enabled) return {status:"DISABLED"};
       const start = dayStart(day);
       const kickoff = Date.parse(String(match.kickoff).replace(" ", "T") + ":00+08:00");
@@ -57,18 +87,27 @@ export function lazqResults(enabled, fetcher = fetch) {
           !/^\d{3}$/.test(String(match.match_no)) || !match.source_id ||
           !match.home || !match.away || !match.league) return {status:"BAD_FIXTURE"};
       const number = "周" + weekday[new Date(start + 28800000).getUTCDay()] + match.match_no;
-      for (const time of [start, start - DAY_MS, start + DAY_MS]) {
+      const identity = mapping ? trustedLazqIdentity(day, match, mapping) : null;
+      if (mapping && !identity) return {status:"TRUSTED_IDENTITY_MISMATCH"};
+      for (const time of [start, start + DAY_MS, start - DAY_MS]) {
         let data;
         try { data = await load(time); } catch (error) {
           return {status:"SOURCE_UNAVAILABLE", http:error.status ?? null, detail:error.name === "TimeoutError" ? "TIMEOUT" : error.message};
         }
-        const candidates = data.rows.filter((row) => row.matchNumStr === number && row.jinCai === 1);
+        const candidates = data.rows.filter((row) => identity
+          ? row.gameId === identity.gameId || (row.matchNumStr === number && row.jinCai === 1 &&
+            Number(row.matchTime) * 1000 === kickoff)
+          : row.matchNumStr === number && row.jinCai === 1);
         if (!candidates.length) continue;
         if (candidates.length !== 1) return {status:"AMBIGUOUS_FIXTURE"};
         const row = candidates[0];
         if (!id(row.gameId) || !id(row.homeTeamId) || !id(row.awayTeamId) || row.homeTeamId.toLowerCase() === row.awayTeamId.toLowerCase() ||
-            row.sclassName !== match.league || row.homeTeam !== match.home || row.awayTeam !== match.away ||
+            row.matchNumStr !== number || row.jinCai !== 1 ||
             Number(row.matchTime) * 1000 !== kickoff ||
+            (identity
+              ? row.gameId !== identity.gameId || row.homeTeamId !== identity.homeTeamId ||
+                row.awayTeamId !== identity.awayTeamId || row.sclassName !== identity.competition
+              : row.sclassName !== match.league || row.homeTeam !== match.home || row.awayTeam !== match.away) ||
             [["lazq_game_id","gameId"],["lazq_home_team_id","homeTeamId"],["lazq_away_team_id","awayTeamId"]]
               .some(([key, field]) => match[key] != null && match[key] !== row[field])) return {status:"IDENTITY_MISMATCH"};
         if (row.state !== -1) return {status:"NOT_FINISHED"};
@@ -78,7 +117,8 @@ export function lazqResults(enabled, fetcher = fetch) {
           ? row.homeHalfScore + ":" + row.awayHalfScore : null;
         return {status:"RESULT_OBSERVED", ft:row.homeScore + ":" + row.awayScore, ht,
           observed_at:new Date().toISOString(), lookup_date:new Date(time + 28800000).toISOString().slice(0,10),
-          game_id:row.gameId, home_team_id:row.homeTeamId, away_team_id:row.awayTeamId};
+          game_id:row.gameId, home_team_id:row.homeTeamId, away_team_id:row.awayTeamId,
+          mapping_verified_at:identity?.verifiedAt ?? null};
       }
       return {status:"FIXTURE_MISSING"};
     };

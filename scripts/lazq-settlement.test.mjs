@@ -4,7 +4,7 @@ import {createRequire,stripTypeScriptTypes} from 'node:module';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
-import {lazqResults} from '../supabase/functions/ninety-settlement-compare-v1/lazq-results.mjs';
+import {canTryLazq,lazqResults} from '../supabase/functions/ninety-settlement-compare-v1/lazq-results.mjs';
 import {settlement as handicapSettlement} from '../supabase/functions/ninety-handicap-single-v1/rules.mjs';
 import {settled as featuredSettlement} from '../supabase/functions/ninety-spf-featured-v1/rules.mjs';
 
@@ -18,6 +18,11 @@ const match={match_no:'001',source_id:'503456789',source_url:'https://trade.500.
 const fixture={gameId:'a'.repeat(32),homeTeamId:'b'.repeat(32),awayTeamId:'c'.repeat(32),matchNumStr:'周五001',
  jinCai:1,matchTime:Date.parse('2026-11-06T21:00:00+08:00')/1000,homeTeam:'主队',awayTeam:'客队',sclassName:'英超',
  state:-1,homeScore:'2',awayScore:'1',homeHalfScore:null,awayHalfScore:null};
+const mapping={sale_day:day,match_no:match.match_no,source_id:match.source_id,game_id:fixture.gameId,
+ verified_at:'2026-11-06T10:00:00Z',
+ engine4_evidence:{sale_day:day,match_no:match.match_no,source_id:match.source_id,league:match.league,kickoff},
+ lazq_evidence:{...fixture,competitionName:fixture.sclassName}};
+const aliased={...fixture,homeTeam:'主队全称',awayTeam:'客队全称'};
 const snapshots=JSON.stringify({sale_day:day,matches:[match]});
 const noResult={result:null,issues:['SPORTTERY_UNCONFIRMED']};
 const dir='../supabase/functions/';
@@ -29,19 +34,19 @@ function edge(name,fetcher,db,enabled,lottery=noResult) {
  const env={SUPABASE_URL:'https://supabase.test',SUPABASE_SERVICE_ROLE_KEY:'mock',LAZQ_RESULTS_ENABLED:enabled?'true':'false'};
  vm.runInNewContext(stripTypeScriptTypes(source),{
   Deno:{env:{get:key=>env[key]},serve:fn=>{handler=fn}},createClient:()=>({schema:()=>db}),fetch:fetcher,
-  lazqResults:(on)=>lazqResults(on,fetcher),lotterySources:()=>async()=>lottery,
+  canTryLazq,lazqResults:(on)=>lazqResults(on,fetcher),lotterySources:()=>async()=>lottery,
   sevenmResults:()=>({networkRequests:0}),fotmobPublic:()=>({resolve:async()=>({issue:'DISABLED'}),requests:0,hits:0}),
   Date,Response,AbortSignal,Math,URL,console:quiet,
  });
  return handler;
 }
 
-function harness({enabled=true,rows=[fixture],lottery=noResult}={}) {
+function harness({enabled=true,rows=[aliased],mappings=[mapping],nextDay=false,lottery=noResult}={}) {
  const staged=[],attempts=[];
  let requests=0;
  const database={rpc:async()=>({data:true}),from(table){
-  const query={select:()=>query,eq:()=>query,order:()=>query,maybeSingle:async()=>({data:null}),
-   then:resolve=>resolve({data:table==='engine4_settlement_staging'?structuredClone(staged):[]}),
+  const query={select:()=>query,eq:()=>query,order:()=>query,in:()=>query,maybeSingle:async()=>({data:null}),
+   then:resolve=>resolve({data:table==='engine4_settlement_staging'?structuredClone(staged):table==='lazq_basic_identity_lookup_v2'?mappings:[]}),
    async upsert(row){
     if(table==='engine4_settlement_staging')staged.push({...row,calculated_at:'2026-12-08T22:25:00Z'});
     else if(table==='engine4_result_attempts')attempts.push(row);
@@ -54,7 +59,7 @@ function harness({enabled=true,rows=[fixture],lottery=noResult}={}) {
   const url=new URL(input);
   if(url.hostname==='api.lazq.com'){
    requests++;
-   return Response.json({status:0,data:{field:Object.keys(fixture),game:rows.map(row=>Object.keys(fixture).map(k=>row[k]))}});
+   return Response.json({status:0,data:{field:Object.keys(fixture),game:(nextDay&&requests===1?[]:rows).map(row=>Object.keys(fixture).map(k=>row[k]))}});
   }
   if(url.pathname.endsWith('/ninety-settlement-compare-v1'))return compare(new Request(url,options));
   if(url.pathname.endsWith('.json'))return Response.json(JSON.parse(snapshots));
@@ -90,7 +95,11 @@ test('task 89 routes LAZQ through staging and the real publisher without a produ
  assert.equal(mock.attempts[0].status,'VERIFIED_UNPUBLISHED');
  assert.equal(mock.requests(),1);
  assert.equal(mock.staged.length,1);
+ await mock.scheduled();
+ assert.equal(mock.staged.length,1);
+ assert.equal(mock.requests(),1);
  const [row]=mock.staged;
+ assert.equal(row.fixture_identity.mapping_verified_at,mapping.verified_at);
  assert.equal(row.ft,'2:1');
  assert.equal(row.ht,null);
  assert.equal(row.fixture_identity.lazq_game_id,fixture.gameId);
@@ -122,5 +131,23 @@ test('disabled switch, cancelled status, supplier holds, and duplicate fixture f
   await mock.scheduled();
   assert.equal(mock.staged.length,0);
   if(options.enabled===false||options.lottery)assert.equal(mock.requests(),0);
+ }
+});
+
+test('mapped identity accepts cross-day lookup after transport failure and rejects identity conflicts',async()=>{
+ const mock=harness({nextDay:true,lottery:{result:null,issues:['SPORTTERY_HTTP_567'],deferred:'SOURCE_TIMEOUT'}});
+ await mock.scheduled();
+ assert.equal(mock.requests(),2);
+ assert.equal(mock.staged[0].fixture_identity.lookup_date,'2026-11-07');
+ for(const row of [
+  {...fixture,homeTeamId:'e'.repeat(32)},
+  {...fixture,homeTeamId:fixture.awayTeamId,awayTeamId:fixture.homeTeamId},
+  {...fixture,gameId:'e'.repeat(32)},
+  {...fixture,sclassName:'错误联赛'},
+  {...fixture,matchTime:fixture.matchTime+60},
+ ]) {
+  const blocked=harness({rows:[row]});
+  await blocked.scheduled();
+  assert.equal(blocked.staged.length,0);
  }
 });

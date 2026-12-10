@@ -3,7 +3,7 @@ import {createClient} from "npm:@supabase/supabase-js@2.95.0";
 import { lotterySources } from "./lottery-results.ts";
 import { sevenmResults } from "./sevenm-results.ts";
 import { fotmobPublic } from "./fotmob-public.ts";
-import { lazqResults } from "./lazq-results.mjs";
+import { canTryLazq, lazqResults } from "./lazq-results.mjs";
 const lazqEnabled = Deno.env.get("LAZQ_RESULTS_ENABLED") === "true";
 const lazq = lazqResults(lazqEnabled);
 const out=(a:number,b:number)=>a>b?"胜":a===b?"平":"负";
@@ -65,10 +65,16 @@ Deno.serve(async(req:Request)=>{
    (probe||!evidence.some((e:any)=>String(e.match_no)===String(m.match_no))));
   if(pending.length){
    const resolve = lotterySources(fetch, [], undefined, !probe, sevenmEnabled ? sevenm.resolve : undefined);
-   const existing=(sevenmEnabled||fotmobEnabled||(independent&&!probe&&lazqEnabled))
+   const existing=(independent&&!probe)
     ? await sb.schema("ninety_core").from("engine4_settlement_staging").select("match_no,source").eq("sale_day",day).eq("independent_verified",true)
     : null;
    if(existing?.error)return Response.json({ok:false,error:"STAGING_QUERY_FAILED"},{status:502});
+   const mappings = independent && !probe && lazqEnabled
+    ? await sb.schema("ninety_core").from("lazq_basic_identity_lookup_v2")
+       .select("sale_day,match_no,source_id,game_id,verified_at,engine4_evidence,lazq_evidence")
+       .eq("sale_day",day).in("match_no",pending.map((match:any)=>String(match.match_no)))
+    : null;
+   const mappingsByNumber = new Map((mappings?.data ?? []).map(row=>[String(row.match_no),row]));
    const missingTeams=[...new Set<string>(pending.flatMap((m:any)=>[
     ...(!m.fotmob_home_team_id?[String(m.home)]:[]),...(!m.fotmob_away_team_id?[String(m.away)]:[])
    ]))];
@@ -115,19 +121,26 @@ Deno.serve(async(req:Request)=>{
      continue;
     }
     const { result, issues, deferred } = await resolve(day, m, probe);
-    if(lazqEnabled && !result && !probe && !deferred &&
-       !issues?.some((issue:string)=>/CONFLICT|CANCELLED|POSTPONED/.test(issue))){
-     const observation=await resolveLazq(day,m);
+    if(lazqEnabled && !probe && canTryLazq(result,issues,deferred)){
+     const mapping=mappingsByNumber.get(String(m.match_no));
+     const observation=mappings?.error
+      ? {status:"IDENTITY_LOOKUP_FAILED"}
+      : await resolveLazq(day,m,mapping);
      console.info(JSON.stringify({event:"lazq_fallback",sale_day:day,match_no:m.match_no,...observation}));
      if(observation.status==="RESULT_OBSERVED"){
       const fixture_identity={sale_day:day,match_no:String(m.match_no),source_id:m.source_id,
        source_url:m.source_url??null,home:m.home,away:m.away,league:m.league,kickoff:m.kickoff,
        lazq_game_id:observation.game_id,lazq_home_team_id:observation.home_team_id,lazq_away_team_id:observation.away_team_id,
-       lookup_date:observation.lookup_date,observed_at:observation.observed_at};
+       lookup_date:observation.lookup_date,observed_at:observation.observed_at,
+       mapping_verified_at:observation.mapping_verified_at};
       evidence.push({match_no:m.match_no,source:"lazq_verified",fixture_identity,identity_verified:true,
        audit_status:"VERIFIED_UNPUBLISHED",fotmob_ft:observation.ft,fotmob_ht:observation.ht});
      }else{
-      results.push({match_no:m.match_no,status:"LOTTERY_UNCONFIRMED",issues,lazq_observation:observation});
+      const diagnostic=["LAZQ_"+observation.status,
+       observation.http==null?null:"LAZQ_HTTP_"+observation.http,
+       observation.detail==null?null:"LAZQ_"+observation.detail].filter(Boolean);
+      results.push({match_no:m.match_no,status:deferred||"LOTTERY_UNCONFIRMED",
+       issues:[...(issues??[]),...diagnostic],lazq_observation:observation});
      }
      continue;
     }
