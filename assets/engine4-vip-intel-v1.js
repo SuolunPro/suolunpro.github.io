@@ -59,9 +59,53 @@ const createIntel=function createIntel(){
   }
   return {get,peek,clear};
  }
- function linkedHighlights(items){
-  // Show source titles verbatim, not generated judgments or cold-warning scores.
-  return highlights(items).slice(0,3).map(x=>({side:x.side,label:x.side==='home'?'主队':x.side==='away'?'客队':'中立',title:x.title}));
+ // Directional display only. A title is evidence, not an independent prediction.
+ function linkedDirection(match,mode){
+  if(mode==='胜平负'){
+   const d=match.prediction?.modules?.['胜平负'];
+   return ['胜','平','负'].includes(d?.top1)?d.top1:null;
+  }
+  if(mode==='冷门预警'){
+   const w=match.prediction?.modules?.['冷门预警'];
+   if(w?.status==='TRIGGERED'&&w.triggered===true&&['主队不胜','主队不败','分胜负'].includes(w.direction))return w.direction;
+   const m=match.manual_cold_warning;
+   return m?.status==='MANUAL_REVIEW_WARNING'&&['主队不胜','主队不败','分胜负'].includes(m.direction)?m.direction:null;
+  }
+  return null;
+ }
+ function directionalTone(x){
+  const t=x.title;
+  if(!str(t)||!/^(home|away)$/.test(x.side)||/存疑|或许|可能|预计|有望|有待|尚未|不确定|未定|能否|是否|[?？]|但是|不过|然而|但|而另|尽管|虽然|此前|上赛季|去年|历史交锋|对手|客队|主队/.test(t.replace(/^(主队|客队)[：:，, ]?/, '')))return null;
+  // Narrow factual signals. Ambiguous terms such as '优势' and generic injury mentions do not qualify.
+  const bad=/缺席|缺阵|伤缺|确认伤停|确定伤停|因伤.{0,8}(无缘|休战)|停赛|连败|连续.{0,8}不胜|未尝胜|防守.{0,5}(低迷|薄弱|不稳)|进攻.{0,5}(低迷|乏力)|[一二三四五六七八九十\d]+场.{0,5}不胜/.test(t);
+  const good=/连胜|连续.{0,8}不败|保持不败|阵容(?:保持)?完整|确认复出|正式复出|伤愈复出|状态(?:持续)?回升|[一二三四五六七八九十\d]+场.{0,5}不败/.test(t);
+  if(bad===good||/未缺席|没有缺席|不缺阵|未缺阵|未停赛|没有伤停|无伤停|未复出|无法复出|无缘复出|没有连败|终结.{0,8}(连败|不胜|连胜|不败)|结束.{0,8}(连败|不胜|连胜|不败)|打破.{0,8}(连败|不胜|连胜|不败)|避免.{0,8}(连败|不胜)|不再|并非/.test(t))return null;
+  return bad?'bad':'good';
+ }
+ function linkedHighlights(items,direction){
+  const favored=['胜','主队不败'].includes(direction)?'home':['负','主队不胜'].includes(direction)?'away':null;
+  const support=[],risk=[],seen=new Set();
+  if(!favored&&!['平','分胜负'].includes(direction))return {support,risk};
+  const ordered=[...items].sort((a,b)=>Number(/伤停|阵容|injury/.test(b.category))-Number(/伤停|阵容|injury/.test(a.category)));
+  for(const x of ordered){
+   if(!x||!str(x.title)||!['home','away','neutral'].includes(x.side))continue;
+   const key=x.side+'|'+x.title.trim();if(seen.has(key))continue;seen.add(key);
+   let target=null;
+   if(favored){
+    const kind=directionalTone(x);if(!kind)continue;
+    target=(x.side===favored)===(kind==='good')?support:risk;
+   }else{
+    // Team strength or injuries alone cannot validate a draw or a decisive outcome.
+    const t=x.title;
+    if(/存疑|可能|或许|预计|有望|[?？]|但|不过|终结|结束|上赛季|历史交锋|避免|不再/.test(t))continue;
+    const draws=/连续.{0,8}(战平|打平|平局)|[一二三四五六七八九十\d]+连平/.test(t);
+    const decisive=/连续.{0,8}(分出胜负|无平局)|[一二三四五六七八九十\d]+场(?:均|全部)分出胜负/.test(t);
+    if(draws===decisive)continue;
+    target=(direction==='平')===draws?support:risk;
+   }
+   target.push({side:x.side,label:x.side==='home'?'主队':x.side==='away'?'客队':'中立',title:x.title});
+  }
+  return {support:support.slice(0,risk.length?2:3),risk:risk.slice(0,1)};
  }
  const n=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=String(txt);return x};
 
@@ -179,6 +223,6 @@ const createIntel=function createIntel(){
   if(sources.length)frag.append(n('footer','vip-intel-meta','资料提供：'+sources.join('、')));
   root.replaceChildren(frag);
  }
- return {normalize,read,endpointOk,render,highlights,tone,recentGroups,futureRows,createReadCache,linkedHighlights};
+ return {normalize,read,endpointOk,render,highlights,tone,recentGroups,futureRows,createReadCache,linkedHighlights,linkedDirection};
 };
 if(typeof module!=='undefined'&&module.exports)module.exports=createIntel();else window.engine4VipIntel=createIntel();

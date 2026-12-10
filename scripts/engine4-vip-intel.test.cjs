@@ -92,10 +92,24 @@ test('one invalid fixture is isolated without exposing its content or blanking v
  assert.equal(rows[0].count,1);assert.equal(rows[1].count,0);assert.deepEqual(rows[1].intel,[]);assert.equal(rows[1].structured,undefined);
 });
 
-test('linked summaries preserve source facts, no invented direction or scores',()=>{
- const items=[{...item,title:'主力缺席'},{...item,side:'away',title:'球队连胜'},{...item,title:'赛程密集'},{...item,title:'无关条目'}];
- const rows=a.linkedHighlights(items);
- assert.equal(rows.length,3);assert.ok(rows.some(r=>r.side==='away'));assert.ok(rows.every(r=>items.some(x=>x.title===r.title&&x.side===r.side)));assert.deepEqual(a.linkedHighlights([]),[]);
+test('directional linkage uses Top1 or published cold warning; missing direction stays empty',()=>{
+ const match={prediction:{modules:{'胜平负':{top1:'胜'},'冷门预警':{status:'TRIGGERED',triggered:true,direction:'主队不胜'}}}};
+ assert.equal(a.linkedDirection(match,'胜平负'),'胜');assert.equal(a.linkedDirection(match,'冷门预警'),'主队不胜');
+ assert.equal(a.linkedDirection({manual_cold_warning:{status:'MANUAL_REVIEW_WARNING',direction:'主队不败'}},'冷门预警'),'主队不败');
+ assert.equal(a.linkedDirection({},'胜平负'),null);assert.equal(a.linkedDirection(match,'让球'),null);
+});
+test('directional evidence prioritizes relevant signals and separates opposite risks',()=>{
+ const items=[{...item,title:'主力缺席'},{...item,side:'away',title:'球队连胜'},{...item,title:'球队五连胜'},{...item,title:'赛程密集'},{...item,title:'球员可能缺阵'},{...item,title:'没有伤停'},{...item,side:'neutral',title:'球队连败'}];
+ const out=a.linkedHighlights(items,'主队不胜');
+ assert.deepEqual(out.support.map(x=>x.title),['主力缺席','球队连胜']);
+ assert.deepEqual(out.risk.map(x=>x.title),['球队五连胜']);
+ const home=a.linkedHighlights(items,'胜');assert.deepEqual(home.support.map(x=>x.title),['球队五连胜']);assert.equal(home.risk.length,1);
+ assert.deepEqual(a.linkedHighlights(items,'平'),{support:[],risk:[]});
+ assert.deepEqual(a.linkedHighlights(items,null),{support:[],risk:[]});
+ assert.deepEqual(a.linkedHighlights([{...item,title:'终结三连败'},{...item,title:'未缺席'},{...item,title:'客队主力缺阵'}],'主队不胜'),{support:[],risk:[]});
+ const draws=[{...item,title:'球队三连平'},{...item,side:'away',title:'连续五场无平局'}];
+ assert.equal(a.linkedHighlights(draws,'平').support[0].title,'球队三连平');
+ assert.equal(a.linkedHighlights(draws,'分胜负').support[0].title,'连续五场无平局');
 });
 test('shared cache deduplicates requests, refreshes on expiry and clears on member or day change',async()=>{
  let calls=0,now=0;const cache=a.createReadCache(async(day)=>({day,call:++calls}),()=>now,300000);

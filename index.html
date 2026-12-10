@@ -304,6 +304,10 @@
   .linked-intel-slot[hidden]{display:none!important}
   .linked-intel-title{font-size:14px;font-weight:700;color:#374151;margin-bottom:7px}
   .linked-intel-body .vip-intel-highlight{margin:5px 0;padding:6px 8px;background:#f5f6f7;border-left-color:#9ca3af}
+  .linked-intel-evidence-label{font-size:12px;font-weight:700;margin:8px 0 4px}
+  .linked-intel-evidence-label.good{color:#16603a}.linked-intel-evidence-label.bad{color:#9d2636}
+  .linked-intel-body .vip-intel-highlight.good{background:#edf8f1;border-left-color:#21804b;color:#16603a}
+  .linked-intel-body .vip-intel-highlight.bad{background:#fff0f1;border-left-color:#c33243;color:#9d2636}
   .linked-intel-link{display:block;margin:9px 0 0 auto;padding:7px 0 4px;border:0;background:none;color:#b91c1c;font-size:13px;font-weight:600;cursor:pointer}
   .vip-intel-card{min-width:0}.vip-intel-summary{cursor:pointer;overflow-wrap:anywhere}.vip-intel-meta{font-size:12px;color:#697586;overflow-wrap:anywhere}.vip-intel-body{padding-top:12px;min-width:0}.vip-intel-section{margin:12px 0;padding:10px 0;border-top:1px solid #dce2e9}.vip-intel-section h3,.vip-intel-section h4{margin:8px 0;font-size:14px}.vip-intel-item{padding:10px 0;border-bottom:1px solid #dce2e9}.vip-intel-copy{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}.vip-intel-bar-row{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:8px;align-items:center;margin:7px 0}.vip-intel-track{background:#e6ebf0;height:9px;border-radius:5px;overflow:hidden}.vip-intel-bar{display:block;background:#a88a52;height:100%}.vip-intel-scroll{max-width:100%;overflow-x:auto}.vip-intel-table{border-collapse:collapse;width:100%;font-size:12px}.vip-intel-table th,.vip-intel-table td{padding:7px;text-align:left;border-bottom:1px solid #dce2e9;white-space:nowrap}@media(max-width:600px){.vip-intel-card{padding:10px}.vip-intel-copy{font-size:13px}}
 
@@ -315,7 +319,7 @@
   .vip-intel-injury{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:7px 0;border-bottom:1px solid #e5e7eb;font-size:12px}.vip-intel-injury>span:last-of-type{color:#8f2935}.vip-intel-fold{border-top:1px solid #e5e7eb;padding:9px 0}.vip-intel-fold>summary{cursor:pointer;font-size:13px;font-weight:600}.vip-intel-fold-body{padding-top:6px}.vip-intel-table{table-layout:fixed}.vip-intel-table th,.vip-intel-table td{white-space:normal;overflow-wrap:anywhere;padding:6px 3px}.vip-intel-section .vip-intel-section{margin:8px 0}
   @media(max-width:420px){.vip-intel-charts{grid-template-columns:1fr}.vip-intel-table{font-size:11px}.vip-intel-form-cell{font-size:10px}}
 </style>
-  <script src="./assets/engine4-vip-intel-v1.js?v=20261210-model-link-v1"></script>
+  <script src="./assets/engine4-vip-intel-v1.js?v=20261210-direction-link-v2"></script>
   <script src="./assets/engine4-admin-device-v1.js?v=20261210-admin-device-v5"></script>
   <script src="./assets/engine4-admin-session-v1.js?v=20261210-admin-device-v5"></script>
   <script src="./assets/engine4-lazq-admin-v1.js?v=20261210-admin-device-v5"></script>
@@ -616,18 +620,26 @@
         if(!$('matches').contains(slot))continue;
         const r=byId.get(String(match.source_id));
         if(!r||r.match.match_no!==match.match_no||r.match.home!==match.home||r.match.away!==match.away||r.match.kickoff!==match.kickoff){slot.hidden=true;slot.replaceChildren();continue}
-        const items=window.engine4VipIntel.linkedHighlights(r.intel);
-        if(!items.length&&!r.structured){slot.hidden=true;slot.replaceChildren();continue}
-        const signature=JSON.stringify([items,!!r.structured]);
+        const direction=window.engine4VipIntel.linkedDirection(match,active);
+        if(!direction||(!r.intel.length&&!r.structured)){slot.hidden=true;slot.replaceChildren();continue}
+        const evidence=window.engine4VipIntel.linkedHighlights(r.intel,direction);
+        const signature=JSON.stringify([active,direction,evidence,!!r.structured]);
         if(slot.dataset.signature===signature&&!slot.hidden)continue;
         slot.dataset.signature=signature;
-        const title=el('div','linked-intel-title','核心赛前情报');
+        const directionLabel=({'胜':'主胜','平':'平局','负':'客胜'})[direction]||direction;
+        const title=el('div','linked-intel-title',(active==='冷门预警'?'冷门情报复核':'模型方向情报复核')+' · '+directionLabel);
         const body=el('div','linked-intel-body');
-        for(const x of items){
-          const line=el('div','vip-intel-highlight');
-          line.append(el('strong','vip-intel-tag',x.label),el('span','',x.title));body.append(line);
-        }
-        if(!items.length)body.append(el('div','vip-intel-meta','已有基本面资料，暂无文字情报。'));
+        const group=(items,label,kind)=>{
+          if(!items.length)return;
+          body.append(el('div','linked-intel-evidence-label '+kind,label));
+          for(const x of items){
+            const line=el('div','vip-intel-highlight '+kind);
+            line.append(el('strong','vip-intel-tag',x.label),el('span','',x.title));body.append(line);
+          }
+        };
+        group(evidence.support,'方向相关依据','good');
+        if(!evidence.support.length)body.append(el('div','vip-intel-meta','暂无明确的方向支持情报。'));
+        group(evidence.risk,'反向风险提示','bad');
         const link=el('button','linked-intel-link','查看本场深度情报 ›');link.type='button';
         link.onclick=()=>{
           if(!canSeeVipIntel()||!linkedIntelEnabled()||report?.sale_day!==selectedDay||!$('matches').contains(slot))return;
