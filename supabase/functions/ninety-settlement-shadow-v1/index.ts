@@ -34,6 +34,31 @@ Deno.serve(async(req:Request)=>{
  const docs:any[]=[];const seen=new Set<string>();const sourceErrors:any[]=[];
  for(const url of urls){try{const resp=await fetch(url,{signal:AbortSignal.timeout(8000)});if(!resp.ok){if(resp.status!==404||url.includes("/latest.json"))sourceErrors.push({url:url.split("/").pop(),status:resp.status});continue}const doc=await resp.json();if(!Array.isArray(doc.matches)||!/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(String(doc.sale_day||""))||seen.has(doc.sale_day))continue;if(url.includes("/sales/"))seen.add(doc.sale_day);const previous=docs.findIndex((d:any)=>d.sale_day===doc.sale_day);if(previous>=0)docs[previous]=doc;else docs.push(doc)}catch(e){sourceErrors.push({url:url.split("/").pop(),error:String(e).slice(0,80)})}}
  if(!docs.length)return Response.json({ok:false,error:"NO_VALID_SNAPSHOTS",source_errors:sourceErrors},{status:502});
+ const publicationErrors:string[]=[];
+ let publicationReconciled=0;
+ const publicationCandidates=docs.flatMap(doc=>doc.matches.flatMap((match:any)=>{
+  const row=held.get(doc.sale_day+"/"+String(match.match_no));
+  return row && !["MATCHES_PUBLISHED","OFFICIAL_VOID","OFFICIAL_CANCELLED"].includes(row.status) &&
+   match.result_verification?.status==="VERIFIED" && match.settlement?.scope==="90min_regular_ft"
+   ? [{day:doc.sale_day,match,row}] : [];
+ }));
+ if(publicationCandidates.length){
+  const days=[...new Set(publicationCandidates.map(candidate=>candidate.day))];
+  const staged=await sb.schema("ninety_core").from("engine4_settlement_staging")
+   .select("sale_day,match_no,ft,ht").in("sale_day",days).eq("independent_verified",true);
+  if(staged.error)publicationErrors.push("STAGING_READ_FAILED");
+  const indexed=new Map((staged.data??[]).map(row=>[row.sale_day+"/"+row.match_no,row]));
+  for(const {day,match,row} of publicationCandidates){
+   const verified=indexed.get(day+"/"+match.match_no);
+   if(!verified || verified.ft!==match.settlement.ft ||
+      (verified.ht!=null && verified.ht!==match.settlement.ht))continue;
+   const result=await sb.schema("ninety_core").from("engine4_result_attempts")
+    .update({status:"MATCHES_PUBLISHED"}).eq("sale_day",day).eq("match_no",String(match.match_no))
+    .eq("status",row.status).eq("last_checked_at",row.last_checked_at).select("match_no");
+   if(result.error)publicationErrors.push(day+"/"+match.match_no+":UPDATE_FAILED");
+   else publicationReconciled+=result.data?.length??0;
+  }
+ }
  const work:any[]=[];
  for(const doc of docs){const due=doc.matches.filter((m:any)=>{const t=Date.parse(String(m.kickoff||"").replace(" ","T")+"+08:00");return Number.isFinite(t)&&t<now-7200000});
  const pending=due.filter((m:any)=>m.result_verification?.status!=="VERIFIED" && !m.settlement);
@@ -143,11 +168,12 @@ Deno.serve(async(req:Request)=>{
  const unresolved=sample.filter(({m,doc}:any)=>!staged.has(doc.sale_day+"/"+m.match_no)&&!deferred.has(doc.sale_day+"/"+m.match_no))
   .map(({m,doc}:any)=>({sale_day:doc.sale_day,match_no:m.match_no,
    status:results.find(r=>r.sale_day===doc.sale_day&&r.match_no===m.match_no)?.status||"UNKNOWN"}));
- const ok=unresolved.length===0&&auditErrors.length===0&&sourceErrors.length===0;
+ const ok=unresolved.length===0&&auditErrors.length===0&&sourceErrors.length===0&&publicationErrors.length===0;
  return Response.json({ok,mode:"automatic_settlement_verification",fotmob_enabled:fotmobEnabled,sale_days:docs.map((d:any)=>d.sale_day),
   total:docs.reduce((n:number,d:any)=>n+d.matches.length,0),due:due.length,pending:pending.length,
   checked:results.length,verified_staging:staged.size,deferred:[...deferred],unresolved,audit_written:auditWritten,
-  audit_errors:auditErrors,source_errors:sourceErrors,independent_run:independentRun,results,
+  audit_errors:auditErrors,source_errors:sourceErrors,publication_reconciled:publicationReconciled,
+  publication_errors:publicationErrors,independent_run:independentRun,results,
   checked_at:new Date().toISOString()},{status:ok?200:503});
  }catch(e){return Response.json({ok:false,error:String(e)},{status:502})}
 });

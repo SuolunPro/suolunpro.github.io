@@ -41,12 +41,21 @@ function edge(name,fetcher,db,enabled,lottery=noResult) {
  return handler;
 }
 
-function harness({enabled=true,rows=[aliased],mappings=[mapping],nextDay=false,lottery=noResult}={}) {
- const staged=[],attempts=[];
+function harness({enabled=true,rows=[aliased],mappings=[mapping],nextDay=false,lottery=noResult,stagedRows=[],priorAttempts=[],publishedDoc=null}={}) {
+ const staged=structuredClone(stagedRows),attempts=structuredClone(priorAttempts);
  let requests=0;
  const database={rpc:async()=>({data:true}),from(table){
-  const query={select:()=>query,eq:()=>query,order:()=>query,in:()=>query,maybeSingle:async()=>({data:null}),
-   then:resolve=>resolve({data:table==='engine4_settlement_staging'?structuredClone(staged):table==='lazq_basic_identity_lookup_v2'?mappings:[]}),
+  const filters={};
+  let patch;
+  const query={select:()=>query,eq:(key,value)=>{filters[key]=value;return query;},
+   order:()=>query,in:()=>query,maybeSingle:async()=>({data:null}),update:value=>{patch=value;return query;},
+   then:resolve=>{
+    const rows=table==='engine4_settlement_staging'?staged:table==='engine4_result_attempts'?attempts:
+     table==='lazq_basic_identity_lookup_v2'?mappings:[];
+    const matched=patch?rows.filter(row=>Object.entries(filters).every(([key,value])=>row[key]===value)):rows;
+    if(patch)for(const row of matched)Object.assign(row,patch);
+    return resolve({data:structuredClone(matched)});
+   },
    async upsert(row){
     if(table==='engine4_settlement_staging')staged.push({...row,calculated_at:'2026-12-08T22:25:00Z'});
     else if(table==='engine4_result_attempts')attempts.push(row);
@@ -62,7 +71,7 @@ function harness({enabled=true,rows=[aliased],mappings=[mapping],nextDay=false,l
    return Response.json({status:0,data:{field:Object.keys(fixture),game:(nextDay&&requests===1?[]:rows).map(row=>Object.keys(fixture).map(k=>row[k]))}});
   }
   if(url.pathname.endsWith('/ninety-settlement-compare-v1'))return compare(new Request(url,options));
-  if(url.pathname.endsWith('.json'))return Response.json(JSON.parse(snapshots));
+  if(url.pathname.endsWith('.json'))return Response.json(publishedDoc??JSON.parse(snapshots));
   throw Error('unexpected request: '+url);
  };
  const compare=edge('ninety-settlement-compare-v1',fetcher,database,enabled,lottery);
@@ -163,4 +172,21 @@ test('only the reviewed fixture accepts its exact delayed kickoff',async()=>{
  assert.equal((await resolve(row)).actual_kickoff,'2026-12-10T20:15:00.000Z');
  assert.equal((await resolve({...row,matchTime:row.matchTime+60})).status,'IDENTITY_MISMATCH');
  assert.equal((await resolve({...row,homeTeamId:row.awayTeamId,awayTeamId:row.homeTeamId})).status,'IDENTITY_MISMATCH');
+});
+
+test('task 89 reconciles the publication receipt only when verified staging matches',async()=>{
+ const verifier=harness();
+ await verifier.scheduled();
+ const output=await publish(verifier.staged);
+ const qualifying=output.files.find(doc=>doc.sale_day===day);
+ const priorAttempts=[{sale_day:day,match_no:match.match_no,status:'LOTTERY_UNCONFIRMED',
+  last_checked_at:'2026-12-08T22:25:00Z'}];
+ const published=harness({priorAttempts,stagedRows:verifier.staged,publishedDoc:qualifying});
+ const result=await (await published.scheduled()).json();
+ assert.equal(result.publication_reconciled,1);
+ assert.equal(published.attempts[0].status,'MATCHES_PUBLISHED');
+ assert.equal((await (await published.scheduled()).json()).publication_reconciled,0);
+ const conflict=harness({priorAttempts,stagedRows:[{...verifier.staged[0],ft:'0:0'}],publishedDoc:qualifying});
+ assert.equal((await (await conflict.scheduled()).json()).publication_reconciled,0);
+ assert.equal(conflict.attempts[0].status,'LOTTERY_UNCONFIRMED');
 });
