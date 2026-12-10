@@ -567,28 +567,93 @@
       if(!response.ok)throw Error('FEATURED_UNAVAILABLE');
       return response.json();
     }
-    let vipIntelRequest=null;
+    let vipIntelRequest=null,vipIntelState=null,vipIntelLastCheck=0;
+    const VIP_INTEL_CHECK_MS=300000;
     function canSeeVipIntel(){return !!vipMember&&parseExpiry(vipMember.expires_at).getTime()>Date.now()}
+    function resetVipIntel(){
+      vipIntelRequest?.abort();vipIntelRequest=null;vipIntelState=null;vipIntelLastCheck=0;
+    }
     function clearVipIntel(){
-      vipIntelRequest?.abort();vipIntelRequest=null;
+      resetVipIntel();
       if(active==='赛前深度情报'){$('matches').replaceChildren();active='胜平负'}
     }
-    async function renderVipIntel(){
-      vipIntelRequest?.abort();const ctrl=new AbortController();vipIntelRequest=ctrl;
-      const source=report,day=source.sale_day,member=vipMember,root=$('matches');
-      const current=()=>!ctrl.signal.aborted&&vipIntelRequest===ctrl&&report===source&&selectedDay===day&&vipMember===member&&active==='赛前深度情报'&&canSeeVipIntel();
-      $('section-title').textContent='赛前深度情报';$('sale-day').textContent='赛事日期 '+day;$('pool-count').textContent='正在读取赛前情报';$('prediction-updated').textContent='';$('rolling-hit-rate').hidden=true;
+    function vipIntelRowSignature(r){
+      const m=r.match;
+      return JSON.stringify([m.source_id,m.match_no,m.home,m.away,m.league,m.kickoff,m.collection_status,m.fotmob_home_team_id,m.fotmob_away_team_id,m.settlement,m.supabase_verified_score,r.intel,r.structured,r.count]);
+    }
+    function updateVipIntelCards(root,rows){
+      const signatures=rows.map(vipIntelRowSignature),key=JSON.stringify(signatures);
+      if(vipIntelState?.key===key)return false;
+      const existing=new Map([...root.querySelectorAll('.vip-intel-card')].map(card=>[card.dataset.intelKey,card]));
+      const scrollY=window.scrollY,scrollX=window.scrollX;
+      const anchor=[...existing.values()].find(card=>card.getBoundingClientRect().bottom>0);
+      const anchorKey=anchor?.dataset.intelKey,anchorTop=anchor?.getBoundingClientRect().top;
+      const selector='summary,h3,h4,.vip-intel-item,.vip-intel-scroll';
+      const anchorParts=anchor?[...anchor.querySelectorAll(selector)]:[];
+      const part=anchorParts.find(node=>node.getBoundingClientRect().bottom>0&&node.getBoundingClientRect().height>0);
+      const partIndex=anchorParts.indexOf(part),partTop=part?.getBoundingClientRect().top,partText=part?.textContent;
+      const temp=document.createElement('div');
+      window.engine4VipIntel.render(temp,rows,(container,match)=>fixture(container,match));
+      const desired=[...temp.querySelectorAll('.vip-intel-card')].map((card,i)=>{
+        const id=String(rows[i].match.source_id),old=existing.get(id);
+        card.dataset.intelKey=id;card.dataset.intelSignature=signatures[i];
+        if(old?.dataset.intelSignature===signatures[i])return old;
+        if(old){
+          card.querySelector('details').open=old.querySelector('details').open;
+          const before=[...old.querySelectorAll('.vip-intel-scroll')];
+          [...card.querySelectorAll('.vip-intel-scroll')].forEach((node,j)=>{node.dataset.restoreScroll=String(before[j]?.scrollLeft||0)});
+        }
+        return card;
+      });
+      desired.push(...[...temp.children].filter(node=>!node.classList.contains('vip-intel-card')));
+      // Keep unchanged cards mounted instead of replacing the entire list.
+      const keep=new Set(desired);
+      [...root.children].forEach(node=>{if(!keep.has(node))node.remove()});
+      desired.forEach((node,i)=>{if(root.children[i]!==node)root.insertBefore(node,root.children[i]||null)});
+      root.querySelectorAll('[data-restore-scroll]').forEach(node=>{node.scrollLeft=Number(node.dataset.restoreScroll);delete node.dataset.restoreScroll});
+      if(anchorKey){
+        const next=desired.find(node=>node.dataset.intelKey===anchorKey);
+        if(next){
+          const parts=[...next.querySelectorAll(selector)];
+          const nextPart=part&&(parts[partIndex]?.textContent===partText?parts[partIndex]:parts.find(node=>node.textContent===partText));
+          const delta=nextPart?nextPart.getBoundingClientRect().top-partTop:next.getBoundingClientRect().top-anchorTop;
+          if(Math.abs(delta)>1)window.scrollTo({left:scrollX,top:window.scrollY+delta,behavior:'instant'});
+        }else window.scrollTo({left:scrollX,top:scrollY,behavior:'instant'});
+      }
+      return key;
+    }
+    async function renderVipIntel({force=false}={}){
+      if(!report||!canSeeVipIntel()||active!=='赛前深度情报'||report.sale_day!==selectedDay)return;
+      const day=report.sale_day,memberCode=vipCode,root=$('matches');
+      const same=vipIntelState?.day===day&&vipIntelState?.memberCode===memberCode;
+      if(!same&&vipIntelState)resetVipIntel();
+      if(vipIntelRequest&&!force&&vipIntelRequest.day===day&&vipIntelRequest.memberCode===memberCode)return;
+      if(same&&!force&&Date.now()-vipIntelLastCheck<VIP_INTEL_CHECK_MS)return;
+      vipIntelRequest?.abort();const ctrl=new AbortController();ctrl.day=day;ctrl.memberCode=memberCode;vipIntelRequest=ctrl;vipIntelLastCheck=Date.now();
+      const current=()=>!ctrl.signal.aborted&&vipIntelRequest===ctrl&&report?.sale_day===day&&selectedDay===day&&vipCode===memberCode&&active==='赛前深度情报'&&canSeeVipIntel();
+      $('section-title').textContent='赛前深度情报';$('sale-day').textContent='赛事日期 '+day;$('prediction-updated').textContent='';$('rolling-hit-rate').hidden=true;
       $('hit-rate-label').textContent='情报模块 · 非预测评测';for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
-      $('fixture-explanation').textContent='赛前情报仅供参考。';
-      root.replaceChildren(el('div','empty','正在读取已授权情报…'));
+      if(!same){
+        $('pool-count').textContent='正在读取赛前情报';$('fixture-explanation').textContent='赛前情报仅供参考。';
+        root.replaceChildren(el('div','empty','正在读取已授权情报…'));
+      }
       try{
         const data=await window.engine4VipIntel.read(day,AbortSignal.any([ctrl.signal,AbortSignal.timeout(15000)]));
         if(!current())return;
-        const rows=window.engine4VipIntel.normalize(data,[...source.matches,...(source.previewMatches||[])],day);
+        const source=report,rows=window.engine4VipIntel.normalize(data,[...source.matches,...(source.previewMatches||[])],day);
         if(!current())return;
+        const key=updateVipIntelCards(root,rows);
+        if(key!==false)vipIntelState={day,memberCode,key};
         $('pool-count').textContent=rows.length+'场 · '+rows.reduce((s,r)=>s+r.count,0)+'条情报';
-        window.engine4VipIntel.render(root,rows,(container,match)=>fixture(container,match));
-      }catch(error){if(current()){root.replaceChildren();root.append(el('div','error',error.message==='MODULE_DISABLED'?'赛前深度情报尚未开放，待商业展示授权确认。':error.message==='RATE_LIMITED'?'访问较频繁，请稍后重试。':'情报暂不可用，请刷新重试'))}}
+        $('fixture-explanation').textContent='赛前情报仅供参考。';
+      }catch(error){
+        if(current()){
+          const disabled=error.message==='MODULE_DISABLED';
+          if(disabled||!same){
+            vipIntelState=null;root.replaceChildren(el('div','error',disabled?'赛前深度情报尚未开放，待商业展示授权确认。':error.message==='RATE_LIMITED'?'访问较频繁，请稍后重试。':'情报暂不可用，请刷新重试'));
+          }else if(force)$('fixture-explanation').textContent='更新暂未成功，已保留当前情报；可稍后手动刷新。';
+        }
+      }finally{if(vipIntelRequest===ctrl)vipIntelRequest=null}
     }
     function navigation(){
       const root=$('models');root.replaceChildren();
@@ -601,7 +666,7 @@
         if(key==='赛前深度情报'&&!canSeeVipIntel())continue;
         if(key==='分差研判'&&!admin)continue;
         if(Object.hasOwn(customerPickTabs,key)&&!canSeePickTab(key))continue;
-        const button=el('button','model'+(key===active?' active':''),name);button.type='button';button.setAttribute('aria-current',key===active?'page':'false');button.onclick=()=>{vipIntelRequest?.abort();vipIntelRequest=null;active=key;navigation();render()};root.append(button)}
+        const button=el('button','model'+(key===active?' active':''),name);button.type='button';button.setAttribute('aria-current',key===active?'page':'false');button.onclick=()=>{if(key!==active)resetVipIntel();active=key;navigation();render()};root.append(button)}
 
     }
 
@@ -1676,7 +1741,7 @@
       if(!report)return;
       if(active==='赛前深度情报'&&canSeeVipIntel()){renderVipIntel();return}
       if(active==='赛前深度情报'){clearVipIntel();navigation()}
-      vipIntelRequest?.abort();vipIntelRequest=null;
+      resetVipIntel();
       if(Object.hasOwn(customerPickTabs,active)){
         if(canSeePickTab(active)){
           if(active==='胜平负精选')renderFeatured();
@@ -2083,15 +2148,19 @@
           data={...data,previewMatches:preview.matches.filter(match=>!published.has(String(match.match_no)))};
         }
         const fingerprint=reportSignature(data);
-        if(fingerprint!==reportFingerprint||!options.silent){
+        if(active==='赛前深度情报'&&canSeeVipIntel()){
+          report=data;reportFingerprint=fingerprint;renderVipIntel({force:options.force===true});
+        }else if(fingerprint!==reportFingerprint||!options.silent){
           report=data;reportFingerprint=fingerprint;render();
-        }else if((active==='赛前深度情报'&&canSeeVipIntel())||(Object.hasOwn(customerPickTabs,active)&&canSeePickTab(active))){
+        }else if(Object.hasOwn(customerPickTabs,active)&&canSeePickTab(active)){
           report=data;render();
         }
         renderRollingHitRate();refreshRollingHitRate(options.force);
       }catch(error){
         if(sequence!==loadSequence)return;
-        if(!options.silent){
+        if(!options.silent&&active==='赛前深度情报'&&vipIntelState?.day===selectedDay&&canSeeVipIntel()){
+          $('fixture-explanation').textContent='更新暂未成功，已保留当前情报；可稍后手动刷新。';
+        }else if(!options.silent){
           $('pool-count').textContent='所选日期数据暂时无法加载';
           $('prediction-updated').textContent='';
           $('rolling-hit-rate').hidden=true;
@@ -2102,7 +2171,7 @@
       }
     }
     $('day-select').onchange=e=>{
-      if(active==='赛前深度情报'){vipIntelRequest?.abort();vipIntelRequest=null;$('matches').replaceChildren()}
+      if(active==='赛前深度情报'){resetVipIntel();$('matches').replaceChildren()}
       selectedDay=e.target.value;followLatestDay=selectedDay===latestDashboardDay;
       renderRollingHitRate();load();
     };
