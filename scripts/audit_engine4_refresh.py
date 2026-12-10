@@ -467,7 +467,16 @@ def run_audit():
                 }
                 if bound_slot not in cycles or (automatic and not cycles[bound_slot]["automatic"]):
                     cycles[bound_slot] = cycle
+    fixture_freshness = {name: {str(row["match_no"]): {
+        "predicted_at": row.get("predicted_at"),
+        "collection_checked_at": row.get("collection_checked_at"),
+        "early_sale_preview": bool(row.get("early_sale_preview")),
+        "fresh_for_slot": str(row["match_no"]) in covered_numbers(doc, slot),
+        "preview_promotion_pending": bool(row.get("early_sale_preview") and str(row["match_no"]) in live_numbers),
+    } for row in (doc or {}).get("matches", []) if str(row["match_no"]) in live_numbers}
+        for name, doc in main.items()}
     receipt = {
+        "fixture_freshness": fixture_freshness,
         "run_id": run, "checked_at": now.isoformat(), "slot": slot_id,
         "verified_live": live, "source_event": origin,
         "probe_checkpoint": {"requested_at": probe[0].isoformat(), "forecast_slot": probe[1].isoformat()} if probe else None,

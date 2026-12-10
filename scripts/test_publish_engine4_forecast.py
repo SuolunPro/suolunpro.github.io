@@ -57,6 +57,18 @@ class ForecastPublicationTests(unittest.TestCase):
         self.assertEqual(prepared['matches'][0]['predicted_at'], f'{day}T13:00:00+08:00')
 
 
+    def test_cross_day_preview_promotion_keeps_new_calculation_timestamp(self):
+        from publish_engine4_forecast import reuse_unchanged
+        old = dict(early_sale_preview=True, predicted_at="2026-12-09T10:35:00+08:00",
+                   spf=[4.7, 3.98, 1.48], prediction={"status": "PREDICTED"})
+        row = dict(old, predicted_at="2026-12-10T19:40:00+08:00",
+                   collection_checked_at="2026-12-10T19:39:00+08:00",
+                   sp_evidence={"spf": {"source": "qiulaile"}})
+        row.pop("early_sale_preview")
+        reuse_unchanged(row, old)
+        self.assertEqual(row["predicted_at"], "2026-12-10T19:40:00+08:00")
+        self.assertNotIn("collection_status", row)
+
     def test_unchanged_quotes_keep_prediction_time_and_advance_collection_time(self):
         from publish_engine4_forecast import reuse_unchanged
 

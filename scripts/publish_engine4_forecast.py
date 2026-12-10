@@ -58,6 +58,10 @@ def comparable_prediction(value):
 
 
 def reuse_unchanged(row, old):
+    # A verified early-to-formal transition is a new calculation, even if the
+    # numerical quotes and probabilities happen to be identical.
+    if old.get("early_sale_preview") and not row.get("early_sale_preview"):
+        return
     if (not old.get("predicted_at") or not row.get("predicted_at")
             or row["predicted_at"] == old["predicted_at"]
             or not row.get("collection_checked_at")):
