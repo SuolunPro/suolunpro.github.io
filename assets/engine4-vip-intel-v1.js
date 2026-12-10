@@ -34,6 +34,35 @@ const createIntel=function createIntel(){
   if(signal?.aborted||d?.ok!==true)throw Error('INVALID_INTEL');
   return d;
  }
+ // One authorized, in-memory daily response shared by all three views.
+ function createReadCache(fetchData=read,clock=()=>Date.now(),ttl=300000){
+  let entry=null;
+  function clear(){entry?.controller?.abort();entry=null}
+  function scope(member,day){
+   if(!member||!dayOk(day))throw Error('INVALID_INTEL_SCOPE');
+   if(entry?.member!==member||entry?.day!==day){clear();entry={member,day,at:-Infinity,data:null,pending:null,error:null,controller:null}}
+   return entry;
+  }
+  function peek(member,day){
+   return entry?.member===member&&entry?.day===day&&clock()-entry.at<ttl?entry.data:null;
+  }
+  function get(member,day,force=false){
+   const e=scope(member,day);
+   if(e.pending)return e.pending;
+   if(!force&&clock()-e.at<ttl)return e.error?Promise.reject(e.error):Promise.resolve(e.data);
+   e.at=clock();e.controller=new AbortController();
+   e.pending=Promise.resolve().then(()=>fetchData(day,AbortSignal.any([e.controller.signal,AbortSignal.timeout(15000)]))).then(data=>{
+    if(entry!==e)throw Error('STALE_INTEL_SCOPE');
+    e.data=data;e.error=null;return data;
+   }).catch(error=>{if(entry===e){e.error=error;e.data=null}throw error}).finally(()=>{e.pending=null;e.controller=null});
+   return e.pending;
+  }
+  return {get,peek,clear};
+ }
+ function linkedHighlights(items){
+  // Show source titles verbatim, not generated judgments or cold-warning scores.
+  return highlights(items).slice(0,3).map(x=>({side:x.side,label:x.side==='home'?'主队':x.side==='away'?'客队':'中立',title:x.title}));
+ }
  const n=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=String(txt);return x};
 
  function tone(x){
@@ -150,6 +179,6 @@ const createIntel=function createIntel(){
   if(sources.length)frag.append(n('footer','vip-intel-meta','资料提供：'+sources.join('、')));
   root.replaceChildren(frag);
  }
- return {normalize,read,endpointOk,render,highlights,tone,recentGroups,futureRows};
+ return {normalize,read,endpointOk,render,highlights,tone,recentGroups,futureRows,createReadCache,linkedHighlights};
 };
 if(typeof module!=='undefined'&&module.exports)module.exports=createIntel();else window.engine4VipIntel=createIntel();

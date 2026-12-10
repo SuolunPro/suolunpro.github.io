@@ -91,3 +91,30 @@ test('one invalid fixture is isolated without exposing its content or blanking v
  const rows=a.normalize({...d,match_count:2,count:2,matches:[f,f2]},[m,m2],day);
  assert.equal(rows[0].count,1);assert.equal(rows[1].count,0);assert.deepEqual(rows[1].intel,[]);assert.equal(rows[1].structured,undefined);
 });
+
+test('linked summaries preserve source facts, no invented direction or scores',()=>{
+ const items=[{...item,title:'主力缺席'},{...item,side:'away',title:'球队连胜'},{...item,title:'赛程密集'},{...item,title:'无关条目'}];
+ const rows=a.linkedHighlights(items);
+ assert.equal(rows.length,3);assert.ok(rows.some(r=>r.side==='away'));assert.ok(rows.every(r=>items.some(x=>x.title===r.title&&x.side===r.side)));assert.deepEqual(a.linkedHighlights([]),[]);
+});
+test('shared cache deduplicates requests, refreshes on expiry and clears on member or day change',async()=>{
+ let calls=0,now=0;const cache=a.createReadCache(async(day)=>({day,call:++calls}),()=>now,300000);
+ const [x,y]=await Promise.all([cache.get('member1',day),cache.get('member1',day)]);
+ assert.equal(x,y);assert.equal(calls,1);assert.equal(await cache.get('member1',day),x);
+ now=300001;assert.equal((await cache.get('member1',day)).call,2);
+ assert.equal((await cache.get('member2',day)).call,3);assert.equal(cache.peek('member1',day),null);
+ cache.clear();assert.equal(cache.peek('member2',day),null);
+ assert.equal((await cache.get('member2','2026-12-10')).call,4);
+});
+test('shared cache fails closed when authorization is disabled',async()=>{
+ let disabled=false;const cache=a.createReadCache(async()=>{if(disabled)throw Error('MODULE_DISABLED');return d});
+ await cache.get('member',day);disabled=true;
+ await assert.rejects(cache.get('member',day,true),/MODULE_DISABLED/);assert.equal(cache.peek('member',day),null);
+});
+test('prediction linkage only mounts on the two requested modules and shares the read cache',()=>{
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ assert.ok(html.includes("['胜平负','冷门预警'].includes(active)&&canSeeVipIntel()"));
+ assert.ok(html.includes('appendLinkedIntel(card,match)'));
+ assert.ok(html.includes('await vipIntelCache().get(memberCode,day,force)'));
+ assert.ok(html.includes('sharedVipIntel?.clear();linkedIntelSlots=[]'));
+});
