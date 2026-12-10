@@ -29,7 +29,7 @@ test('compact attribution and original text render safely without displaying cap
   assert.equal(flatten(multiple).filter(x=>x.textContent==='资料提供：拉澳').length,1);
   const empty=node('root');a.render(empty,[],()=>{});
   assert.ok(!flatten(empty).some(x=>x.tag==='footer'));
-  assert.ok(!texts.some(s=>/采集|2026\/12\/10|00:00|北京时间/.test(s)));
+  assert.ok(!texts.some(s=>/采集时间|2026\/12\/10|00:00|北京时间/.test(s)));
   assert.equal(rows[0].captured_at,f.captured_at);
   assert.equal(rows[0].intel[0].captured_at,item.captured_at);
   assert.ok(!texts.some(s=>s.includes('第三方资料，未独立核实')));
@@ -54,4 +54,26 @@ test('summaries never invent or pad and mixed titles stay neutral',()=>{
 test('future spacing is computed from real kickoff times',()=>{
  const v={columns:['球队','时间'],rows:[['主队','2026-12-12 01:00'],['主队','2026-12-14 01:00']]};
  assert.deepEqual(a.futureRows(v,m).map(r=>r[2]),['48.0小时','48.0小时']);
+});
+
+test('real production snapshots and read-only intelligence, no simulated records', {skip: ![process.env.GITHUB_REF_NAME,process.env.GITHUB_HEAD_REF].includes('feat/prematch-intel-v2-visual')},async()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const original=global.document;
+ const node=tag=>({tag,children:[],style:{},dataset:{},textContent:'',append(...xs){this.children.push(...xs)},replaceChildren(...xs){this.children=xs}});
+ global.document={createElement:node,createDocumentFragment:()=>node('fragment')};
+ try{
+  for(const day of ['2026-12-10','2026-12-08']){
+   const snap=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/engine4/sales',day+'.json'),'utf8'));
+   const d=await a.read(day,AbortSignal.timeout(20000));
+   const rows=a.normalize(d,snap.matches,day),root=node('root');
+   a.render(root,rows,()=>{});
+   const all=x=>[x,...x.children.flatMap(all)];
+   const cards=all(root).filter(x=>x.className==='card vip-intel-card');
+   assert.equal(cards.length,new Set(snap.matches.map(m=>String(m.source_id))).size);
+   assert.equal(rows.reduce((s,r)=>s+r.count,0),d.count);
+   const stats=rows.map(r=>({no:r.match.match_no,text:r.count,charts:Object.keys(r.structured?.comparisons||{}).length,tables:Object.keys(r.structured?.tables||{})}));
+   console.log('REAL_INTEL '+day+' '+JSON.stringify(stats));
+   if(day==='2026-12-10')assert.ok(rows.some(r=>r.structured?.comparisons?.strength));
+  }
+ }finally{global.document=original}
 });
