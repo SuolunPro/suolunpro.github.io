@@ -75,7 +75,9 @@ const createIntel=function createIntel(){
  }
  function directionalTone(x){
   const t=x.title;
-  if(!str(t)||!/^(home|away)$/.test(x.side)||/存疑|或许|可能|预计|有望|有待|尚未|不确定|未定|能否|是否|[?？]|但是|不过|然而|但|而另|尽管|虽然|此前|上赛季|去年|历史交锋|对手|客队|主队/.test(t.replace(/^(主队|客队)[：:，, ]?/, '')))return null;
+  if(!str(t)||!/^(home|away)$/.test(x.side))return null;
+  if((x.side==='home'&&/^客队/.test(t))||(x.side==='away'&&/^主队/.test(t)))return null;
+  if(/存疑|或许|可能|预计|有望|有待|尚未|不确定|未定|能否|是否|[?？]|但是|不过|然而|但|而另|尽管|虽然|此前|上赛季|去年|历史交锋|对手|客队|主队/.test(t.replace(/^(主队|客队)[：:，, ]?/, '')))return null;
   // Narrow factual signals. Ambiguous terms such as '优势' and generic injury mentions do not qualify.
   const bad=/缺席|缺阵|伤缺|确认伤停|确定伤停|因伤.{0,8}(无缘|休战)|停赛|连败|连续.{0,8}不胜|未尝胜|防守.{0,5}(低迷|薄弱|不稳)|进攻.{0,5}(低迷|乏力)|[一二三四五六七八九十\d]+场.{0,5}不胜/.test(t);
   const good=/连胜|连续.{0,8}不败|保持不败|阵容(?:保持)?完整|确认复出|正式复出|伤愈复出|状态(?:持续)?回升|[一二三四五六七八九十\d]+场.{0,5}不败/.test(t);
@@ -98,7 +100,7 @@ const createIntel=function createIntel(){
     // Team strength or injuries alone cannot validate a draw or a decisive outcome.
     const t=x.title;
     if(/存疑|可能|或许|预计|有望|[?？]|但|不过|终结|结束|上赛季|历史交锋|避免|不再/.test(t))continue;
-    const draws=/连续.{0,8}(战平|打平|平局)|[一二三四五六七八九十\d]+连平/.test(t);
+    const draws=!/无平局|没有平局|不出现平局/.test(t)&&/连续.{0,8}(战平|打平|平局)|[一二三四五六七八九十\d]+连平/.test(t);
     const decisive=/连续.{0,8}(分出胜负|无平局)|[一二三四五六七八九十\d]+场(?:均|全部)分出胜负/.test(t);
     if(draws===decisive)continue;
     target=(direction==='平')===draws?support:risk;

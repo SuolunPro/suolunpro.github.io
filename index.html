@@ -319,7 +319,7 @@
   .vip-intel-injury{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:7px 0;border-bottom:1px solid #e5e7eb;font-size:12px}.vip-intel-injury>span:last-of-type{color:#8f2935}.vip-intel-fold{border-top:1px solid #e5e7eb;padding:9px 0}.vip-intel-fold>summary{cursor:pointer;font-size:13px;font-weight:600}.vip-intel-fold-body{padding-top:6px}.vip-intel-table{table-layout:fixed}.vip-intel-table th,.vip-intel-table td{white-space:normal;overflow-wrap:anywhere;padding:6px 3px}.vip-intel-section .vip-intel-section{margin:8px 0}
   @media(max-width:420px){.vip-intel-charts{grid-template-columns:1fr}.vip-intel-table{font-size:11px}.vip-intel-form-cell{font-size:10px}}
 </style>
-  <script src="./assets/engine4-vip-intel-v1.js?v=20261210-direction-link-v2"></script>
+  <script src="./assets/engine4-vip-intel-v1.js?v=20261210-direction-link-v2a"></script>
   <script src="./assets/engine4-admin-device-v1.js?v=20261210-admin-device-v5"></script>
   <script src="./assets/engine4-admin-session-v1.js?v=20261210-admin-device-v5"></script>
   <script src="./assets/engine4-lazq-admin-v1.js?v=20261210-admin-device-v5"></script>
@@ -645,7 +645,7 @@
           if(!canSeeVipIntel()||!linkedIntelEnabled()||report?.sale_day!==selectedDay||!$('matches').contains(slot))return;
           intelFocusId=String(match.source_id);resetVipIntel();active='赛前深度情报';navigation();render();
         };
-        slot.replaceChildren(title,body,el('div','vip-intel-meta','赛前情报仅供参考，不改变模型预测。'),link);slot.hidden=false;
+        slot.replaceChildren(title,body,el('div','vip-intel-meta','情报按方向筛选，仅供参考，不改变模型预测。'),link);slot.hidden=false;
       }
     }
     async function refreshLinkedVipIntel(force=false){
