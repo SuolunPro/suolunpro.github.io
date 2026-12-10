@@ -77,3 +77,17 @@ test('real production snapshots and read-only intelligence, no simulated records
   }
  }finally{global.document=original}
 });
+
+test('verified Europa League aliases are compatible without weakening fixture identity',()=>{
+ const row={...f,league:'欧罗巴杯'},match={...m,league:'欧罗巴'};
+ assert.equal(a.normalize({...d,matches:[row]},[match],day)[0].count,1);
+ assert.equal(a.normalize({...d,matches:[{...row,league:'欧罗巴'}]},[{...match,league:'欧罗巴杯'}],day)[0].count,1);
+ for(const change of [{league:'欧协联'},{home_team:'X'},{away_team:'X'},{match_id:'9'},{match_no:'009'},{kickoff_at:'2026-12-09T18:00:00Z'}]){
+  assert.throws(()=>a.normalize({...d,matches:[{...row,...change}]},[match],day));
+ }
+});
+test('one invalid fixture is isolated without exposing its content or blanking valid fixtures',()=>{
+ const m2={...m,source_id:'2',match_no:'002'},f2={...f,match_id:'2',match_no:'002',away_team:'WRONG',structured:{private:'must not display'}};
+ const rows=a.normalize({...d,match_count:2,count:2,matches:[f,f2]},[m,m2],day);
+ assert.equal(rows[0].count,1);assert.equal(rows[1].count,0);assert.deepEqual(rows[1].intel,[]);assert.equal(rows[1].structured,undefined);
+});

@@ -3,20 +3,24 @@ const createIntel=function createIntel(){
  const sides={home:'主队情报',away:'客队情报',neutral:'中立情报'},cats={injury:'伤停与阵容',form:'近期状态',motivation:'战意与赛程',venue:'主客场优势',h2h:'历史交锋',other:'其他关键情报'},charts={strength:'综合实力',recent_form:'近期状态',attack:'进攻能力',defense:'防守能力'},tables={recent:'近期战绩',standings:'积分排名',injuries:'伤停名单',h2h:'历史交锋',future:'未来赛程',odds:'赔率变化'};
  const iso=v=>typeof v==='string'&&Number.isFinite(Date.parse(v)),str=v=>typeof v==='string'&&!!v.trim(),dayOk=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||''),kick=v=>String(v??'').replace('T',' ').slice(0,16);
  const endpointOk=v=>typeof v==='string'&&/^https:\/\/zssourkgabcxibggwhqm\.supabase\.co\/functions\/v1\/[a-z0-9-]+$/.test(v);
+ // Only explicit, verified aliases for the same competition are interchangeable.
+ const leagueKey=v=>v==='欧罗巴'||v==='欧罗巴杯'?'欧罗巴杯':v;
  function normalize(d,matches,day){
   if(!dayOk(day)||d?.sale_day!==day||d.ok!==true||d.used_in_model!==false||!Array.isArray(d.matches)||d.match_count!==d.matches.length)throw Error('INVALID_INTEL');
-  const map=new Map(matches.map(m=>[String(m.source_id),m])),seen=new Set();
-  const rows=d.matches.map(f=>{
+  const ids=d.matches.map(f=>String(f?.match_id));
+  if(new Set(ids).size!==ids.length||d.matches.some(f=>!f||!Array.isArray(f.items)||!Number.isInteger(f.count)||f.count!==f.items.length)||d.count!==d.matches.reduce((sum,f)=>sum+f.count,0))throw Error('INVALID_INTEL');
+  const map=new Map(matches.map(m=>[String(m.source_id),m])),seen=new Set(),rows=[];
+  for(const f of d.matches){
    const id=String(f.match_id),m=map.get(id);
-   if(!m||seen.has(id)||f.sale_day!==day||String(f.match_no)!==String(m.match_no)||f.home_team!==m.home||f.away_team!==m.away||f.league!==m.league||Date.parse(f.kickoff_at)!==Date.parse(kick(m.kickoff).replace(' ','T')+':00+08:00')||f.used_in_model!==false||!Array.isArray(f.items)||f.count!==f.items.length||!iso(f.captured_at))throw Error('INVALID_INTEL');
+   // Never attach a mismatched record to a different fixture. Isolate it instead.
+   if(!m||f.sale_day!==day||String(f.match_no)!==String(m.match_no)||f.home_team!==m.home||f.away_team!==m.away||!str(f.league)||!str(m.league)||leagueKey(f.league)!==leagueKey(m.league)||Date.parse(f.kickoff_at)!==Date.parse(kick(m.kickoff).replace(' ','T')+':00+08:00')||f.used_in_model!==false||!iso(f.captured_at))continue;
+   if(f.items.some(x=>!x||!['home','away','unknown'].includes(x.side)||!str(x.category)||!str(x.title)||!str(x.body)||!iso(x.captured_at)))continue;
    seen.add(id);
-   const intel=f.items.map(x=>{
-    if(!x||!['home','away','unknown'].includes(x.side)||!str(x.category)||!str(x.title)||!str(x.body)||!iso(x.captured_at))throw Error('INVALID_INTEL');
-    return {side:x.side==='unknown'?'neutral':x.side,category:x.category,title:x.title,body:x.body,captured_at:x.captured_at,source:'拉澳'};
-   });
-   return {match:m,count:f.count,captured_at:f.captured_at,intel,structured:f.structured};
-  });
-  if(d.count!==rows.reduce((sum,r)=>sum+r.count,0))throw Error('INVALID_INTEL');
+   const intel=f.items.map(x=>({side:x.side==='unknown'?'neutral':x.side,category:x.category,title:x.title,body:x.body,captured_at:x.captured_at,source:'拉澳'}));
+   rows.push({match:m,count:f.count,captured_at:f.captured_at,intel,structured:f.structured});
+  }
+  // Preserve the existing fail-closed and same-day last-valid-display behavior when no record is trustworthy.
+  if(d.matches.length&&!rows.length)throw Error('INVALID_INTEL');
   return [...rows,...matches.filter(m=>!seen.has(String(m.source_id))).filter((m,i,a)=>a.findIndex(v=>String(v.source_id)===String(m.source_id))===i).map(match=>({match,count:0,intel:[],structured:undefined,captured_at:null}))].sort((a,b)=>String(a.match.match_no).localeCompare(String(b.match.match_no), 'zh', {numeric:true}));
  }
  async function read(day,signal,fetcher=fetch){
