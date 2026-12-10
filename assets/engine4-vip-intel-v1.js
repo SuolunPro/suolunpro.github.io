@@ -41,7 +41,7 @@ const createIntel=function createIntel(){
     const sec=n('section','vip-intel-section');sec.append(n('h3','',label));
     for(const cat of new Set(list.map(x=>x.category))){const name=Object.hasOwn(cats,cat)?cats[cat]:cat;
      const items=list.filter(x=>x.category===cat);if(!items.length)continue;sec.append(n('h4','',name));
-     for(const x of items){const item=n('article','vip-intel-item');item.append(n('strong','',x.title),n('p','vip-intel-copy',x.body),n('small','vip-intel-meta','来源：互联网'));sec.append(item)}
+     for(const x of items){const item=n('article','vip-intel-item');item.append(n('strong','',x.title),n('p','vip-intel-copy',x.body));sec.append(item)}
     }body.append(sec);
    }
    for(const [k,label] of Object.entries(charts)){
