@@ -1,48 +1,13 @@
 {
-  "run_id": "48448916044",
-  "checked_at": "2026-12-10T09:30:25.387383+08:00",
+  "run_id": "48450955771",
+  "checked_at": "2026-12-10T09:45:23.795985+08:00",
   "slot": "2026-12-10T09:12:00+08:00",
   "verified_live": {
-    "503073800": [
+    "sale-board:2026-12-10:001": [
       "001",
       "马赛",
       "塞尔塔",
       "2026-12-11 01:45",
-      "2026-12-10T22:00:00+08:00"
-    ],
-    "503075299": [
-      "003",
-      "安德莱赫特",
-      "霍芬海姆",
-      "2026-12-11 01:45",
-      "2026-12-10T22:00:00+08:00"
-    ],
-    "503073775": [
-      "004",
-      "阿尔克马",
-      "格拉茨",
-      "2026-12-11 01:45",
-      "2026-12-10T22:00:00+08:00"
-    ],
-    "503073751": [
-      "006",
-      "AC米兰",
-      "桑德兰",
-      "2026-12-11 04:00",
-      "2026-12-10T22:00:00+08:00"
-    ],
-    "503073763": [
-      "007",
-      "里昂",
-      "圣吉联合",
-      "2026-12-11 04:00",
-      "2026-12-10T22:00:00+08:00"
-    ],
-    "503073741": [
-      "008",
-      "勒沃库森",
-      "贝西克塔斯",
-      "2026-12-11 04:00",
       "2026-12-10T22:00:00+08:00"
     ],
     "sale-board:2026-12-10:002": [
@@ -50,6 +15,41 @@
       "比亚韦",
       "水晶宫",
       "2026-12-11 01:45",
+      "2026-12-10T22:00:00+08:00"
+    ],
+    "sale-board:2026-12-10:003": [
+      "003",
+      "安德莱",
+      "霍芬海姆",
+      "2026-12-11 01:45",
+      "2026-12-10T22:00:00+08:00"
+    ],
+    "sale-board:2026-12-10:004": [
+      "004",
+      "阿尔克马",
+      "格风暴",
+      "2026-12-11 01:45",
+      "2026-12-10T22:00:00+08:00"
+    ],
+    "sale-board:2026-12-10:006": [
+      "006",
+      "AC米兰",
+      "桑德兰",
+      "2026-12-11 04:00",
+      "2026-12-10T22:00:00+08:00"
+    ],
+    "sale-board:2026-12-10:007": [
+      "007",
+      "里昂",
+      "圣吉联合",
+      "2026-12-11 04:00",
+      "2026-12-10T22:00:00+08:00"
+    ],
+    "sale-board:2026-12-10:008": [
+      "008",
+      "勒沃库森",
+      "贝西克塔",
+      "2026-12-11 04:00",
       "2026-12-10T22:00:00+08:00"
     ],
     "sale-board:2026-12-10:009": [
@@ -87,38 +87,9 @@
     "source": {
       "official_confirmed": false,
       "official_open": [],
-      "mirror_available": true,
-      "mirror_listed": [
-        "001",
-        "002",
-        "003",
-        "004",
-        "005",
-        "006",
-        "007",
-        "008",
-        "009",
-        "010"
-      ],
+      "mirror_available": false,
+      "mirror_listed": [],
       "mirror_open": [],
-      "rejections": [
-        {
-          "number": "002",
-          "reason": "IDENTITY_CONFLICT"
-        },
-        {
-          "number": "005",
-          "reason": "NO_CONFIRMED_OPEN_SOURCE"
-        },
-        {
-          "number": "009",
-          "reason": "IDENTITY_CONFLICT"
-        },
-        {
-          "number": "010",
-          "reason": "NO_CONFIRMED_OPEN_SOURCE"
-        }
-      ],
       "board_available": true,
       "board_open": [
         "001",
@@ -216,16 +187,7 @@
   "busy": false,
   "active_runs": [],
   "sp": {
-    "gaps": {
-      "002": {
-        "spf": "IDENTITY_CONFLICT",
-        "rqspf": "IDENTITY_CONFLICT"
-      },
-      "009": {
-        "spf": "IDENTITY_CONFLICT",
-        "rqspf": "IDENTITY_CONFLICT"
-      }
-    },
+    "gaps": {},
     "repair_candidates": []
   },
   "betfair": {
@@ -435,20 +397,37 @@
       "accepted": true,
       "source_event": "external_tick",
       "requested": "2026-12-10:001,003,004,006,007,008",
-      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/48448989398"
+      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/48448989398",
+      "result": {
+        "run_id": "48448989398",
+        "sale_day": "2026-12-10",
+        "requested": "2026-12-10:001,003,004,006,007,008",
+        "selected": [
+          "001",
+          "003",
+          "004",
+          "006",
+          "007",
+          "008"
+        ],
+        "verified": [],
+        "recovered_in_main": [],
+        "schedule_http_status": 200,
+        "browser_fixture_checks": 6,
+        "outcomes": {
+          "001": "source_market_missing",
+          "003": "source_market_missing",
+          "004": "source_market_missing",
+          "006": "source_market_missing",
+          "007": "source_market_missing",
+          "008": "source_market_missing"
+        }
+      },
+      "recovered_in_pages": [],
+      "lost_between_main_and_pages": []
     }
   ],
   "cycles": {},
   "decision": "held",
-  "blocked_code_test_run": null,
-  "betfair_repair": {
-    "kind": "betfair",
-    "slot": "2026-12-10T09:12:00+08:00",
-    "checked_at": "2026-12-10T09:30:25.387383+08:00",
-    "run_id": "48448916044",
-    "accepted": true,
-    "source_event": "external_tick",
-    "requested": "2026-12-10:001,003,004,006,007,008",
-    "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/48448989398"
-  }
+  "blocked_code_test_run": null
 }
