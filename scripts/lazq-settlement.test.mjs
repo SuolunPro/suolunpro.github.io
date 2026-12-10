@@ -151,3 +151,16 @@ test('mapped identity accepts cross-day lookup after transport failure and rejec
   assert.equal(blocked.staged.length,0);
  }
 });
+
+test('only the reviewed fixture accepts its exact delayed kickoff',async()=>{
+ const binding={"sale_day":"2026-12-10","match_no":"008","source_id":"503073741","game_id":"6c96a30203a310cd9eb560b494815d45","verified_at":"2026-12-10 05:29:02.195282+00","engine4_evidence":{"away":"贝西克塔斯","home":"勒沃库森","league":"欧罗巴杯","kickoff":"2026-12-11 04:00","match_no":"008","sale_day":"2026-12-10","source_id":"503073741"},"lazq_evidence":{"state":0,"gameId":"6c96a30203a310cd9eb560b494815d45","jinCai":1,"awayTeam":"贝西克塔斯","homeTeam":"勒沃库森","matchTime":1796932800,"awayTeamId":"a4aae715f2042597cd415ba451b7562f","homeTeamId":"059391feb8a2a811a568456f9d793c4e","matchNumStr":"周四008","competitionName":"欧罗巴杯"}};
+ const m=binding.engine4_evidence;
+ const row={...binding.lazq_evidence,sclassName:binding.lazq_evidence.competitionName,
+  matchTime:binding.lazq_evidence.matchTime+900,state:-1,homeScore:2,awayScore:1};
+ const resolve=(responseRow)=>lazqResults(true,async()=>Response.json({
+  status:0,data:{field:Object.keys(responseRow),game:[Object.values(responseRow)]},
+ })).batch()(binding.sale_day,m,binding);
+ assert.equal((await resolve(row)).actual_kickoff,'2026-12-10T20:15:00.000Z');
+ assert.equal((await resolve({...row,matchTime:row.matchTime+60})).status,'IDENTITY_MISMATCH');
+ assert.equal((await resolve({...row,homeTeamId:row.awayTeamId,awayTeamId:row.homeTeamId})).status,'IDENTITY_MISMATCH');
+});

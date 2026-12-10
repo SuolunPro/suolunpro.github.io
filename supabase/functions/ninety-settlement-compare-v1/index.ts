@@ -132,7 +132,9 @@ Deno.serve(async(req:Request)=>{
        source_url:m.source_url??null,home:m.home,away:m.away,league:m.league,kickoff:m.kickoff,
        lazq_game_id:observation.game_id,lazq_home_team_id:observation.home_team_id,lazq_away_team_id:observation.away_team_id,
        lookup_date:observation.lookup_date,observed_at:observation.observed_at,
-       mapping_verified_at:observation.mapping_verified_at};
+       mapping_verified_at:observation.mapping_verified_at,
+       ...(observation.actual_kickoff ? {actual_kickoff:observation.actual_kickoff,
+        kickoff_evidence:observation.kickoff_evidence} : {})};
       evidence.push({match_no:m.match_no,source:"lazq_verified",fixture_identity,identity_verified:true,
        audit_status:"VERIFIED_UNPUBLISHED",fotmob_ft:observation.ft,fotmob_ht:observation.ht});
      }else{

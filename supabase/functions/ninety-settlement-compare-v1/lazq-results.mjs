@@ -5,6 +5,14 @@ const BREAK_MS = 600000;
 const weekday = "日一二三四五六";
 const id = (value) => /^[a-f0-9]{32}$/i.test(value ?? "");
 const goals = (value) => /^(0|[1-9][0-9]?)$/.test(String(value ?? ""));
+// Reviewed kickoff correction, bound to the frozen fixture and the trusted provider ID.
+const reviewedKickoffs = new Map([
+  ["2026-12-10/008/503073741/6c96a30203a310cd9eb560b494815d45", {
+    original: Date.parse("2026-12-11T04:00:00+08:00"),
+    actual: Date.parse("2026-12-11T04:15:00+08:00"),
+    evidence: "https://www.theguardian.com/football/live/2026/dec/10/milan-sunderland-bournemouth-viktoria-plzen-europa-league-live",
+  }],
+]);
 const dayStart = (day) => Date.parse(day + "T00:00:00+08:00");
 
 async function requestRows(fetcher, name, time) {
@@ -89,6 +97,12 @@ export function lazqResults(enabled, fetcher = fetch) {
       const number = "周" + weekday[new Date(start + 28800000).getUTCDay()] + match.match_no;
       const identity = mapping ? trustedLazqIdentity(day, match, mapping) : null;
       if (mapping && !identity) return {status:"TRUSTED_IDENTITY_MISMATCH"};
+      const correction = identity && reviewedKickoffs.get(day + "/" + match.match_no + "/" +
+        match.source_id + "/" + identity.gameId);
+      const actualKickoff = correction?.original === kickoff ? correction.actual : kickoff;
+      if (actualKickoff !== kickoff && Date.now() < actualKickoff + 7200000) {
+        return {status:"NOT_DUE"};
+      }
       for (const time of [start, start + DAY_MS, start - DAY_MS]) {
         let data;
         try { data = await load(time); } catch (error) {
@@ -96,14 +110,14 @@ export function lazqResults(enabled, fetcher = fetch) {
         }
         const candidates = data.rows.filter((row) => identity
           ? row.gameId === identity.gameId || (row.matchNumStr === number && row.jinCai === 1 &&
-            Number(row.matchTime) * 1000 === kickoff)
+            [kickoff, actualKickoff].includes(Number(row.matchTime) * 1000))
           : row.matchNumStr === number && row.jinCai === 1);
         if (!candidates.length) continue;
         if (candidates.length !== 1) return {status:"AMBIGUOUS_FIXTURE"};
         const row = candidates[0];
         if (!id(row.gameId) || !id(row.homeTeamId) || !id(row.awayTeamId) || row.homeTeamId.toLowerCase() === row.awayTeamId.toLowerCase() ||
             row.matchNumStr !== number || row.jinCai !== 1 ||
-            Number(row.matchTime) * 1000 !== kickoff ||
+            Number(row.matchTime) * 1000 !== actualKickoff ||
             (identity
               ? row.gameId !== identity.gameId || row.homeTeamId !== identity.homeTeamId ||
                 row.awayTeamId !== identity.awayTeamId || row.sclassName !== identity.competition
@@ -118,7 +132,9 @@ export function lazqResults(enabled, fetcher = fetch) {
         return {status:"RESULT_OBSERVED", ft:row.homeScore + ":" + row.awayScore, ht,
           observed_at:new Date().toISOString(), lookup_date:new Date(time + 28800000).toISOString().slice(0,10),
           game_id:row.gameId, home_team_id:row.homeTeamId, away_team_id:row.awayTeamId,
-          mapping_verified_at:identity?.verifiedAt ?? null};
+          mapping_verified_at:identity?.verifiedAt ?? null,
+          ...(actualKickoff !== kickoff ? {actual_kickoff:new Date(actualKickoff).toISOString(),
+            kickoff_evidence:correction.evidence} : {})};
       }
       return {status:"FIXTURE_MISSING"};
     };
