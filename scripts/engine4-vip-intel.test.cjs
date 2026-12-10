@@ -20,12 +20,12 @@ test('compact attribution and original text render safely without displaying cap
   assert.ok(texts.includes('test'));
   assert.ok(all.some(x=>x.tag==='p'&&x.textContent==='<b>test</b>'));
   assert.ok(texts.includes('1条情报'));
-  assert.ok(texts.includes('来源：互联网'));
+  assert.ok(!texts.some(s=>s.startsWith('来源：')));
   assert.ok(!texts.includes('来源：拉澳'));
   assert.equal(texts.filter(s=>s==='资料提供：拉澳').length,1);
   assert.ok(all.some(x=>x.tag==='footer'&&x.textContent==='资料提供：拉澳'));
   const multiple=node('root');a.render(multiple,[rows[0],rows[0]],()=>{});
-  assert.equal(flatten(multiple).filter(x=>x.textContent==='来源：互联网').length,2);
+  assert.equal(flatten(multiple).filter(x=>x.textContent.startsWith('来源：')).length,0);
   assert.equal(flatten(multiple).filter(x=>x.textContent==='资料提供：拉澳').length,1);
   const empty=node('root');a.render(empty,[],()=>{});
   assert.ok(!flatten(empty).some(x=>x.tag==='footer'));
@@ -36,4 +36,4 @@ test('compact attribution and original text render safely without displaying cap
  }finally{global.document=original}
 });
 
-test('prematch module uses the exact short disclaimer',()=>{const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');const section=html.split('async function renderVipIntel(){')[1].split('function navigation(){')[0];assert.ok(section.includes("$('fixture-explanation').textContent='赛前情报来源互联网，仅供参考。';"));assert.ok(!section.includes('采集时间'));});
+test('prematch module uses the exact short disclaimer',()=>{const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');const section=html.split('async function renderVipIntel(){')[1].split('function navigation(){')[0];assert.ok(section.includes("$('fixture-explanation').textContent='赛前情报仅供参考。';"));assert.ok(!section.includes('采集时间'));});
