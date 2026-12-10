@@ -1386,10 +1386,6 @@
     }
     function special(card,match){
       const data=match.prediction?.modules?.[active]||{},analysis=el('div','analysis');
-      if(active==='冷门预警'&&match.manual_cold_warning){
-        const manual=match.manual_cold_warning;
-        analysis.append(el('div','v4-note','🔴 冷门预警：'+manual.direction+'。'));
-      }
       if(active==='今日优选'){
         const top2=Array.isArray(data.selection)&&data.selection.length>=2?data.selection.slice(0,2):
           Array.isArray(data.top2)&&data.top2.length>=2?data.top2.slice(0,2):
@@ -1404,14 +1400,12 @@
         
         /* Internal evidence stays in the data feed, hidden from customer view. */
       }else if(active==='冷门预警'){
-        if(!match.manual_cold_warning){
-          const blocks=el('div','v4-risk');
-          for(const [value,title] of [[data.direction,'风险方向'],['正式预警','预警状态']]){
-            const panel=el('div','upset-panel');panel.append(el('div','upset-value',value),el('div','upset-label',title));blocks.append(panel)
-          }
-          analysis.append(blocks);
-        }
         const direction=match.manual_cold_warning?.direction||data.direction;
+        const blocks=el('div','v4-risk');
+        for(const [value,title] of [[direction,'风险方向'],[match.manual_cold_warning?'人工预警':'正式预警','预警状态']]){
+          const panel=el('div','upset-panel');panel.append(el('div','upset-value',value),el('div','upset-label',title));blocks.append(panel)
+        }
+        analysis.append(blocks);
         const actual=match.settlement?.module_results?.['胜平负']?.actual||match.settlement?.module_results?.['冷门预警']?.actual;
         const settled=match.result_verification?.status==='VERIFIED'&&['胜','平','负'].includes(actual)&&['主队不胜','主队不败','分胜负'].includes(direction);
         if(settled){
