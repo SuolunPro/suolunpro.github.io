@@ -181,7 +181,100 @@ def prematch_candidates(row, candidates, day, now):
     return sorted(matched, key=lambda old: local(old["predicted_at"]), reverse=True)
 
 
-def apply_dynamic_warning(row, old, day, now, e_launch=None, g1_formal=True):
+LEGACY_G1_VERSION = "LEGACY_G1_COLD_WARNING_V1"
+LEGACY_COLD_MODEL = "SOREN_ABCDE_EVIDENCE_V2_PROFIT_AUDIT"
+LEGACY_FORMAL_CHANNELS = frozenset(("A", "B", "C", "D", "E2", "E3", "F", "K", "K2"))
+
+
+def apply_legacy_g1_warning(row, old, day, now):
+    """Combine original frozen legacy gates with the original two-quote G1 confirmation.
+
+    A and the precision model's A are never conflated: only the original engine
+    result can supply legacy channels. H1/H5 are recorded but cannot veto.
+    """
+    if old and sync_engine4.key(row) != sync_engine4.key(old):
+        return
+    prediction = row.get("prediction") or {}
+    modules = prediction.get("modules") or {}
+    if not modules:
+        return
+    current = modules.get("冷门预警") or {}
+    if current.get("model") != LEGACY_COLD_MODEL:
+        raise ValueError("Restored legacy engine output unavailable; refuse mixed cold-warning modes")
+    try:
+        at = local(row["predicted_at"])
+        if at > now or locked(row, day, at):
+            return
+    except (KeyError, TypeError, ValueError):
+        return
+
+    previous = ((old.get("prediction") or {}).get("modules") or {}).get("冷门预警") or {}
+    prior_group = ((previous.get("e_group") or {})
+                   if previous.get("model") in (LEGACY_G1_VERSION, group_e.VERSION) else {})
+    top = (modules.get("胜平负") or {}).get("top1")
+    evidence = group_e.evaluate(row, top, at, local)
+    # G1 uses its unchanged distinct-market-snapshot confirmation and missing-data
+    # behavior. Only the H1 veto is disabled for this explicitly selected mode.
+    state = group_e.advance(prior_group, False, dict(evidence, h1=False),
+                            row["predicted_at"], top)
+    state["evidence"] = evidence
+    state["veto"] = False
+    g1_quote = state.get("g1_quote")
+    legacy_channels = list(dict.fromkeys(
+        c for c in (current.get("channels") or [])
+        if current.get("triggered") is True and c in LEGACY_FORMAL_CHANNELS))
+    legacy_direction = current.get("direction") if legacy_channels else None
+    g1_direction = group_e.DIRECTION.get((g1_quote or {}).get("ordinary_top1"))
+    conflict = bool(legacy_direction and g1_direction
+                    and legacy_direction != g1_direction)
+    channels = list(dict.fromkeys(legacy_channels +
+                                  (["G1"] if g1_quote and g1_direction and not conflict else [])))
+    active = bool(channels)
+    direction = (legacy_direction or g1_direction) if active else None
+    status = ("TRIGGERED" if active else
+              "WATCH" if current.get("status") == "WATCH" else "NOT_TRIGGERED")
+    event_history = list(prior_group.get("events") or []) if previous.get("model") == LEGACY_G1_VERSION else []
+    prior_channels = (previous.get("channels") or []) if previous.get("model") == LEGACY_G1_VERSION else []
+    if channels != prior_channels:
+        event_history.append(dict(at=row["predicted_at"], active=active,
+                                  candidates=channels, blocked=False))
+    state.update(candidate=active, candidate_channels=channels, events=event_history,
+                 direction_conflict=conflict, launched_at="2026-12-11")
+    first = (previous.get("first_trigger_at")
+             if previous.get("model") == LEGACY_G1_VERSION and
+             previous.get("triggered") is True else None)
+    warning = dict(current, model=LEGACY_G1_VERSION, status=status,
+                   triggered=active, level="高" if active else "关注" if status == "WATCH" else "未触发",
+                   channels=channels, direction=direction,
+                   trigger_top1=(top if legacy_channels else (g1_quote or {}).get("ordinary_top1")) if active else None,
+                   first_trigger_at=(first or row["predicted_at"]) if active else None,
+                   evaluated_at=row["predicted_at"],
+                   legacy_shadow=dict(model=LEGACY_COLD_MODEL,
+                                      channels=legacy_channels,
+                                      checked=current.get("checked") or [],
+                                      market_captured_at=current.get("market_captured_at")),
+                   channel_evidence=({"G1": g1_quote} if "G1" in channels else {}),
+                   e_group=state)
+    if "G1" in channels:
+        warning["evidence"] = list(current.get("evidence") or []) + ["G1：连续两次独立盘口快照确认"]
+    modules["冷门预警"] = warning
+    was_excluded = ((old.get("prediction") or {}).get("cold_cycle_featured_excluded") is True)
+    if active or was_excluded:
+        prediction["cold_cycle_featured_excluded"] = True
+        reason = "赛前冷门预警已触发，销售日内持续排除"
+        prediction["single_pick_risk_gate"] = {"status": "BLOCKED", "reason": reason}
+        row.pop("single_pick", None)
+        if "今日优选" in modules:
+            modules["今日优选"] = dict(modules["今日优选"], status="BLOCKED",
+                                       selection=None, candidate=None, top2=[], reason=reason)
+    else:
+        # Do not preserve a raw, unconfirmed legacy candidate as an exclusion.
+        prediction.pop("cold_cycle_featured_excluded", None)
+
+
+def apply_dynamic_warning(row, old, day, now, e_launch=None, g1_formal=True, legacy_g1_mode=False):
+    if legacy_g1_mode:
+        return apply_legacy_g1_warning(row, old, day, now)
     if old and sync_engine4.key(row) != sync_engine4.key(old):
         return
     prediction = row.get("prediction") or {}
@@ -328,7 +421,7 @@ def apply_g1_shadow(row):
     modules["冷门预警"] = group_e.shadow_g1(warning)
 
 
-def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), dynamic_mode=False, e_launch=None, g1_formal=True):
+def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), dynamic_mode=False, e_launch=None, g1_formal=True, legacy_g1_mode=False):
     """Apply forecast changes without accepting settlement data from the engine."""
     day = incoming["sale_day"]
     current = index(incoming)
@@ -364,7 +457,7 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
         elif eligible is None or number in eligible:
             candidates = [old, *(m for m in archive if m.get("match_no") == number)]
             if dynamic_mode:
-                apply_dynamic_warning(row, old, day, now, e_launch, g1_formal)
+                apply_dynamic_warning(row, old, day, now, e_launch, g1_formal, legacy_g1_mode)
             preserve_failed_modules(row, candidates, day, now)
             preserve_market_and_warning(row, candidates, day, now, dynamic_mode)
             reuse_unchanged(row, old)
@@ -373,7 +466,7 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
         if row is old:
             continue
         if dynamic_mode and number not in prior and not locked(row, day, now):
-            apply_dynamic_warning(row, {}, day, now, e_launch, g1_formal)
+            apply_dynamic_warning(row, {}, day, now, e_launch, g1_formal, legacy_g1_mode)
         for field in RESULT_FIELDS:
             if field in old:
                 row[field] = old[field]
@@ -479,6 +572,7 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     dynamic_mode = warning_config.get("dynamicRecovery") is True
     e_launch = warning_config.get("eGroupLaunchedAt") if warning_config.get("eGroupEnabled") is True else None
     g1_formal = warning_config.get("g1FormalEnabled", True) is True
+    legacy_g1_mode = warning_config.get("mode") == "legacy_g1"
     if newest["sale_day"] != day or not local(newest["generated_at"]) <= now:
         raise ValueError("Wrong sale day or future generation timestamp")
     if prior and sync_engine4.stamp(prior.get("generated_at")) >= sync_engine4.stamp(newest["generated_at"]):
@@ -503,7 +597,7 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
             if name == "latest.json" and (dynamic_mode or not baseline or baseline.get("sale_day") != day):
                 baseline = previous[names[1]]
             prepared = prepare_forecast(sync_engine4.read(raw_root / name), baseline,
-                                        now, set(expected) if fixture_day else None, conflicts, archives if fixture_day else (), dynamic_mode, e_launch, g1_formal)
+                                        now, set(expected) if fixture_day else None, conflicts, archives if fixture_day else (), dynamic_mode, e_launch, g1_formal, legacy_g1_mode)
             (staged / name).write_text(json.dumps(prepared, ensure_ascii=False), encoding="utf-8")
         sync_engine4.main(staged, site)
     docs = {name: sync_engine4.read(site / name) for name in names}
@@ -551,7 +645,7 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
         "numbers": sorted(latest), "betfair_verified": verified,
         "betfair_recovered": sorted(set(verified) & set(repair)) if repair and repair_kind == "betfair" else [],
         "published_at": now.isoformat(), "mode": repair_kind if repair else "forecast",
-        "cold_warning_mode": "e_group" if e_launch and dynamic_mode else "dynamic" if dynamic_mode else "latch",
+        "cold_warning_mode": "legacy_g1" if legacy_g1_mode else "e_group" if e_launch and dynamic_mode else "dynamic" if dynamic_mode else "latch",
         "g1_formal_enabled": bool(e_launch and dynamic_mode and g1_formal),
         "quarantined": [{"sale_day": date, "match_no": number, "reason": issue}
                         for date, number, issue in sorted(conflicts)],
