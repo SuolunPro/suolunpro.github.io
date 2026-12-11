@@ -34,10 +34,10 @@ class LegacyG1RestorationTests(unittest.TestCase):
         return dict(g1=g1, h1=h1, h5=h5, market_at=market_at,
                     ordinary_top1="胜", macau_quote={"current": "verified"})
 
-    def run_warning(self, row, old, evidence):
+    def run_warning(self, row, old, evidence, g1_formal=True):
         with patch("publish_engine4_forecast.group_e.evaluate", return_value=evidence):
             apply_legacy_g1_warning(row, old, self.DAY,
-                                    datetime(2026, 12, 12, 18, tzinfo=BJT))
+                                    datetime(2026, 12, 12, 18, tzinfo=BJT), g1_formal)
         return row["prediction"]["modules"]["冷门预警"]
 
     def test_old_k2_remains_formal_and_h1_h5_are_shadow_only(self):
@@ -66,6 +66,27 @@ class LegacyG1RestorationTests(unittest.TestCase):
         self.assertFalse(warning["e_group"]["veto"])
         self.assertTrue(warning["e_group"]["evidence"]["h1"])
         self.assertEqual(warning["e_group"]["streak"], 2)
+
+    def test_pause_g1_preserves_old_channels_and_shadow_confirmation(self):
+        for channels, direction in (([], None), (["A"], "主队不胜")):
+            with self.subTest(channels=channels):
+                row, _ = self.fixture(channels, direction=direction)
+                old = copy.deepcopy(row)
+                old["prediction"]["cold_cycle_featured_excluded"] = True
+                old["prediction"]["modules"]["冷门预警"] = {
+                    "model": LEGACY_G1_VERSION, "status": "TRIGGERED",
+                    "triggered": True, "channels": ["G1"],
+                    "e_group": {"streak": 1, "collection": "q1", "g1_quote": None}
+                }
+                warning = self.run_warning(row, old, self.intelligence(g1=True, market_at="q2"),
+                                           g1_formal=False)
+                self.assertEqual(warning["channels"], channels)
+                self.assertEqual(warning["triggered"], bool(channels))
+                self.assertEqual(warning["direction"], direction)
+                self.assertEqual(warning["e_group"]["streak"], 2)
+                self.assertTrue(warning["e_group"]["g1_quote"])
+                self.assertFalse(warning["e_group"]["g1_formal_enabled"])
+                self.assertTrue(row["prediction"]["cold_cycle_featured_excluded"])
 
     def test_repeated_market_quote_does_not_count_as_new_confirmation(self):
         row, _ = self.fixture()

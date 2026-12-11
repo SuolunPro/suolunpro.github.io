@@ -186,7 +186,7 @@ LEGACY_COLD_MODEL = "SOREN_ABCDE_EVIDENCE_V2_PROFIT_AUDIT"
 LEGACY_FORMAL_CHANNELS = frozenset(("A", "B", "C", "D", "E2", "E3", "F", "K", "K2"))
 
 
-def apply_legacy_g1_warning(row, old, day, now):
+def apply_legacy_g1_warning(row, old, day, now, g1_formal=True):
     """Combine original frozen legacy gates with the original two-quote G1 confirmation.
 
     A and the precision model's A are never conflated: only the original engine
@@ -228,7 +228,7 @@ def apply_legacy_g1_warning(row, old, day, now):
     conflict = bool(legacy_direction and g1_direction
                     and legacy_direction != g1_direction)
     channels = list(dict.fromkeys(legacy_channels +
-                                  (["G1"] if g1_quote and g1_direction and not conflict else [])))
+                                  (["G1"] if g1_formal and g1_quote and g1_direction and not conflict else [])))
     active = bool(channels)
     direction = (legacy_direction or g1_direction) if active else None
     status = ("TRIGGERED" if active else
@@ -239,7 +239,7 @@ def apply_legacy_g1_warning(row, old, day, now):
         event_history.append(dict(at=row["predicted_at"], active=active,
                                   candidates=channels, blocked=False))
     state.update(candidate=active, candidate_channels=channels, events=event_history,
-                 direction_conflict=conflict, launched_at="2026-12-11")
+                 direction_conflict=conflict, g1_formal_enabled=g1_formal, launched_at="2026-12-11")
     first = (previous.get("first_trigger_at")
              if previous.get("model") == LEGACY_G1_VERSION and
              previous.get("triggered") is True else None)
@@ -274,7 +274,7 @@ def apply_legacy_g1_warning(row, old, day, now):
 
 def apply_dynamic_warning(row, old, day, now, e_launch=None, g1_formal=True, legacy_g1_mode=False):
     if legacy_g1_mode:
-        return apply_legacy_g1_warning(row, old, day, now)
+        return apply_legacy_g1_warning(row, old, day, now, g1_formal)
     if old and sync_engine4.key(row) != sync_engine4.key(old):
         return
     prediction = row.get("prediction") or {}
