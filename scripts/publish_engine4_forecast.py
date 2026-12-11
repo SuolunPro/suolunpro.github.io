@@ -158,7 +158,7 @@ def preserve_failed_modules(row, candidates, day, now):
     if retained:
         prediction.update(status="PREDICTED", modules=modules)
         row["prediction"] = prediction
-        row["module_retention"] = retained
+        row.setdefault("module_retention", {}).update(retained)
 
 
 def same_identity_alias(row, old, day):
@@ -258,18 +258,71 @@ def apply_legacy_g1_warning(row, old, day, now, g1_formal=True):
     if "G1" in channels:
         warning["evidence"] = list(current.get("evidence") or []) + ["G1：连续两次独立盘口快照确认"]
     modules["冷门预警"] = warning
-    was_excluded = ((old.get("prediction") or {}).get("cold_cycle_featured_excluded") is True)
-    if active or was_excluded:
+    apply_legacy_featured_gate(row, old, active)
+
+
+def apply_legacy_featured_gate(row, old, active=False, unavailable=False):
+    prediction = row["prediction"]
+    modules = prediction["modules"]
+    excluded = active or (old.get("prediction") or {}).get("cold_cycle_featured_excluded") is True
+    if excluded:
         prediction["cold_cycle_featured_excluded"] = True
-        reason = "赛前冷门预警已触发，销售日内持续排除"
+    else:
+        prediction.pop("cold_cycle_featured_excluded", None)
+    if excluded or unavailable:
+        reason = ("赛前冷门预警已触发，销售日内持续排除" if excluded
+                  else "正式冷门预警暂未核验，暂停今日优选")
         prediction["single_pick_risk_gate"] = {"status": "BLOCKED", "reason": reason}
         row.pop("single_pick", None)
         if "今日优选" in modules:
             modules["今日优选"] = dict(modules["今日优选"], status="BLOCKED",
                                        selection=None, candidate=None, top2=[], reason=reason)
+
+
+def prepare_legacy_warning(row, old, day, now, g1_formal, conflicts):
+    modules = (row.get("prediction") or {}).get("modules") or {}
+    if not modules or locked(row, day, now):
+        return
+    current = modules.get("冷门预警")
+    if isinstance(current, dict) and current.get("model") == LEGACY_COLD_MODEL:
+        apply_legacy_g1_warning(row, old, day, now, g1_formal)
+        return
+
+    # The engine can carry a previously published row forward after a failed
+    # collection. Only the public baseline can supply a retained formal warning.
+    same_fixture = old and sync_engine4.key(row) == sync_engine4.key(old)
+    matching = prematch_candidates(row, [old], day, now) if same_fixture else ()
+    previous = (((old.get("prediction") or {}).get("modules") or {}).get("冷门预警") or {}
+                if matching else {})
+    retained = (
+        previous.get("model") == LEGACY_G1_VERSION
+        and (previous.get("legacy_shadow") or {}).get("model") == LEGACY_COLD_MODEL
+        and previous.get("status") in {"TRIGGERED", "WATCH", "NOT_TRIGGERED"}
+        and set(previous.get("channels") or ()) <= LEGACY_FORMAL_CHANNELS | ({"G1"} if g1_formal else set())
+    )
+    conflicts.add((day, str(row["match_no"]), "cold_warning_unverified_engine_output"))
+    print("Cold warning isolated: " + json.dumps({
+        "sale_day": day, "match_no": row["match_no"],
+        "observed_model": current.get("model") if isinstance(current, dict) else None,
+        "collection_status": row.get("collection_status"),
+        "retained": retained,
+    }))
+    if retained:
+        modules["冷门预警"] = previous
+        original = (old.get("module_retention") or {}).get("冷门预警") or {}
+        row.setdefault("module_retention", {})["冷门预警"] = {
+            "status": "RETAINED",
+            "predicted_at": original.get("predicted_at") or previous.get("evaluated_at") or old["predicted_at"],
+            "captured_at": previous.get("market_captured_at"),
+            "latest_attempt_status": "NOT_EVALUATED",
+        }
     else:
-        # Do not preserve a raw, unconfirmed legacy candidate as an exclusion.
-        prediction.pop("cold_cycle_featured_excluded", None)
+        modules["冷门预警"] = {
+            "status": "NOT_EVALUATED", "triggered": False, "channels": [],
+            "direction": None, "level": "数据不足", "reason": "LEGACY_ENGINE_OUTPUT_UNVERIFIED",
+        }
+    apply_legacy_featured_gate(row, old if same_fixture else {},
+                               retained and previous.get("triggered") is True, unavailable=True)
 
 
 def apply_dynamic_warning(row, old, day, now, e_launch=None, g1_formal=True, legacy_g1_mode=False):
@@ -456,8 +509,10 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
             current[number] = old
         elif eligible is None or number in eligible:
             candidates = [old, *(m for m in archive if m.get("match_no") == number)]
-            if dynamic_mode:
-                apply_dynamic_warning(row, old, day, now, e_launch, g1_formal, legacy_g1_mode)
+            if dynamic_mode and legacy_g1_mode:
+                prepare_legacy_warning(row, old, day, now, g1_formal, conflicts)
+            elif dynamic_mode:
+                apply_dynamic_warning(row, old, day, now, e_launch, g1_formal)
             preserve_failed_modules(row, candidates, day, now)
             preserve_market_and_warning(row, candidates, day, now, dynamic_mode)
             reuse_unchanged(row, old)
@@ -466,7 +521,10 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
         if row is old:
             continue
         if dynamic_mode and number not in prior and not locked(row, day, now):
-            apply_dynamic_warning(row, {}, day, now, e_launch, g1_formal, legacy_g1_mode)
+            if legacy_g1_mode:
+                prepare_legacy_warning(row, {}, day, now, g1_formal, conflicts)
+            else:
+                apply_dynamic_warning(row, {}, day, now, e_launch, g1_formal)
         for field in RESULT_FIELDS:
             if field in old:
                 row[field] = old[field]

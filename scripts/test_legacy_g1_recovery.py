@@ -5,7 +5,7 @@ from datetime import datetime
 from unittest.mock import patch
 
 from publish_engine4_forecast import (
-    BJT, LEGACY_COLD_MODEL, LEGACY_G1_VERSION, apply_legacy_g1_warning,
+    BJT, LEGACY_COLD_MODEL, LEGACY_G1_VERSION, apply_legacy_g1_warning, prepare_forecast,
 )
 
 
@@ -143,6 +143,57 @@ class LegacyG1RestorationTests(unittest.TestCase):
         self.assertFalse(warning["triggered"])
         self.assertTrue(row["prediction"]["cold_cycle_featured_excluded"])
         self.assertEqual(row["prediction"]["modules"]["今日优选"]["status"], "BLOCKED")
+
+    def test_mixed_mode_is_isolated_during_publication(self):
+        bad, _ = self.fixture()
+        bad["prediction"]["modules"]["冷门预警"] = {
+            "model": "HIGH_PRECISION_UPSET_V1_1", "status": "TRIGGERED",
+            "triggered": True, "channels": ["A", "4822", "5938"],
+        }
+        good, _ = self.fixture(["E2"], direction="主队不胜")
+        good.update(match_no="008", source_id="fixture-008")
+        conflicts = set()
+        now = datetime(2026, 12, 12, 18, tzinfo=BJT)
+        with self.assertRaisesRegex(ValueError, "refuse mixed cold-warning modes"):
+            apply_legacy_g1_warning(bad, {}, self.DAY, now)
+        result = prepare_forecast(dict(sale_day=self.DAY, matches=[bad, good]), None,
+                                  now, {"007", "008"}, conflicts, dynamic_mode=True,
+                                  g1_formal=False, legacy_g1_mode=True)
+        affected, healthy = result["matches"]
+        modules = affected["prediction"]["modules"]
+        self.assertEqual(modules["胜平负"]["top1"], "胜")
+        self.assertEqual(modules["冷门预警"]["status"], "NOT_EVALUATED")
+        self.assertEqual(modules["冷门预警"]["channels"], [])
+        self.assertNotIn("model", modules["冷门预警"])
+        self.assertEqual(modules["今日优选"]["status"], "BLOCKED")
+        self.assertNotIn("cold_cycle_featured_excluded", affected["prediction"])
+        self.assertEqual(healthy["prediction"]["modules"]["冷门预警"]["channels"], ["E2"])
+        self.assertEqual(conflicts, {(self.DAY, "007", "cold_warning_unverified_engine_output")})
+
+    def test_retained_legacy_warning_survives_without_reissuing_g1(self):
+        for channels in (["E2"], ["G1"]):
+            with self.subTest(channels=channels):
+                old, _ = self.fixture()
+                prior = old["prediction"]["modules"]["冷门预警"]
+                prior.update(model=LEGACY_G1_VERSION, status="TRIGGERED", triggered=True,
+                             channels=channels, direction="主队不胜",
+                             legacy_shadow={"model": LEGACY_COLD_MODEL})
+                old["prediction"]["cold_cycle_featured_excluded"] = True
+                incoming = copy.deepcopy(old)
+                incoming["collection_status"] = "REUSED_AFTER_COLLECTION_FAILURE"
+                now = datetime(2026, 12, 12, 18, tzinfo=BJT)
+                prepared = prepare_forecast(dict(sale_day=self.DAY, matches=[incoming]),
+                                            dict(sale_day=self.DAY, matches=[old]),
+                                            now, {"007"}, set(), dynamic_mode=True,
+                                            g1_formal=False, legacy_g1_mode=True)
+                row = prepared["matches"][0]
+                prediction = row["prediction"]
+                self.assertTrue(prediction["cold_cycle_featured_excluded"])
+                self.assertEqual(prediction["modules"]["今日优选"]["status"], "BLOCKED")
+                warning = prediction["modules"]["冷门预警"]
+                self.assertEqual(warning["channels"], ["E2"] if channels == ["E2"] else [])
+                if channels == ["E2"]:
+                    self.assertEqual(row["module_retention"]["冷门预警"]["predicted_at"], self.TIME)
 
 
 if __name__ == "__main__":

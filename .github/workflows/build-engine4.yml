@@ -89,6 +89,7 @@ jobs:
           abort 'Unresolved runner expression' if script.include?(36.chr + '{{')
           abort 'Failed: Check code and tests' unless system('bash', '-eo', 'pipefail', '-c', script, out: File::NULL)
           RUBY
+          python -m unittest discover -s ../website/scripts -p "test_*.py"
           python -m unittest discover -s ../website/scripts -p 'test_*.py'
       - name: Restore Playwright Chromium
         if: inputs.sp_repair == ''
