@@ -601,7 +601,8 @@
     }
     function linkedIntelEnabled(){return ['胜平负','冷门预警'].includes(active)&&canSeeVipIntel()&&!!window.engine4VipIntel?.createReadCache}
     function appendLinkedIntel(card,match){
-      if(!linkedIntelEnabled())return;
+      // Keep cold-warning cards free of linked intelligence review; the standalone intelligence view is unchanged.
+      if(active==='冷门预警'||!linkedIntelEnabled())return;
       const slot=el('section','linked-intel-slot');slot.hidden=true;card.append(slot);
       linkedIntelSlots.push({slot,match});
     }
