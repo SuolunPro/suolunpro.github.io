@@ -747,7 +747,7 @@
     }
     function navigation(){
       const root=$('models');root.replaceChildren();
-      const admin=canSeeAdminModules();
+      const admin=canSeePrivateReadModules();
       if(active==='赛前深度情报'&&!canSeeVipIntel())active='胜平负';
       if(active==='分差研判'&&!admin)active='胜平负';
       if(Object.hasOwn(customerPickTabs,active)&&!canSeePickTab(active))active='胜平负';
@@ -761,7 +761,7 @@
     }
 
     $('margin-shortcut').onclick=()=>{
-      if(!canSeeAdminModules())return;
+      if(!canSeePrivateReadModules())return;
       active='分差研判';navigation();render();
     };
 
@@ -1800,7 +1800,7 @@
       const panel=$('rolling-hit-rate');
       const row=rollingSummary?.as_of===saleDateFormat.format(new Date())?rollingSummary.modules?.[active]:null;
       const valid=Number.isSafeInteger(row?.total)&&row.total>0&&Number.isSafeInteger(row.hit)&&row.hit>=0&&row.hit<=row.total;
-      panel.hidden=!isLatestDashboardDay()||!valid||active==='冷门预警'||(active==='分差研判'&&!canSeeAdminModules());
+      panel.hidden=!isLatestDashboardDay()||!valid||active==='冷门预警'||(active==='分差研判'&&!canSeePrivateReadModules());
       if(panel.hidden)return;
       const pct=hit=>(100*hit/row.total).toFixed(2)+'%';
       $('rolling-hit-value').textContent=pct(row.hit);
@@ -1835,7 +1835,7 @@
         }
         active='胜平负';navigation();
       }
-      const admin=canSeeAdminModules();
+      const admin=canSeePrivateReadModules();
       if(!admin&&active==='分差研判'){active='胜平负';navigation();}
       const handicapHints=admin&&active==='让球'?new Map(report.matches.map(m=>[m,marginHandicapHint(m)])):null;
       $('fixture-explanation').textContent=active==='绿色场次'
