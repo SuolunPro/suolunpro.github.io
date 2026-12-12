@@ -589,6 +589,7 @@
     let sharedVipIntel=null,linkedIntelSlots=[],intelFocusId=null;
     const VIP_INTEL_CHECK_MS=300000;
     function canSeeVipIntel(){return !!vipMember&&parseExpiry(vipMember.expires_at).getTime()>Date.now()}
+    function canSeeMargin(){return vipMember?.plan_name==='尊贵月卡VIP'&&parseExpiry(vipMember.expires_at).getTime()>Date.now()}
     function resetVipIntel(){
       vipIntelRequest?.abort();vipIntelRequest=null;vipIntelState=null;vipIntelLastCheck=0;
     }
@@ -747,21 +748,21 @@
     }
     function navigation(){
       const root=$('models');root.replaceChildren();
-      const admin=canSeePrivateReadModules();
+      const marginAllowed=canSeeMargin();
       if(active==='赛前深度情报'&&!canSeeVipIntel())active='胜平负';
-      if(active==='分差研判'&&!admin)active='胜平负';
+      if(active==='分差研判'&&!marginAllowed)active='胜平负';
       if(Object.hasOwn(customerPickTabs,active)&&!canSeePickTab(active))active='胜平负';
-      $('margin-shortcut').hidden=!admin||active!=='让球';
+      $('margin-shortcut').hidden=!marginAllowed||active!=='让球';
       for(const [key,name] of modules){
         if(key==='赛前深度情报'&&!canSeeVipIntel())continue;
-        if(key==='分差研判'&&!admin)continue;
+        if(key==='分差研判'&&!marginAllowed)continue;
         if(Object.hasOwn(customerPickTabs,key)&&!canSeePickTab(key))continue;
         const button=el('button','model'+(key===active?' active':''),name);button.type='button';button.setAttribute('aria-current',key===active?'page':'false');button.onclick=()=>{if(key!==active)resetVipIntel();active=key;navigation();render()};root.append(button)}
 
     }
 
     $('margin-shortcut').onclick=()=>{
-      if(!canSeePrivateReadModules())return;
+      if(!canSeeMargin())return;
       active='分差研判';navigation();render();
     };
 
@@ -1800,7 +1801,7 @@
       const panel=$('rolling-hit-rate');
       const row=rollingSummary?.as_of===saleDateFormat.format(new Date())?rollingSummary.modules?.[active]:null;
       const valid=Number.isSafeInteger(row?.total)&&row.total>0&&Number.isSafeInteger(row.hit)&&row.hit>=0&&row.hit<=row.total;
-      panel.hidden=!isLatestDashboardDay()||!valid||active==='冷门预警'||(active==='分差研判'&&!canSeePrivateReadModules());
+      panel.hidden=!isLatestDashboardDay()||!valid||active==='冷门预警'||(active==='分差研判'&&!canSeeMargin());
       if(panel.hidden)return;
       const pct=hit=>(100*hit/row.total).toFixed(2)+'%';
       $('rolling-hit-value').textContent=pct(row.hit);
@@ -1835,9 +1836,9 @@
         }
         active='胜平负';navigation();
       }
-      const admin=canSeePrivateReadModules();
-      if(!admin&&active==='分差研判'){active='胜平负';navigation();}
-      const handicapHints=admin&&active==='让球'?new Map(report.matches.map(m=>[m,marginHandicapHint(m)])):null;
+      const marginAllowed=canSeeMargin();
+      if(!marginAllowed&&active==='分差研判'){active='胜平负';navigation();}
+      const handicapHints=marginAllowed&&active==='让球'?new Map(report.matches.map(m=>[m,marginHandicapHint(m)])):null;
       $('fixture-explanation').textContent=active==='绿色场次'
         ?'绿色场次：是指通过模型冷门评估和市场支持的比赛'
         :active==='高赔挑战'?'高赔挑战：由模型和市场共同筛选非绿色场次，提供含高赔选项的双选，仅供参考，不保证命中。'
