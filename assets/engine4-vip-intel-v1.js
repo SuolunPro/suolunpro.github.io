@@ -265,6 +265,118 @@ const createIntel=function createIntel(){
   if(!rows.length)frag.append(n('div','empty','所选销售日期暂无赛事'));
   root.replaceChildren(frag);
  }
- return {normalize,read,endpointOk,render,publishedModelSummary,highlights,tone,recentGroups,futureRows,createReadCache,linkedHighlights,linkedDirection};
+
+ // Compact, read-only intelligence workspace. No new network requests or prediction calls.
+ function fixturePhase(match,now=Date.now()){
+  if(match.settlement||match.supabase_verified_score?.ft)return 'finished';
+  const start=Date.parse(kick(match.kickoff).replace(' ','T')+':00+08:00');
+  return Number.isFinite(start)&&start>now?'upcoming':'started';
+ }
+ function coverage(rows){return {total:rows.length,basic:rows.filter(r=>r.structured&&Object.keys(r.structured.comparisons||{}).length+Object.keys(r.structured.tables||{}).length>0).length,intel:rows.reduce((sum,r)=>sum+r.count,0)}}
+ function createWorkspace(root,{fixture,signature,clock=()=>Date.now(),scroll=()=>window.scrollY,go=y=>window.scrollTo({top:y,behavior:'instant'})}){
+  let rows=[],filter='upcoming',selected=null,tab='model',listScroll=0,detailSignature=null,detailView=null;
+  const list=n('div','intel-work-list'),overview=n('div','intel-overview'),filters=n('div','intel-filter'),entries=n('div','intel-entries'),detail=n('div','intel-detail-view'),notice=n('p','intel-disclaimer','赛前情报仅供参考。');
+  const phaseNames={upcoming:'未开赛',started:'进行中 / 待核验',finished:'已完赛'};
+  const buttons={},counts={},metricValues={};
+  for(const [k,title] of [['total','赛事总数'],['basic','基本面收录'],['intel','文字情报']]){const cell=n('div','intel-overview-cell'),v=n('strong','','0');metricValues[k]=v;cell.append(v,n('span','',title));overview.append(cell)}
+  for(const [k,title] of Object.entries(phaseNames)){const b=n('button','intel-filter-button');b.type='button';const number=n('span','intel-filter-count');counts[k]=number;b.append(n('span','',title),number);b.onclick=()=>{filter=k;showList();go(0)};buttons[k]=b;filters.append(b)}
+  list.append(overview,filters,entries);root.replaceChildren(list,detail,notice);detail.hidden=true;
+  const cards=new Map();
+  function compactMatch(parent,match,phase){
+   const meta=n('div','intel-match-meta');meta.append(n('span','',String(match.match_no||'')+' · '+String(match.league||'—')),n('span','',kick(match.kickoff).slice(5)||'时间待确认'));
+   const holder=n('div');fixture(holder,match);
+   const teamNodes=[...holder.querySelectorAll('.team-list .team')];
+   const pair=n('div','intel-team-pair');
+   for(let i=0;i<2;i++){
+    if(i===1)pair.append(n('strong','intel-versus',phase==='finished'?(match.settlement?.ft||match.supabase_verified_score?.ft||'完赛'):'VS'));
+    const team=teamNodes[i]||n('span','',i===0?match.home:match.away);pair.append(team);
+   }
+   parent.append(meta,pair);
+  }
+  function listRow(r,phase){
+   const b=n('button','intel-list-row');b.type='button';const id=String(r.match.source_id);b.dataset.intelKey=id;
+   compactMatch(b,r.match,phase);
+   const bottom=n('div','intel-row-bottom'),tags=n('span','intel-row-tags');
+   if(r.structured&&coverage([r]).basic)tags.append(n('span','intel-available','基本面分析'));
+   if(r.count)tags.append(n('span','',r.count+'条情报'));
+   if(!tags.children.length)tags.append(n('span','','资料待补充'));
+   if(phase==='started')tags.append(n('span','','赛前资料已冻结'));
+   if(phase==='finished')tags.append(n('span','','赛前存档'));
+   bottom.append(tags,n('span','intel-open','查看分析 ›'));b.append(bottom);b.onclick=()=>open(id);return b;
+  }
+  function syncList(){
+   const stats=coverage(rows),phases={upcoming:[],started:[],finished:[]},now=clock();
+   for(const r of rows)phases[fixturePhase(r.match,now)].push(r);
+   for(const k of Object.keys(metricValues))metricValues[k].textContent=String(stats[k]);
+   for(const k of Object.keys(buttons)){counts[k].textContent=String(phases[k].length);buttons[k].setAttribute('aria-pressed',String(k===filter));buttons[k].classList.toggle('selected',k===filter)}
+   const desired=[];
+   for(const r of phases[filter]){
+    const id=String(r.match.source_id),key=signature(r)+'|'+filter,old=cards.get(id);
+    if(old?.key===key)desired.push(old.node);
+    else{const node=listRow(r,filter);cards.set(id,{key,node});desired.push(node)}
+   }
+   const ids=new Set(rows.map(r=>String(r.match.source_id)));for(const id of cards.keys())if(!ids.has(id))cards.delete(id);
+   if(!desired.length){if(entries.children.length!==1||!entries.firstElementChild?.classList.contains('intel-empty'))entries.replaceChildren(n('div','intel-empty','当前分类暂无赛事'));return}
+   const keep=new Set(desired);for(const node of [...entries.children])if(!keep.has(node))node.remove();
+   desired.forEach((node,i)=>{if(entries.children[i]!==node)entries.insertBefore(node,entries.children[i]||null)});
+  }
+  function showList(){selected=null;detailSignature=null;detailView=null;detail.replaceChildren();detail.hidden=true;list.hidden=false;syncList()}
+  function applyTab(){
+   if(!detailView)return;
+   for(const [k,panel] of Object.entries(detailView.panels)){panel.hidden=k!==tab;const b=detailView.buttons[k];b.classList.toggle('selected',k===tab);b.setAttribute('aria-selected',String(k===tab))}
+  }
+  function buildDetail(r){
+   const oldFolds=new Map([...detail.querySelectorAll('.vip-intel-fold')].map(d=>[d.dataset.intelFold,d.open]));
+   const oldScroll=scroll(),oldAnchor=[...detail.querySelectorAll('h3,h4,.vip-intel-item')].find(x=>x.getBoundingClientRect().height>0&&x.getBoundingClientRect().bottom>0);
+   const anchorText=oldAnchor?.textContent,anchorTop=oldAnchor?.getBoundingClientRect().top;
+   const back=n('button','intel-back','‹ 返回赛事列表');back.type='button';back.onclick=()=>{showList();go(listScroll)};
+   const header=n('div','intel-detail-header');compactMatch(header,r.match,fixturePhase(r.match,clock()));
+   const bar=n('div','intel-detail-tabs'),panels={},tabButtons={};
+   for(const [k,title] of [['model','模型研判'],['basic','基本面'],['intel','深度情报']]){
+    const b=n('button','intel-tab',title);b.type='button';b.setAttribute('role','tab');b.onclick=()=>{tab=k;applyTab()};tabButtons[k]=b;bar.append(b);
+    const p=n('div','intel-tab-panel');p.setAttribute('role','tabpanel');panels[k]=p;
+   }
+   bar.setAttribute('role','tablist');
+   const temp=n('div');render(temp,[r],()=>{},{lazy:true});
+   const content=temp.querySelector('.vip-intel-details');content._mountIntel();
+   const sections=[...temp.querySelector('.vip-intel-body').children];
+   for(const sec of sections){
+    const title=sec.firstElementChild?.textContent;
+    if(title==='九十刻度模型研判')panels.model.append(sec);
+    else if(title==='可视化基本面')panels.basic.append(sec);
+    else if(title==='核心情报速览'){if(r.count)panels.intel.append(sec)}
+    else if(title==='完整资料'){
+     const fullBasic=n('section','vip-intel-section');fullBasic.append(n('h3','','完整基本面资料'));
+     const fullIntel=n('section','vip-intel-section');fullIntel.append(n('h3','','完整文字情报'));
+     for(const fold of [...sec.querySelectorAll(':scope > .vip-intel-fold')]){
+      (Object.hasOwn(tables,fold.dataset.intelFold)?fullBasic:fullIntel).append(fold);
+     }
+     if(fullBasic.children.length>1)panels.basic.append(fullBasic);
+     if(fullIntel.children.length>1)panels.intel.append(fullIntel);
+    }
+   }
+   if(!panels.model.children.length)panels.model.append(n('p','intel-empty','暂无已发布模型研判'));
+   if(!panels.basic.children.length)panels.basic.append(n('p','intel-empty','基本面资料待补充'));
+   if(!panels.intel.children.length)panels.intel.append(n('p','intel-empty','本场尚无已收录文字情报，可查看基本面与模型研判。'));
+   detail.replaceChildren(back,header,bar,...Object.values(panels));
+   detailView={panels,buttons:tabButtons};applyTab();
+   for(const d of detail.querySelectorAll('.vip-intel-fold'))if(oldFolds.get(d.dataset.intelFold)){d._mountIntel?.();d.open=true}
+   if(anchorText){const next=[...detail.querySelectorAll('h3,h4,.vip-intel-item')].find(x=>x.textContent===anchorText&&x.getBoundingClientRect().height>0);if(next)go(scroll()+next.getBoundingClientRect().top-anchorTop);else go(oldScroll)}
+  }
+  function open(id){
+   const r=rows.find(x=>String(x.match.source_id)===String(id));if(!r)return;
+   if(selected===null)listScroll=scroll();
+   selected=String(id);tab='model';list.hidden=true;detail.hidden=false;buildDetail(r);detailSignature=signature(r);go(0);
+  }
+  function update(nextRows){
+   rows=nextRows;syncList();
+   if(selected!==null){const r=rows.find(x=>String(x.match.source_id)===selected);if(!r){showList();go(listScroll);return}
+    const key=signature(r);if(key!==detailSignature){buildDetail(r);detailSignature=key}
+   }
+  }
+  function setNotice(message='赛前情报仅供参考。'){notice.textContent=message}
+  return {update,open,setNotice};
+ }
+ return {normalize,read,endpointOk,render,createWorkspace,fixturePhase,coverage,publishedModelSummary,highlights,tone,recentGroups,futureRows,createReadCache,linkedHighlights,linkedDirection};
 };
 if(typeof module!=='undefined'&&module.exports)module.exports=createIntel();else window.engine4VipIntel=createIntel();

@@ -159,3 +159,24 @@ test('lazy fixture and full details mount once on expansion',()=>{
   fold.open=true;fold.events.toggle();assert.ok(all(fold).some(x=>x.textContent==='<b>test</b>'));
  }finally{global.document=original}
 });
+
+test('compact coverage and match phases use verified results and actual kickoff without guessing',()=>{
+ const now=Date.parse('2026-12-09T16:30:00Z');
+ assert.equal(a.fixturePhase(m,now),'upcoming');
+ assert.equal(a.fixturePhase({...m,kickoff:'2026-12-09 20:00'},now),'started');
+ assert.equal(a.fixturePhase({...m,settlement:{ft:'1:0'}},now),'finished');
+ assert.equal(a.fixturePhase({...m,supabase_verified_score:{ft:'0:0'}},now),'finished');
+ assert.deepEqual(a.coverage([{count:3,structured:{comparisons:{strength:{home:60,away:40}}}},{count:0,structured:{comparisons:{},tables:{}}},{count:0}]),{total:3,basic:1,intel:3});
+});
+test('compact workspace keeps original permission gate, snapshot summary, lazy detail and excluded modules',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ const js=fs.readFileSync(path.join(__dirname,'../assets/engine4-vip-intel-v1.js'),'utf8');
+ assert.ok(html.includes('20261213-compact-v4'));
+ assert.ok(html.includes('createWorkspace(root,{fixture:'));
+ assert.ok(html.includes('marginAllowed?marginPrediction(m):[]'));
+ assert.ok(html.includes('vipIntelWorkspace=null'));
+ assert.ok(js.includes("filter='upcoming'"));
+ assert.ok(js.includes("render(temp,[r],()=>{},{lazy:true})"));
+ assert.ok(js.includes("['model','模型研判'],['basic','基本面'],['intel','深度情报']"));
+});

@@ -87,6 +87,9 @@ jobs:
             if curl -fsS --max-time 10 "https://suolunpro.github.io/?verify=$probe" -o /tmp/intel-home &&
                curl -fsS --max-time 10 "https://suolunpro.github.io/assets/engine4-admin-device-v1.js?verify=$probe" -o /tmp/intel-session &&
                curl -fsS --max-time 10 "https://suolunpro.github.io/assets/engine4-lazq-admin-v1.js?verify=$probe" -o /tmp/intel-detail &&
+               curl -fsS --max-time 10 "https://suolunpro.github.io/assets/engine4-vip-intel-v1.js?verify=$probe" -o /tmp/intel-workspace &&
+               grep -Fq '20261213-compact-v4' /tmp/intel-home &&
+               grep -Fq 'function createWorkspace' /tmp/intel-workspace &&
                grep -Fq '20261210-admin-device-v5' /tmp/intel-home &&
                grep -Fq 'ninety-engine4-device-read-v1' /tmp/intel-session &&
                grep -Fq 'async function verifiedToken' /tmp/intel-session &&

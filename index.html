@@ -319,8 +319,28 @@
   .vip-intel-injury{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:7px 0;border-bottom:1px solid #e5e7eb;font-size:12px}.vip-intel-injury>span:last-of-type{color:#8f2935}.vip-intel-fold{border-top:1px solid #e5e7eb;padding:9px 0}.vip-intel-fold>summary{cursor:pointer;font-size:13px;font-weight:600}.vip-intel-fold-body{padding-top:6px}.vip-intel-table{table-layout:fixed}.vip-intel-table th,.vip-intel-table td{white-space:normal;overflow-wrap:anywhere;padding:6px 3px}.vip-intel-section .vip-intel-section{margin:8px 0}
   .vip-intel-model-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.vip-intel-model-row{display:flex;flex-direction:column;gap:5px;padding:9px;background:#f6f8fa;border-radius:8px;min-width:0;overflow-wrap:anywhere}.vip-intel-model-row strong{font-size:14px;color:#25364c}.vip-intel-model-row small{line-height:1.5}
   @media(max-width:420px){.vip-intel-model-grid{grid-template-columns:1fr}.vip-intel-charts{grid-template-columns:1fr}.vip-intel-table{font-size:11px}.vip-intel-form-cell{font-size:10px}}
+
+  /* White compact intelligence workspace; scoped to this module. */
+  .main.intel-workspace-active .toolbar,.main.intel-workspace-active .v4-model-notice{display:none}
+  #matches .intel-work-list,#matches .intel-detail-view{min-width:0;max-width:100%}
+  #matches [hidden]{display:none!important}
+  .intel-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#fff;border:1px solid #e6e9ee;border-radius:12px;padding:12px 5px;margin-bottom:10px}
+  .intel-overview-cell{text-align:center;display:flex;flex-direction:column;gap:4px;border-right:1px solid #eef0f3;min-width:0}.intel-overview-cell:last-child{border:0}.intel-overview-cell strong{font-size:23px;color:#202b3b;line-height:1.15}.intel-overview-cell span{font-size:11px;color:#6b7280}
+  .intel-filter,.intel-detail-tabs{display:flex;gap:0;background:#fff;border-bottom:1px solid #e5e7eb;margin-bottom:8px;min-width:0}
+  .intel-filter-button,.intel-tab{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;border:0;border-bottom:2px solid transparent;background:transparent;color:#657181;padding:11px 3px;font-size:12px;cursor:pointer;font-weight:600}
+  .intel-filter-button.selected,.intel-tab.selected{color:#b9232e;border-bottom-color:#d62435}.intel-filter-count{font-size:10px;color:inherit}
+  .intel-entries{display:flex;flex-direction:column;gap:7px}.intel-list-row{display:block;width:100%;text-align:left;border:1px solid #e5e8ed;background:#fff;border-radius:10px;padding:10px 11px;cursor:pointer;color:#202b3b;min-width:0}
+  .intel-match-meta,.intel-row-bottom{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#697586;font-size:11px;line-height:1.4}
+  .intel-team-pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin:9px 0}
+  .intel-team-pair .team{display:flex;align-items:center;gap:6px;min-width:0;justify-content:flex-start}.intel-team-pair .team:last-child{justify-content:flex-end;text-align:right}
+  .intel-team-pair .team:last-child .team-name{order:-1}.intel-team-pair .team img,.intel-team-pair .crest{width:25px!important;height:25px!important;flex:0 0 25px;object-fit:contain}.intel-team-pair .team-name{font-size:14px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;font-weight:650;color:#1f2937}
+  .intel-versus{font-size:12px;color:#87909b;white-space:nowrap}.intel-row-tags{display:flex;flex-wrap:wrap;gap:5px 8px;font-size:11px;color:#697586;min-width:0}.intel-available{color:#217647}.intel-open{font-size:12px;font-weight:650;white-space:nowrap;color:#b9232e}
+  .intel-empty{font-size:13px;color:#6b7280;text-align:center;padding:22px 10px;background:#fff;border-radius:8px}.intel-back{background:transparent;border:0;color:#b9232e;font-size:14px;padding:8px 0;font-weight:650;cursor:pointer}
+  .intel-detail-header{background:#fff;border:1px solid #e5e8ed;padding:13px;border-radius:12px;margin:5px 0 10px}.intel-detail-header .intel-team-pair .team-name{font-size:16px}.intel-detail-header .intel-team-pair .team img,.intel-detail-header .intel-team-pair .crest{width:32px!important;height:32px!important;flex-basis:32px}
+  .intel-tab-panel{background:#fff;border:1px solid #e5e8ed;border-radius:10px;padding:12px;min-width:0;overflow-wrap:anywhere}.intel-tab-panel>.vip-intel-section:first-child{border-top:0;margin-top:0;padding-top:0}
+  .intel-disclaimer{font-size:11px;color:#8a919b;text-align:center;margin:7px 0 0}.intel-list-row:focus-visible,.intel-tab:focus-visible,.intel-filter-button:focus-visible,.intel-back:focus-visible{outline:2px solid #b9232e;outline-offset:2px}
 </style>
-  <script src="./assets/engine4-vip-intel-v1.js?v=20261213-fusion-v3"></script>
+  <script src="./assets/engine4-vip-intel-v1.js?v=20261213-compact-v4"></script>
   <script src="./assets/engine4-admin-device-v1.js?v=20261210-admin-device-v5"></script>
   <script src="./assets/engine4-admin-session-v1.js?v=20261210-admin-device-v5"></script>
   <script src="./assets/engine4-lazq-admin-v1.js?v=20261210-admin-device-v5"></script>
@@ -587,12 +607,13 @@
       return response.json();
     }
     let vipIntelRequest=null,vipIntelState=null,vipIntelLastCheck=0;
-    let sharedVipIntel=null,linkedIntelSlots=[],intelFocusId=null;
+    let sharedVipIntel=null,linkedIntelSlots=[],intelFocusId=null,vipIntelWorkspace=null;
     const VIP_INTEL_CHECK_MS=300000;
     function canSeeVipIntel(){return !!vipMember&&parseExpiry(vipMember.expires_at).getTime()>Date.now()}
     function canSeeMargin(){return vipMember?.plan_name==='尊贵月卡VIP'&&parseExpiry(vipMember.expires_at).getTime()>Date.now()}
     function resetVipIntel(){
-      vipIntelRequest?.abort();vipIntelRequest=null;vipIntelState=null;vipIntelLastCheck=0;
+      vipIntelRequest?.abort();vipIntelRequest=null;vipIntelState=null;vipIntelLastCheck=0;vipIntelWorkspace=null;
+      $('matches').closest('.main')?.classList.remove('intel-workspace-active');
     }
     function clearVipIntel(){
       resetVipIntel();sharedVipIntel?.clear();linkedIntelSlots=[];intelFocusId=null;
@@ -611,11 +632,7 @@
     }
     function focusVipIntel(){
       if(!intelFocusId)return;
-      const id=intelFocusId;intelFocusId=null;
-      const card=[...$('matches').querySelectorAll('.vip-intel-card')].find(c=>c.dataset.intelKey===id);
-      if(!card)return;
-      const detail=card.querySelector('details');if(detail){detail._mountIntel?.();detail.open=true;}
-      card.scrollIntoView({block:'start',behavior:'auto'});
+      const id=intelFocusId;intelFocusId=null;vipIntelWorkspace?.open(id);
     }
     function showLinkedIntel(data){
       const rows=window.engine4VipIntel.normalize(data,[...report.matches,...(report.previewMatches||[])],report.sale_day);
@@ -671,49 +688,9 @@
       return JSON.stringify([m.source_id,m.match_no,m.home,m.away,m.league,m.kickoff,m.collection_status,m.fotmob_home_team_id,m.fotmob_away_team_id,m.settlement,m.supabase_verified_score,r.intel,r.structured,r.count,r.captured_at,r.modelSummary]);
     }
     function updateVipIntelCards(root,rows){
-      const signatures=rows.map(vipIntelRowSignature),key=JSON.stringify(signatures);
-      if(vipIntelState?.key===key)return false;
-      const existing=new Map([...root.querySelectorAll('.vip-intel-card')].map(card=>[card.dataset.intelKey,card]));
-      const scrollY=window.scrollY,scrollX=window.scrollX;
-      const anchor=[...existing.values()].find(card=>card.getBoundingClientRect().bottom>0);
-      const anchorKey=anchor?.dataset.intelKey,anchorTop=anchor?.getBoundingClientRect().top;
-      const selector='summary,h3,h4,.vip-intel-item,.vip-intel-scroll';
-      const anchorParts=anchor?[...anchor.querySelectorAll(selector)]:[];
-      const part=anchorParts.find(node=>node.getBoundingClientRect().bottom>0&&node.getBoundingClientRect().height>0);
-      const partIndex=anchorParts.indexOf(part),partTop=part?.getBoundingClientRect().top,partText=part?.textContent;
-      const temp=document.createElement('div');
-      const changed=rows.filter((r,i)=>existing.get(String(r.match.source_id))?.dataset.intelSignature!==signatures[i]);
-      if(changed.length||!rows.length)window.engine4VipIntel.render(temp,changed,(container,match)=>fixture(container,match),{lazy:true});
-      const fresh=new Map([...temp.querySelectorAll('.vip-intel-card')].map((card,i)=>[String(changed[i].match.source_id),card]));
-      const desired=rows.map((r,i)=>{
-        const id=String(r.match.source_id),old=existing.get(id),card=fresh.get(id);
-        if(!card)return old;
-        card.dataset.intelKey=id;card.dataset.intelSignature=signatures[i];
-        if(old){
-          const detail=card.querySelector('details');
-          if(old.querySelector('details').open){detail._mountIntel?.();detail.open=true;}
-          const openFolds=new Map([...old.querySelectorAll('.vip-intel-fold')].map(d=>[d.dataset.intelFold,d.open]));
-          card.querySelectorAll('.vip-intel-fold').forEach(d=>{if(openFolds.get(d.dataset.intelFold)===true){d._mountIntel?.();d.open=true;}});
-          const before=[...old.querySelectorAll('.vip-intel-scroll')];
-          [...card.querySelectorAll('.vip-intel-scroll')].forEach((node,j)=>{node.dataset.restoreScroll=String(before[j]?.scrollLeft||0)});
-        }
-        return card;
-      });
-      desired.push(...[...temp.children].filter(node=>!node.classList.contains('vip-intel-card')));
-      // Keep unchanged cards mounted instead of replacing the entire list.
-      const keep=new Set(desired);
-      [...root.children].forEach(node=>{if(!keep.has(node))node.remove()});
-      desired.forEach((node,i)=>{if(root.children[i]!==node)root.insertBefore(node,root.children[i]||null)});
-      root.querySelectorAll('[data-restore-scroll]').forEach(node=>{node.scrollLeft=Number(node.dataset.restoreScroll);delete node.dataset.restoreScroll});
-      if(anchorKey){
-        const next=desired.find(node=>node.dataset.intelKey===anchorKey);
-        if(next){
-          const parts=[...next.querySelectorAll(selector)];
-          const nextPart=part&&(parts[partIndex]?.textContent===partText?parts[partIndex]:parts.find(node=>node.textContent===partText));
-          const delta=nextPart?nextPart.getBoundingClientRect().top-partTop:next.getBoundingClientRect().top-anchorTop;
-          if(Math.abs(delta)>1)window.scrollTo({left:scrollX,top:window.scrollY+delta,behavior:'instant'});
-        }else window.scrollTo({left:scrollX,top:scrollY,behavior:'instant'});
-      }
+      const key=JSON.stringify(rows.map(vipIntelRowSignature));
+      vipIntelWorkspace??=window.engine4VipIntel.createWorkspace(root,{fixture:(container,match)=>fixture(container,match),signature:vipIntelRowSignature});
+      vipIntelWorkspace.update(rows);
       return key;
     }
     async function renderVipIntel({force=false}={}){
@@ -722,6 +699,7 @@
       const marginAllowed=canSeeMargin(),fingerprint=reportFingerprint;
       const same=vipIntelState?.day===day&&vipIntelState?.memberCode===memberCode&&vipIntelState?.marginAllowed===marginAllowed;
       if(!same&&vipIntelState)resetVipIntel();
+      root.closest('.main')?.classList.add('intel-workspace-active');
       if(vipIntelRequest&&!force&&vipIntelRequest.day===day&&vipIntelRequest.memberCode===memberCode)return;
       if(same&&!force&&vipIntelState.fingerprint===fingerprint&&Date.now()-vipIntelLastCheck<VIP_INTEL_CHECK_MS)return;
       vipIntelRequest?.abort();const ctrl=new AbortController();ctrl.day=day;ctrl.memberCode=memberCode;vipIntelRequest=ctrl;vipIntelLastCheck=Date.now();
@@ -740,15 +718,15 @@
         for(const row of rows){const m=row.match;row.modelSummary=window.engine4VipIntel.publishedModelSummary(m,{marginAllowed,marginPicks:marginAllowed?marginPrediction(m):[],coldPublished:isPublishedColdWarning(m)})}
         const key=updateVipIntelCards(root,rows);
         vipIntelState={day,memberCode,marginAllowed,fingerprint,key:key===false?vipIntelState.key:key};
-        focusVipIntel();
+        vipIntelWorkspace?.setNotice();focusVipIntel();
         $('pool-count').textContent=rows.length+'场 · '+rows.reduce((s,r)=>s+r.count,0)+'条情报';
         $('fixture-explanation').textContent='赛前情报仅供参考。';
       }catch(error){
         if(current()){
           const disabled=error.message==='MODULE_DISABLED';
           if(disabled||!same){
-            vipIntelState=null;root.replaceChildren(el('div','error',disabled?'赛前深度情报尚未开放，待商业展示授权确认。':error.message==='RATE_LIMITED'?'访问较频繁，请稍后重试。':'情报暂不可用，请刷新重试'));
-          }else if(force)$('fixture-explanation').textContent='更新暂未成功，已保留当前情报；可稍后手动刷新。';
+            vipIntelState=null;vipIntelWorkspace=null;root.replaceChildren(el('div','error',disabled?'赛前深度情报尚未开放，待商业展示授权确认。':error.message==='RATE_LIMITED'?'访问较频繁，请稍后重试。':'情报暂不可用，请刷新重试'));
+          }else if(force){$('fixture-explanation').textContent='更新暂未成功，已保留当前情报；可稍后手动刷新。';vipIntelWorkspace?.setNotice('更新暂未成功，已保留当前情报；可稍后手动刷新。')}
         }
       }finally{if(vipIntelRequest===ctrl)vipIntelRequest=null}
     }
@@ -1807,7 +1785,7 @@
       const panel=$('rolling-hit-rate');
       const row=rollingSummary?.as_of===saleDateFormat.format(new Date())?rollingSummary.modules?.[active]:null;
       const valid=Number.isSafeInteger(row?.total)&&row.total>0&&Number.isSafeInteger(row.hit)&&row.hit>=0&&row.hit<=row.total;
-      panel.hidden=!isLatestDashboardDay()||!valid||active==='冷门预警'||(active==='分差研判'&&!canSeeMargin());
+      panel.hidden=!isLatestDashboardDay()||!valid||active==='赛前深度情报'||active==='冷门预警'||(active==='分差研判'&&!canSeeMargin());
       if(panel.hidden)return;
       const pct=hit=>(100*hit/row.total).toFixed(2)+'%';
       $('rolling-hit-value').textContent=pct(row.hit);
