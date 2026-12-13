@@ -249,7 +249,12 @@ test('customer match detail removes repetitive placeholders without hiding real 
   const root=node('root'),r={match:m,count:0,intel:[],sixFactors:[]};
   const app=a.createWorkspace(root,{fixture(){},signature:x=>JSON.stringify(x),clock:()=>Date.parse('2026-12-09T08:00:00Z'),scroll:()=>0,go(){}});
   const current=()=>root.querySelector('.intel-detail-unified');
-  app.update([r]);app.open(m.source_id);
+  app.update([r]);
+  const timing=root.querySelector('.intel-work-list').firstElementChild;
+  assert.ok(timing.classList.contains('intel-pregame-notice'));
+  assert.equal(timing.firstElementChild.textContent,'赛前说明');
+  assert.equal(timing.children[1].textContent,'比赛日 12:00（北京时间）起，赛前量化信息分批更新，赛后冻结存档。');
+  app.open(m.source_id);
   assert.equal(current().children.length,1);
   assert.equal(current().firstElementChild.textContent,'赛前分析待更新');
   app.update([{...r,count:1,intel:[item],structured:{comparisons:{strength:{home:62,away:50,scale_max:100}}}}]);
