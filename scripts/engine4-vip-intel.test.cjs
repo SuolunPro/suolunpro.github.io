@@ -172,11 +172,39 @@ test('compact workspace keeps original permission gate, snapshot summary, lazy d
  const fs=require('node:fs'),path=require('node:path');
  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
  const js=fs.readFileSync(path.join(__dirname,'../assets/engine4-vip-intel-v1.js'),'utf8');
- assert.ok(html.includes('20261213-compact-v4'));
+ assert.ok(html.includes('20261213-unified-v5'));
  assert.ok(html.includes('createWorkspace(root,{fixture:'));
  assert.ok(html.includes('marginAllowed?marginPrediction(m):[]'));
  assert.ok(html.includes('vipIntelWorkspace=null'));
  assert.ok(js.includes("filter='upcoming'"));
  assert.ok(js.includes("render(temp,[r],()=>{},{lazy:true})"));
- assert.ok(js.includes("['model','模型研判'],['basic','基本面'],['intel','深度情报']"));
+ assert.ok(js.includes('renderSixFactors(page,r)'));
+ assert.ok(js.includes('detail.replaceChildren(back,header,page)'));
+ assert.ok(!js.includes('function applyTab()'));
+});
+
+test('server six-factor summaries are strictly whitelisted and not fabricated',()=>{
+ const h={name:'交锋',kind:'distribution',label:'近5次正式交锋赛果分布',values:[40,20,40],note:'2胜1平2负',private_formula:'never display'};
+ assert.deepEqual(a.normalizeFactors([h,{name:'机构',kind:'qualitative',note:'no'}]),[{name:h.name,kind:h.kind,label:h.label,values:h.values,note:h.note}]);
+ for(const values of [[40,20,39],[-1,51,50],[40.2,20,39.8],[40,20,40,0],['40',20,40]])assert.deepEqual(a.normalizeFactors([{...h,values}]),[]);
+ assert.deepEqual(a.normalizeFactors([h,h]),[]);
+ assert.deepEqual(a.normalizeFactors([{name:'阵容',kind:'qualitative',note:'含疑似伤病',values:[50,0,50]}]),[{name:'阵容',kind:'qualitative',note:'含疑似伤病'}]);
+ const normalized=a.normalize({...d,matches:[{...f,six_factors:[h]}]},[m],day);
+ assert.equal(normalized[0].sixFactors.length,1);
+ const mismatch=a.normalize({...d,matches:[{...f,six_factors:[h]}]},[m],day)[0];
+ assert.equal(mismatch.sixFactors[0].values.reduce((a,b)=>a+b,0),100);
+});
+test('six-factor display renders six rows and leaves missing data unquantified',()=>{
+ const original=global.document;
+ const node=tag=>({tag,children:[],style:{},dataset:{},textContent:'',append(...xs){this.children.push(...xs)}});
+ global.document={createElement:node};
+ try{
+  const root=node('root');
+  a.renderSixFactors(root,{sixFactors:[{name:'人气',kind:'distribution',label:'必发成交比例',values:[23,21,56],note:'人气不等于赛果概率。'}]});
+  const all=x=>[x,...x.children.flatMap(all)];
+  assert.equal(all(root).filter(x=>x.className==='intel-six-row').length,6);
+  assert.equal(all(root).filter(x=>x.className==='intel-six-bar').length,1);
+  assert.ok(all(root).some(x=>x.textContent==='56%'));
+  assert.equal(all(root).filter(x=>x.textContent==='暂无可核验资料，暂不量化。').length,5);
+ }finally{global.document=original}
 });
