@@ -220,7 +220,7 @@ const createIntel=function createIntel(){
   const frag=document.createDocumentFragment();
   for(const r of rows){
    const card=n('article','card vip-intel-card'),detail=n('details','vip-intel-details'),summary=n('summary','vip-intel-summary'),body=n('div','vip-intel-body');
-   fixture(summary,r.match);summary.append(n('small','vip-intel-meta',[r.count?r.count+'条情报':'暂无文字情报',r.structured?'基本面已收录':'基本面待补充'].join(' · ')));
+   fixture(summary,r.match);summary.append(n('small','vip-intel-meta',r.count?r.count+'条情报':'暂无文字情报'),n('small','vip-intel-meta',' · '+(r.structured?'基本面已收录':'基本面待补充')));
    lazyMount(detail,()=>{
    if(Array.isArray(r.modelSummary)&&r.modelSummary.length){
     const model=section(body,'九十刻度模型研判'),grid=n('div','vip-intel-model-grid');
