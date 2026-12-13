@@ -308,3 +308,25 @@ test('verified full-time result settles full-time markets while halftime is pend
  assert.equal(calculate(fixture,{...row,ht:'3:0'},day),null);
  assert.equal(calculate({...fixture,fotmob_match_id:123},{...row,ht:null},day),null);
 });
+
+
+test('reviewed December 12 settlements require exact frozen fixture identities',()=>{
+ const day='2026-12-12';
+ const cases=[
+  [{match_no:'009',source_id:'sale-board:2026-12-12:009',home:'帕德博恩',away:'埃沃斯堡',kickoff:'2026-12-12 22:30'},
+   {match_no:'009',fotmob_match_id:5881257,ft:'1:4',ht:'0:2',source:'manual_crosscheck: Bundesliga / Sky Sport / Dongqiudi',independent_verified:true}],
+  [{match_no:'020',source_id:'503120977',home:'新英格兰',away:'夏洛特FC',kickoff:'2026-12-13 07:30'},
+   {match_no:'020',fotmob_match_id:6835107,ft:'2:0',ht:'2:0',source:'manual_crosscheck: Guardian / AS / Sky Sports',independent_verified:true}]
+ ];
+ for(const [fixture,verified] of cases){
+  const no=fixture.match_no;
+  assert.equal(validateResults(day,[fixture],[verified]).size,0);
+  for(const key of ['source_id','home','away','kickoff']){
+   assert.ok(validateResults(day,[{...fixture,[key]:'wrong'}],[verified]).has(no));
+  }
+  assert.ok(validateResults('2026-12-13',[fixture],[verified]).has(no));
+  assert.ok(validateResults(day,[fixture],[{...verified,fotmob_match_id:123}]).has(no));
+  assert.ok(validateResults(day,[{...fixture,fotmob_match_id:123}],[verified]).has(no));
+  assert.ok(validateResults(day,[{...fixture,settlement:{ft:'0:0',ht:'0:0'}}],[verified]).has(no));
+ }
+});

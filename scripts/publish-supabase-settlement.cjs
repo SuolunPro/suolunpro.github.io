@@ -91,6 +91,15 @@ const verifiedFixtureAliases = {
  '2026-11-27:011': {
   source_id:'sale-board:2026-11-27:011',home:'哥伦布',away:'迈阿密国际',
   kickoff:'2026-11-28 09:00',fotmob_match_id:'6580842'
+ },
+ // Manual cross-check: independently verified staging rows, exact frozen identities.
+ '2026-12-12:009': {
+  source_id:'sale-board:2026-12-12:009',home:'帕德博恩',away:'埃沃斯堡',
+  kickoff:'2026-12-12 22:30',fotmob_match_id:'5881257'
+ },
+ '2026-12-12:020': {
+  source_id:'503120977',home:'新英格兰',away:'夏洛特FC',
+  kickoff:'2026-12-13 07:30',fotmob_match_id:'6835107'
  }
 };
 function verifiedFotmobId(day, match) {
