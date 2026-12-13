@@ -394,7 +394,7 @@ const createIntel=function createIntel(){
     if(details.children.length)material.append(details);
     material.append(...fullFolds);
    }
-   if(!page.children.length)page.append(n('p','intel-empty','本场暂无可展示的赛前分析。'));
+   if(!page.children.length)page.append(n('p','intel-empty',fixturePhase(r.match,clock())==='upcoming'?'赛前分析待更新':'本场暂无赛前分析记录。'));
    detail.replaceChildren(back,header,page);
    for(const d of detail.querySelectorAll('.vip-intel-fold'))if(oldFolds.get(d.dataset.intelFold)){d._mountIntel?.();d.open=true}
    if(anchorText){const next=[...detail.querySelectorAll('h3,h4,.vip-intel-item')].find(x=>x.textContent===anchorText&&x.getBoundingClientRect().height>0);if(next)go(scroll()+next.getBoundingClientRect().top-anchorTop);else go(oldScroll)}

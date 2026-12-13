@@ -251,7 +251,7 @@ test('customer match detail removes repetitive placeholders without hiding real 
   const current=()=>root.querySelector('.intel-detail-unified');
   app.update([r]);app.open(m.source_id);
   assert.equal(current().children.length,1);
-  assert.equal(current().firstElementChild.textContent,'本场暂无可展示的赛前分析。');
+  assert.equal(current().firstElementChild.textContent,'赛前分析待更新');
   app.update([{...r,count:1,intel:[item],structured:{comparisons:{strength:{home:62,away:50,scale_max:100}}}}]);
   const texts=current().querySelectorAll('*').map(x=>x.textContent);
   assert.ok(texts.includes('核心情报提点'));
