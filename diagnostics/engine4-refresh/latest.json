@@ -1,13 +1,6 @@
 {
   "fixture_freshness": {
     "latest": {
-      "006": {
-        "predicted_at": "2026-12-13T12:18:11.774516+00:00",
-        "collection_checked_at": "2026-12-13T12:17:49.970220+00:00",
-        "early_sale_preview": false,
-        "fresh_for_slot": false,
-        "preview_promotion_pending": false
-      },
       "007": {
         "predicted_at": "2026-12-13T12:18:15.131042+00:00",
         "collection_checked_at": "2026-12-13T12:18:11.789290+00:00",
@@ -108,13 +101,6 @@
       }
     },
     "sales/2026-12-13": {
-      "006": {
-        "predicted_at": "2026-12-13T12:18:11.774516+00:00",
-        "collection_checked_at": "2026-12-13T12:17:49.970220+00:00",
-        "early_sale_preview": false,
-        "fresh_for_slot": false,
-        "preview_promotion_pending": false
-      },
       "007": {
         "predicted_at": "2026-12-13T12:18:15.131042+00:00",
         "collection_checked_at": "2026-12-13T12:18:11.789290+00:00",
@@ -215,17 +201,10 @@
       }
     }
   },
-  "run_id": "49111171051",
-  "checked_at": "2026-12-13T20:45:22.413060+08:00",
+  "run_id": "49112620407",
+  "checked_at": "2026-12-13T21:00:24.833150+08:00",
   "slot": "2026-12-13T20:42:00+08:00",
   "verified_live": {
-    "503013792": [
-      "006",
-      "马竞",
-      "巴伦西亚",
-      "2026-12-13 21:00",
-      "2026-12-13T21:00:00+08:00"
-    ],
     "502996235": [
       "007",
       "格罗宁根",
@@ -329,7 +308,6 @@
   "probe_checkpoint": null,
   "missing_forecasts": {
     "latest": [
-      "006",
       "007",
       "008",
       "009",
@@ -346,7 +324,6 @@
       "020"
     ],
     "sales/2026-12-13": [
-      "006",
       "007",
       "008",
       "009",
@@ -391,9 +368,14 @@
         "020"
       ],
       "mirror_open": [],
+      "rejections": [
+        {
+          "number": "006",
+          "reason": "SALE_BOARD_CLOSED"
+        }
+      ],
       "board_available": true,
       "board_open": [
-        "006",
         "007",
         "008",
         "009",
@@ -1280,6 +1262,15 @@
       "accepted": true,
       "source_event": "external_tick",
       "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/49111253267"
+    },
+    {
+      "kind": "betfair",
+      "slot": "2026-12-13T20:42:00+08:00",
+      "checked_at": "2026-12-13T21:00:24.833150+08:00",
+      "run_id": "49112620407",
+      "accepted": null,
+      "source_event": "external_tick",
+      "requested": "2026-12-13:013"
     }
   ],
   "cycles": {
@@ -4865,7 +4856,15 @@
       }
     }
   },
-  "decision": "dispatched",
+  "decision": "held",
   "blocked_code_test_run": null,
-  "dispatch_receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/49111253267"
+  "betfair_repair": {
+    "kind": "betfair",
+    "slot": "2026-12-13T20:42:00+08:00",
+    "checked_at": "2026-12-13T21:00:24.833150+08:00",
+    "run_id": "49112620407",
+    "accepted": null,
+    "source_event": "external_tick",
+    "requested": "2026-12-13:013"
+  }
 }
