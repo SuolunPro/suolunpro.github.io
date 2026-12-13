@@ -221,8 +221,6 @@ const createIntel=function createIntel(){
    detail.append(summary,body);card.append(detail);frag.append(card);
   }
   if(!rows.length)frag.append(n('div','empty','所选销售日期暂无赛事'));
-  const sources=[...new Set(rows.flatMap(r=>r.intel.map(x=>x.source)).filter(str))];
-  if(sources.length)frag.append(n('footer','vip-intel-meta','资料提供：'+sources.join('、')));
   root.replaceChildren(frag);
  }
  return {normalize,read,endpointOk,render,highlights,tone,recentGroups,futureRows,createReadCache,linkedHighlights,linkedDirection};

@@ -5,7 +5,7 @@ test('no credentials, no-store and disabled/rate-limit errors',async()=>{for(con
 
 test('source attribution and optional structured content preserved without fabrication',()=>{const plain=a.normalize(d,[m],day)[0];assert.equal(plain.intel[0].source,'拉澳');assert.equal(plain.structured,undefined);const structured={comparisons:{strength:{home:60,away:50,scale_max:100}}};const out=a.normalize({...d,matches:[{...f,structured}]},[m],day)[0];assert.deepEqual(out.structured,structured);});
 
-test('compact attribution and original text render safely without displaying capture time',()=>{
+test('original text renders safely without visible provider label or capture time',()=>{
  const original=global.document;
  const node=tag=>({tag,children:[],style:{},textContent:'',append(...xs){this.children.push(...xs)},replaceChildren(...xs){this.children=xs}});
  global.document={createElement:node,createDocumentFragment:()=>node('fragment')};
@@ -22,11 +22,11 @@ test('compact attribution and original text render safely without displaying cap
   assert.ok(texts.includes('1条情报'));
   assert.ok(!texts.some(s=>s.startsWith('来源：')));
   assert.ok(!texts.includes('来源：拉澳'));
-  assert.equal(texts.filter(s=>s==='资料提供：拉澳').length,1);
-  assert.ok(all.some(x=>x.tag==='footer'&&x.textContent==='资料提供：拉澳'));
+  assert.equal(texts.filter(s=>s.startsWith('资料提供：')).length,0);
+  assert.ok(!all.some(x=>x.tag==='footer'));
   const multiple=node('root');a.render(multiple,[rows[0],rows[0]],()=>{});
   assert.equal(flatten(multiple).filter(x=>x.textContent.startsWith('来源：')).length,0);
-  assert.equal(flatten(multiple).filter(x=>x.textContent==='资料提供：拉澳').length,1);
+  assert.equal(flatten(multiple).filter(x=>x.textContent.startsWith('资料提供：')).length,0);
   const empty=node('root');a.render(empty,[],()=>{});
   assert.ok(!flatten(empty).some(x=>x.tag==='footer'));
   assert.ok(!texts.some(s=>/采集时间|2026\/12\/10|00:00|北京时间/.test(s)));
