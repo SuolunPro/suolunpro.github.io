@@ -1891,7 +1891,7 @@
         const summary=el('div','intel-summary','历史评测 · '+n+' 场抓到 '+h+' 场 7+');
         summary.append(el('div','v4-note','命中率 '+(100*h/n).toFixed(1)+'% ｜ 同期评测全池 7+ 出现率 '+
           (100*archive.pool.seven_plus/archive.pool.total).toFixed(1)+'%（'+archive.pool.seven_plus+'/'+archive.pool.total+'）'));
-        summary.append(el('div','v4-note','11.06–12.13 归档评测，已剔除历史完赛 xG 样本；不计入上线后战绩。'));
+        summary.append(el('div','v4-note','11.06–12.13 历史评测，不计入上线后战绩。'));
         cards.append(summary);
       }else cards.append(el('div','error','历史评测暂不可用，请刷新重试。'));
       if(!rows.length)cards.append(el('div','empty','所选日期暂无 7+ 重点预警'));
