@@ -320,7 +320,7 @@ const createIntel=function createIntel(){
   for(const [k,title] of [['total','赛事总数'],['basic','基本面收录'],['intel','文字情报']]){const cell=n('div','intel-overview-cell'),v=n('strong','','0');metricValues[k]=v;cell.append(v,n('span','',title));overview.append(cell)}
   for(const [k,title] of Object.entries(phaseNames)){const b=n('button','intel-filter-button');b.type='button';const number=n('span','intel-filter-count');counts[k]=number;b.append(n('span','',title),number);b.onclick=()=>{filter=k;showList();go(0)};buttons[k]=b;filters.append(b)}
   const pregameNotice=n('aside','intel-pregame-notice');
-  pregameNotice.append(n('strong','','赛前说明'),n('p','','比赛日 12:00（北京时间）起，赛前量化信息分批更新，赛后冻结存档。'));
+  pregameNotice.append(n('strong','','赛前说明'),n('p','','比赛日 12:00（北京时间）起，赛前情报分批更新，赛后冻结存档。'));
   list.append(pregameNotice,overview,filters,entries);root.replaceChildren(list,detail,notice);detail.hidden=true;
   const cards=new Map();
   function compactMatch(parent,match,phase){

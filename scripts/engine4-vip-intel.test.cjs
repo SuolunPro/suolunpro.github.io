@@ -257,7 +257,7 @@ test('customer match detail removes repetitive placeholders without hiding real 
   const timing=root.querySelector('.intel-work-list').firstElementChild;
   assert.ok(timing.classList.contains('intel-pregame-notice'));
   assert.equal(timing.firstElementChild.textContent,'赛前说明');
-  assert.equal(timing.children[1].textContent,'比赛日 12:00（北京时间）起，赛前量化信息分批更新，赛后冻结存档。');
+  assert.equal(timing.children[1].textContent,'比赛日 12:00（北京时间）起，赛前情报分批更新，赛后冻结存档。');
   app.open(m.source_id);
   assert.equal(current().children.length,1);
   assert.equal(current().firstElementChild.textContent,'赛前分析待更新');
