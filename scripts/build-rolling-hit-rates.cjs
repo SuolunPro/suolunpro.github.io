@@ -64,7 +64,7 @@ function build(asOf) {
   const latest = read(path.join(archive,'latest.json'));
   const corrected = optional(path.join(archive,'rolling-hit-rates-frozen.json')) ?? {};
   const totals = Object.fromEntries(
-    [...Object.keys(ranks),'分差研判','大小球研判','绿色场次','高赔挑战'].map(name=>[name,{hit:0,total:0}])
+    [...Object.keys(ranks),'分差研判','大小球研判','绿色场次','高赔挑战','反热门双选'].map(name=>[name,{hit:0,total:0}])
   );
   totals['高赔挑战'].high_hit=0;
   const seen = new Set();
@@ -103,6 +103,11 @@ function build(asOf) {
       const verifiedFrozen=corrected[key];
       const frozen=verifiedFrozen?.source_id===String(m.source_id) ? verifiedFrozen : null;
       for(const [name,count] of Object.entries(ranks)) record(name,rankedHit(m,name,count,ft,frozen?.ranks?.[name]));
+      const anti=m.anti_favorite_double;
+      if(anti?.version===1&&time(anti.locked_at)<ko&&time(anti.predicted_at)<=time(anti.locked_at)&&
+         Array.isArray(anti.picks)&&anti.picks.length===2&&anti.picks[0]==='平'&&['胜','负'].includes(anti.picks[1])){
+        record('反热门双选',anti.picks.includes(outcome(ft[0]-ft[1])));
+      }
 
       const pre=withoutResult(m,manual);
       const green=frozen && Object.hasOwn(frozen,'green') ? frozen.green : rules.visibleGreenPrediction(pre);

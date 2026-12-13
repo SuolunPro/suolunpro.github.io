@@ -12,6 +12,7 @@ from pathlib import Path
 import sync_engine4
 import cold_warning_dynamic as dynamic
 import cold_warning_e as group_e
+import anti_favorite_double
 
 BJT = timezone(timedelta(hours=8))
 FROZEN_FIELDS = ("prediction", "predicted_at", "single_pick", "bifa",
@@ -684,6 +685,7 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     if repair and set(fresh) - set(repair):
         raise ValueError("Forecast changed outside the targeted repair")
     verified = [n for n, row in latest.items() if (row.get("bifa") or {}).get("prematch_verified") is True and "必发" not in (row.get("module_retention") or {})]
+    anti_favorite_double.lock_picks(docs, previous, set(expected), now, locked)
     for name, doc in docs.items():
         sync_engine4.reconcile_metrics(doc)
         (site / name).write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
