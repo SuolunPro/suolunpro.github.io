@@ -194,17 +194,69 @@ test('server six-factor summaries are strictly whitelisted and not fabricated',(
  const mismatch=a.normalize({...d,matches:[{...f,six_factors:[h]}]},[m],day)[0];
  assert.equal(mismatch.sixFactors[0].values.reduce((a,b)=>a+b,0),100);
 });
-test('six-factor display renders six rows and leaves missing data unquantified',()=>{
+test('customer view shows only supported factors and omits empty factor sections',()=>{
  const original=global.document;
  const node=tag=>({tag,children:[],style:{},dataset:{},textContent:'',append(...xs){this.children.push(...xs)}});
  global.document={createElement:node};
  try{
   const root=node('root');
-  a.renderSixFactors(root,{sixFactors:[{name:'人气',kind:'distribution',label:'必发成交比例',values:[23,21,56],note:'人气不等于赛果概率。'}]});
+  a.renderSixFactors(root,{sixFactors:[{name:'人气',kind:'distribution',label:'必发成交比例',values:[23,21,56],note:'人气不等于赛果概率。'},{name:'状态',kind:'unavailable',note:'后台缺数'}]});
   const all=x=>[x,...x.children.flatMap(all)];
-  assert.equal(all(root).filter(x=>x.className==='intel-six-row').length,6);
+  assert.equal(all(root).filter(x=>x.className==='intel-six-row').length,1);
   assert.equal(all(root).filter(x=>x.className==='intel-six-bar').length,1);
   assert.ok(all(root).some(x=>x.textContent==='56%'));
-  assert.equal(all(root).filter(x=>x.textContent==='暂无可核验资料，暂不量化。').length,5);
+  assert.ok(!all(root).some(x=>['状态','后台缺数','证据不足','暂无可核验资料，暂不量化。'].includes(x.textContent)));
+  assert.ok(all(root).some(x=>x.textContent==='赛前要素分析'));
+  const empty=node('root');
+  assert.equal(a.renderSixFactors(empty,{sixFactors:[{name:'状态',kind:'unavailable',note:'后台缺数'}]}),null);
+  assert.equal(empty.children.length,0);
+  const qualitative=node('root');
+  a.renderSixFactors(qualitative,{sixFactors:[{name:'阵容',kind:'qualitative',note:'主力中卫停赛'}]});
+  assert.ok(all(qualitative).some(x=>x.textContent==='主力中卫停赛'));
+  assert.ok(!all(qualitative).some(x=>x.className==='intel-six-legend'||x.className==='intel-six-bar'));
+ }finally{global.document=original}
+});
+
+test('customer match detail removes repetitive placeholders without hiding real analysis',()=>{
+ const original=global.document;
+ const matches=(n,s)=>s.includes('.')?s.split('.').slice(1).every(x=>n.classList.contains(x)):s===n.tag;
+ function node(tag){
+  const n={tag,children:[],className:'',style:{},dataset:{},textContent:'',
+   append(...items){for(const x of items){x.remove();x.parent=this;this.children.push(x)}},
+   remove(){if(this.parent){this.parent.children=this.parent.children.filter(x=>x!==this);this.parent=null}},
+   replaceChildren(...items){for(const x of [...this.children])x.remove();this.append(...items)},
+   insertBefore(x,before){x.remove();x.parent=this;const i=this.children.indexOf(before);this.children.splice(i<0?this.children.length:i,0,x)},
+   get firstElementChild(){return this.children[0]},getBoundingClientRect(){return{height:0,bottom:0}},
+   setAttribute(){},addEventListener(){},
+   querySelectorAll(s){
+    const flat=this.children.flatMap(x=>[x,...x.querySelectorAll('*')]);
+    if(s==='*')return flat;
+    if(s.startsWith(':scope > '))return this.children.filter(x=>matches(x,s.slice(9)));
+    return flat.filter(x=>s.split(',').some(p=>{
+     const parts=p.trim().split(/\s+/);
+     if(!matches(x,parts.pop()))return false;
+     let a=x.parent;while(parts.length&&a){if(matches(a,parts[parts.length-1]))parts.pop();a=a.parent}
+     return !parts.length;
+    }));
+   },
+   querySelector(s){return this.querySelectorAll(s)[0]},
+   classList:{contains(c){return n.className.split(' ').includes(c)},toggle(c,on){if(on&&!this.contains(c))n.className+=' '+c;}}
+  };
+  return n;
+ }
+ global.document={createElement:node,createDocumentFragment:()=>node('fragment')};
+ try{
+  const root=node('root'),r={match:m,count:0,intel:[],sixFactors:[]};
+  const app=a.createWorkspace(root,{fixture(){},signature:x=>JSON.stringify(x),clock:()=>Date.parse('2026-12-09T08:00:00Z'),scroll:()=>0,go(){}});
+  const current=()=>root.querySelector('.intel-detail-unified');
+  app.update([r]);app.open(m.source_id);
+  assert.equal(current().children.length,1);
+  assert.equal(current().firstElementChild.textContent,'本场暂无可展示的赛前分析。');
+  app.update([{...r,count:1,intel:[item],structured:{comparisons:{strength:{home:62,away:50,scale_max:100}}}}]);
+  const texts=current().querySelectorAll('*').map(x=>x.textContent);
+  assert.ok(texts.includes('核心情报提点'));
+  assert.ok(texts.includes('基本面实力对比'));
+  assert.ok(texts.includes('详细赛事资料'));
+  assert.ok(!texts.some(s=>s.startsWith('暂无')));
  }finally{global.document=original}
 });

@@ -21,24 +21,25 @@ const createIntel=function createIntel(){
   });
  }
  function renderSixFactors(parent,r){
-  const sec=section(parent,'六要素分析');
-  sec.append(n('p','vip-intel-meta','统计分布、市场占比与模型预测概率含义不同，不可直接相加。'));
-  const legend=n('div','intel-six-legend');
-  for(const [i,t] of ['主队方向','平局方向','客队方向'].entries())legend.append(n('span','intel-six-c'+i,t));
-  sec.append(legend);
-  const data=normalizeFactors(r.sixFactors);
-  for(const name of factorNames){
-   const x=data.find(v=>v.name===name),item=n('div','intel-six-row'),title=n('div','intel-six-title');
-   title.append(n('strong','',name));
-   if(x?.kind==='distribution')title.append(n('small','vip-intel-meta',x.label));
-   else title.append(n('small','vip-intel-meta',x?.kind==='qualitative'?'客观情报':'证据不足'));
+  const data=normalizeFactors(r.sixFactors).filter(x=>x.kind!=='unavailable');
+  if(!data.length)return null;
+  const sec=section(parent,data.length===factorNames.length?'六要素分析':'赛前要素分析');
+  if(data.some(x=>x.kind==='distribution')){
+   const legend=n('div','intel-six-legend');
+   for(const [i,t] of ['主队方向','平局方向','客队方向'].entries())legend.append(n('span','intel-six-c'+i,t));
+   sec.append(legend,n('p','vip-intel-meta','各项比例仅供参考，不代表赛果概率。'));
+  }
+  for(const x of data){
+   const item=n('div','intel-six-row'),title=n('div','intel-six-title');
+   title.append(n('strong','',x.name));
+   if(x.kind==='distribution')title.append(n('small','vip-intel-meta',x.label));
    item.append(title);
-   if(x?.kind==='distribution'){
+   if(x.kind==='distribution'){
     const bar=n('div','intel-six-bar'),labels=n('div','intel-six-values');
     x.values.forEach((v,i)=>{const part=n('span','intel-six-c'+i);part.style.width=v+'%';bar.append(part);labels.append(n('span','intel-six-c'+i,v+'%'))});
     item.append(bar,labels);
    }
-   item.append(n('p','intel-six-note',x?.note||'暂无可核验资料，暂不量化。'));sec.append(item);
+   item.append(n('p','intel-six-note',x.note));sec.append(item);
   }
   return sec;
  }
@@ -372,23 +373,28 @@ const createIntel=function createIntel(){
    const sections=[...temp.querySelector('.vip-intel-body').children];
    const byTitle=title=>sections.find(sec=>sec.firstElementChild?.textContent===title);
    const quick=byTitle('核心情报速览'),base=byTitle('可视化基本面'),model=byTitle('九十刻度模型研判'),full=byTitle('完整资料');
-   if(quick){quick.firstElementChild.textContent='核心情报提点';page.append(quick)}
-   else section(page,'核心情报提点').append(n('p','vip-intel-meta','暂无已收录文字情报。'));
+   if(quick?.querySelector('.vip-intel-highlight')){
+    quick.firstElementChild.textContent='核心情报提点';page.append(quick);
+   }
    const details=n('div','intel-detail-materials');
    if(base){
     const nested=[...base.querySelectorAll(':scope > .vip-intel-section')];
     if(nested.length){
-     const summary=fold(details,'基本面资料速览','basic-preview',box=>{box.append(...nested)},true);
+     fold(details,'基本面资料速览','basic-preview',box=>{box.append(...nested)},true);
      for(const node of nested)node.remove();
     }
-    if(!base.querySelector('.vip-intel-charts')&&!base.querySelector('p'))base.append(n('p','vip-intel-meta','暂无已收录实力对比指标，可展开详细资料。'));
-    base.firstElementChild.textContent='基本面实力对比';page.append(base);
-   }else section(page,'基本面实力对比').append(n('p','vip-intel-meta','基本面资料待补充。'));
+    if(base.querySelector('.vip-intel-charts')){
+     base.firstElementChild.textContent='基本面实力对比';page.append(base);
+    }
+   }
    if(model)page.append(model);
-   else section(page,'九十刻度模型研判').append(n('p','vip-intel-meta','暂无已发布模型研判。'));
-   const material=section(page,'详细赛事资料');material.append(details);
-   if(full)for(const node of [...full.children].slice(1))material.append(node);
-   if(!details.children.length&&!full)material.append(n('p','vip-intel-meta','暂无详细赛事资料。'));
+   const fullFolds=full?[...full.children].filter(node=>node.classList.contains('vip-intel-fold')):[];
+   if(details.children.length||fullFolds.length){
+    const material=section(page,'详细赛事资料');
+    if(details.children.length)material.append(details);
+    material.append(...fullFolds);
+   }
+   if(!page.children.length)page.append(n('p','intel-empty','本场暂无可展示的赛前分析。'));
    detail.replaceChildren(back,header,page);
    for(const d of detail.querySelectorAll('.vip-intel-fold'))if(oldFolds.get(d.dataset.intelFold)){d._mountIntel?.();d.open=true}
    if(anchorText){const next=[...detail.querySelectorAll('h3,h4,.vip-intel-item')].find(x=>x.textContent===anchorText&&x.getBoundingClientRect().height>0);if(next)go(scroll()+next.getBoundingClientRect().top-anchorTop);else go(oldScroll)}
