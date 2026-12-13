@@ -572,7 +572,7 @@
 
     const modules=[
       ['胜平负','胜平负'],['让球','全场让球'],['分差研判','分差研判'],['半全场','半全场'],
-      ['比分','全场比分'],['总进球','泊松进球'],
+      ['比分','全场比分'],['总进球','泊松进球'],['7+进球雷达','7+进球雷达'],
       ['大小球研判','大小球研判'],
       ['冷门预警','冷门预警'],['反热门双选','反热门双选'],['绿色场次','绿色场次'],['高赔挑战','高赔挑战'],['赛前深度情报','赛前深度情报'],['让球单选','让球单选'],['胜平负精选','胜平负精选']
     ];
@@ -742,13 +742,13 @@
     function navigation(){
       const root=$('models');root.replaceChildren();
       const marginAllowed=canSeeMargin();
-      if(active==='反热门双选'&&!canSeeAntiFavorite())active='胜平负';
+      if(['反热门双选','7+进球雷达'].includes(active)&&!canSeeAntiFavorite())active='胜平负';
       if(active==='赛前深度情报'&&!canSeeVipIntel())active='胜平负';
       if(active==='分差研判'&&!marginAllowed)active='胜平负';
       if(Object.hasOwn(customerPickTabs,active)&&!canSeePickTab(active))active='胜平负';
       $('margin-shortcut').hidden=!marginAllowed||active!=='让球';
       for(const [key,name] of modules){
-        if(key==='反热门双选'&&!canSeeAntiFavorite())continue;
+        if(['反热门双选','7+进球雷达'].includes(key)&&!canSeeAntiFavorite())continue;
         if(key==='赛前深度情报'&&!canSeeVipIntel())continue;
         if(key==='分差研判'&&!marginAllowed)continue;
         if(Object.hasOwn(customerPickTabs,key)&&!canSeePickTab(key))continue;
@@ -1825,6 +1825,95 @@
       }
     }
     let radarArchive,radarRequest=0;
+
+    let sevenGoalHistory=null,sevenGoalRequest=null,sevenGoalSequence=0;
+    function sevenGoalCount(ft){
+      const m=typeof ft==='string'?/^(\d+):(\d+)$/.exec(ft):null;
+      return m?Number(m[1])+Number(m[2]):null;
+    }
+    function sevenGoalProbability(value){return typeof value==='number'&&Number.isFinite(value)&&value>=.09&&value<=1;}
+    function sevenGoalDate(value){
+      if(typeof value!=='string')return NaN;
+      const v=value.replace(' ','T');
+      return Date.parse(/(?:Z|[+-]\d\d:\d\d)$/i.test(v)?v:v+'+08:00');
+    }
+    function liveSevenGoal(match){
+      const p=match.seven_goal_radar;
+      const t=sevenGoalDate(p?.locked_at),ko=sevenGoalDate(match.kickoff);
+      if(p?.version!==1||!sevenGoalProbability(p.probability)||!(sevenGoalDate(p.predicted_at)<=t&&t<ko))return null;
+      const s=match.settlement;
+      const ft=match.result_verification?.status==='VERIFIED'&&s?.scope==='90min_regular_ft'&&
+        sevenGoalDate(s.verified_at)>ko&&sevenGoalCount(s.ft)!==null?s.ft:null;
+      return {match,p,ft,ht:ft?s.ht:null,historical:false};
+    }
+    function loadSevenGoalHistory(){
+      if(sevenGoalHistory)return Promise.resolve(sevenGoalHistory);
+      if(!sevenGoalRequest)sevenGoalRequest=getJson(DATA_BASE+'seven-goal-radar-history-v1.json')
+        .then(data=>{
+          if(data?.version!==1||!Array.isArray(data.matches)||!Number.isInteger(data.pool?.total)||
+             data.pool.total<=0||!Number.isInteger(data.pool.seven_plus)||data.pool.seven_plus>data.pool.total||
+             !data.matches.every(p=>sevenGoalProbability(p.probability)&&sevenGoalCount(p.ft)!==null))throw Error('Invalid 7+ archive');
+          return sevenGoalHistory=data;
+        }).finally(()=>{sevenGoalRequest=null;});
+      return sevenGoalRequest;
+    }
+    async function renderSevenGoal(){
+      const source=report,sequence=++sevenGoalSequence,root=$('matches');
+      const current=()=>report===source&&active==='7+进球雷达'&&sequence===sevenGoalSequence&&canSeeAntiFavorite();
+      $('sale-day').textContent='赛事日期 '+label(source.sale_day);
+      $('section-title').textContent='7+进球雷达';
+      $('fixture-explanation').textContent='90 分钟含补时进球合计达到 7 球即命中。仅展示重点预警，供赛前参考。';
+      $('hit-rate-label').textContent='当日上线战绩';
+      $('hit-rate').textContent='—';$('hit-count').textContent='—';$('pending').textContent='—';
+      $('pool-count').textContent='正在读取重点预警';$('prediction-updated').textContent='';
+      renderRollingHitRate();refreshRollingHitRate();
+      root.replaceChildren(el('div','empty','正在读取 7+ 重点预警…'));
+      const archive=await loadSevenGoalHistory().catch(()=>null);
+      if(!current())return;
+      const live=source.sale_day>='2026-12-14'?source.matches.map(liveSevenGoal).filter(Boolean):[];
+      const historical=(archive?.matches||[]).filter(p=>p.sale_day===source.sale_day).map(p=>{
+        const m=source.matches.find(x=>String(x.source_id)===p.source_id&&String(x.match_no)===p.match_no&&
+          x.home===p.home&&x.away===p.away&&x.kickoff===p.kickoff);
+        return {match:m||p,p,ft:p.ft,ht:m?.settlement?.ft===p.ft?m.settlement.ht:null,historical:true};
+      });
+      const rows=[...historical,...live].sort((a,b)=>String(a.match.match_no).localeCompare(String(b.match.match_no)));
+      const settled=rows.filter(r=>sevenGoalCount(r.ft)!==null);
+      const hits=settled.filter(r=>sevenGoalCount(r.ft)>=7).length;
+      $('section-title').textContent='7+进球雷达 · '+rows.length+'场';
+      $('pool-count').textContent=rows.length+' 场重点预警';
+      $('hit-rate-label').textContent=source.sale_day<'2026-12-14'?'当日历史评测命中率':'当日上线命中率';
+      $('hit-rate').textContent=settled.length?(100*hits/settled.length).toFixed(1)+'%':'—';
+      $('hit-count').textContent=settled.length?hits+'/'+settled.length:'—';
+      $('pending').textContent=rows.length-settled.length;
+      const cards=document.createDocumentFragment();
+      if(archive){
+        const n=archive.matches.length,h=archive.matches.filter(p=>sevenGoalCount(p.ft)>=7).length;
+        const summary=el('div','intel-summary','历史评测 · '+n+' 场抓到 '+h+' 场 7+');
+        summary.append(el('div','v4-note','命中率 '+(100*h/n).toFixed(1)+'% ｜ 同期评测全池 7+ 出现率 '+
+          (100*archive.pool.seven_plus/archive.pool.total).toFixed(1)+'%（'+archive.pool.seven_plus+'/'+archive.pool.total+'）'));
+        summary.append(el('div','v4-note','11.06–12.13 归档评测，已剔除历史完赛 xG 样本；不计入上线后战绩。'));
+        cards.append(summary);
+      }else cards.append(el('div','error','历史评测暂不可用，请刷新重试。'));
+      if(!rows.length)cards.append(el('div','empty','所选日期暂无 7+ 重点预警'));
+      for(const r of rows){
+        const card=el('article','card'),goals=sevenGoalCount(r.ft),ok=goals!==null&&goals>=7;
+        fixture(card,{...r.match,settlement:r.ft?{ft:r.ft,ht:r.ht}:null});
+        const analysis=el('div','analysis'),grid=el('div','triplet pair');
+        const risk=el('div','datum'),odds=el('div','datum');
+        const sp=typeof r.p.reference_sp==='number'&&Number.isFinite(r.p.reference_sp)&&r.p.reference_sp>1;
+        risk.append(el('span','','7+重点预警'),el('b','',(100*r.p.probability).toFixed(2)+'%'));
+        odds.append(el('span','','参考 SP'),el('b','',sp?r.p.reference_sp.toFixed(2):'暂无'));
+        grid.append(risk,odds);analysis.append(grid);
+        analysis.append(el('div','v4-verdict'+(goals===null?'':ok?' hit':' miss'),
+          goals===null?'等待赛果核验':(ok?'✓ 7+ 命中':'✕ 7+ 未命中')+' · '+goals+' 球'));
+        analysis.append(el('div','v4-note',r.historical
+          ?(sp?'历史评测 · 参考 SP 为历史截止价，非预警发出时的赔率。':'历史评测 · 暂无已核实的截止 SP。')
+          :'上线战绩 · 预警于 '+stamp(r.p.locked_at)+' 锁定'+(sp?'；参考 SP 为已核验的赛前报价。':'；暂无已核实的 7+ SP。')));
+        card.append(analysis);cards.append(card);
+      }
+      root.replaceChildren(cards);
+    }
+
     async function renderRadar(){
       if(!canSeeAdminModules())return;
       const source=report, day=source.sale_day, seq=++radarRequest, root=$('matches');
@@ -1895,7 +1984,7 @@
       $('rolling-hit-value').textContent=pct(row.hit);
       const counts=row.hit+'/'+row.total+' 场命中';
       const showHigh=active==='高赔挑战'&&Number.isSafeInteger(row.high_hit)&&row.high_hit>=0&&row.high_hit<=row.total;
-      $('rolling-hit-detail').textContent=active==='反热门双选'?'近30日上线评测 · '+counts:showHigh?'双选 '+counts+' · 高赔选项打出率 '+pct(row.high_hit):counts;
+      $('rolling-hit-detail').textContent=active==='7+进球雷达'?'近30日上线战绩 · '+counts:active==='反热门双选'?'近30日上线评测 · '+counts:showHigh?'双选 '+counts+' · 高赔选项打出率 '+pct(row.high_hit):counts;
     }
     function refreshRollingHitRate(force=false){
       if(!isLatestDashboardDay()||rollingRequest)return;
@@ -1916,6 +2005,10 @@
       if(active==='赛前深度情报'&&canSeeVipIntel()){renderVipIntel();return}
       if(active==='赛前深度情报'){clearVipIntel();navigation()}
       resetVipIntel();
+      if(active==='7+进球雷达'){
+        if(canSeeAntiFavorite()){renderSevenGoal();return;}
+        active='胜平负';navigation();
+      }
       if(active==='反热门双选'){
         if(canSeeAntiFavorite()){renderAntiFavorite();return;}
         active='胜平负';navigation();
@@ -2094,7 +2187,7 @@
     let followLatestDay=true,reportFingerprint='',loadSequence=0;
     const dayCache=new Map();
     function reportSignature(data){
-      const changes=JSON.stringify(data.matches?.map(m=>[m.pair_probability_change??null,m.anti_favorite_double?.locked_at??null])??[]);
+      const changes=JSON.stringify(data.matches?.map(m=>[m.pair_probability_change??null,m.anti_favorite_double?.locked_at??null,m.seven_goal_radar?.locked_at??null])??[]);
       return String(data.sale_day)+'|'+String(data.generated_at||'')+'|'+String(data.matches?.length||0)+'|'+String(data.matches?.filter(m=>m.settlement).length||0)+'|'+changes+'|'+JSON.stringify(data.previewMatches||[]);
     }
     const saleDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
