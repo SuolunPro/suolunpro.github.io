@@ -340,7 +340,8 @@ const createIntel=function createIntel(){
    const bottom=n('div','intel-row-bottom'),tags=n('span','intel-row-tags');
    if(r.structured&&coverage([r]).basic)tags.append(n('span','intel-available','基本面分析'));
    if(r.count)tags.append(n('span','',r.count+'条情报'));
-   if(!tags.children.length)tags.append(n('span','','资料待补充'));
+   if(!tags.children.length&&normalizeFactors(r.sixFactors).some(x=>x.kind!=='unavailable'))tags.append(n('span','','要素分析'));
+   if(!tags.children.length&&phase==='upcoming')tags.append(n('span','','情报待更新'));
    if(phase==='started')tags.append(n('span','','赛前资料已冻结'));
    if(phase==='finished')tags.append(n('span','','赛前存档'));
    bottom.append(tags,n('span','intel-open','查看分析 ›'));b.append(bottom);b.onclick=()=>open(id);return b;

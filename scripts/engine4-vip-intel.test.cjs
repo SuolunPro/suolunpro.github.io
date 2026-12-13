@@ -250,6 +250,10 @@ test('customer match detail removes repetitive placeholders without hiding real 
   const app=a.createWorkspace(root,{fixture(){},signature:x=>JSON.stringify(x),clock:()=>Date.parse('2026-12-09T08:00:00Z'),scroll:()=>0,go(){}});
   const current=()=>root.querySelector('.intel-detail-unified');
   app.update([r]);
+  const labels=root.querySelector('.intel-work-list').querySelectorAll('*').map(x=>x.textContent);
+  assert.ok(labels.includes('情报待更新'));
+  assert.ok(labels.includes('查看分析 ›'));
+  assert.ok(!labels.includes('资料待补充'));
   const timing=root.querySelector('.intel-work-list').firstElementChild;
   assert.ok(timing.classList.contains('intel-pregame-notice'));
   assert.equal(timing.firstElementChild.textContent,'赛前说明');
