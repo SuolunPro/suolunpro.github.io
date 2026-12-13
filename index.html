@@ -613,7 +613,7 @@
     function canSeeMargin(){return vipMember?.plan_name==='尊贵月卡VIP'&&parseExpiry(vipMember.expires_at).getTime()>Date.now()}
     function resetVipIntel(){
       vipIntelRequest?.abort();vipIntelRequest=null;vipIntelState=null;vipIntelLastCheck=0;vipIntelWorkspace=null;
-      $('matches').closest('.main')?.classList.remove('intel-workspace-active');
+      $('matches').closest?.('.main')?.classList.remove('intel-workspace-active');
     }
     function clearVipIntel(){
       resetVipIntel();sharedVipIntel?.clear();linkedIntelSlots=[];intelFocusId=null;
@@ -699,7 +699,7 @@
       const marginAllowed=canSeeMargin(),fingerprint=reportFingerprint;
       const same=vipIntelState?.day===day&&vipIntelState?.memberCode===memberCode&&vipIntelState?.marginAllowed===marginAllowed;
       if(!same&&vipIntelState)resetVipIntel();
-      root.closest('.main')?.classList.add('intel-workspace-active');
+      root.closest?.('.main')?.classList.add('intel-workspace-active');
       if(vipIntelRequest&&!force&&vipIntelRequest.day===day&&vipIntelRequest.memberCode===memberCode)return;
       if(same&&!force&&vipIntelState.fingerprint===fingerprint&&Date.now()-vipIntelLastCheck<VIP_INTEL_CHECK_MS)return;
       vipIntelRequest?.abort();const ctrl=new AbortController();ctrl.day=day;ctrl.memberCode=memberCode;vipIntelRequest=ctrl;vipIntelLastCheck=Date.now();
