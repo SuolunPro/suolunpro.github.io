@@ -146,7 +146,7 @@ const createIntel=function createIntel(){
   });
  }
  function section(parent,label){const sec=n('section','vip-intel-section');sec.append(n('h3','',label));parent.append(sec);return sec}
- function fold(parent,label,key){const d=n('details','vip-intel-fold');d.dataset&&(d.dataset.intelFold=key);d.append(n('summary','',label));const content=n('div','vip-intel-fold-body');d.append(content);parent.append(d);return content}
+ function fold(parent,label,key,build,lazy){const d=n('details','vip-intel-fold');d.dataset&&(d.dataset.intelFold=key);d.append(n('summary','',label));const content=n('div','vip-intel-fold-body');d.append(content);parent.append(d);lazyMount(d,()=>build(content),lazy);return content}
  function table(parent,v,rows=v.rows,columns=v.columns){
   if(!rows.length)return;
   const wrap=n('div','vip-intel-scroll'),t=n('table','vip-intel-table'),head=n('thead'),tr=n('tr'),body=n('tbody');
@@ -181,11 +181,52 @@ const createIntel=function createIntel(){
    }
   }return rows;
  }
- function render(root,rows,fixture){
+
+ // Read-only presentation of the existing published snapshot; never re-run a prediction here.
+ function publishedModelSummary(match,access={}){
+  const out=[],p=match.prediction,mods=p?.modules||{};
+  const probability=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1?(x*100).toFixed(1)+'%':null;
+  const names={'胜':'主胜','平':'平局','负':'客胜','让胜':'让胜','让平':'让平','让负':'让负'};
+  const retained=k=>{const v=match.module_retention?.[k];return !!v&&!match.settlement&&(v.status==='EXPIRED'||Date.now()>=Date.parse(v.expires_at))};
+  const add=(name,value,detail='')=>out.push({name,value,detail});
+  if(p?.status==='PREDICTED'){
+   for(const [key,name,allowed] of [['胜平负','胜平负',['胜','平','负']],['让球','让球胜平负',['让胜','让平','让负']]]){
+    const m=mods[key];if(!m)continue;
+    const picks=Array.isArray(m.top2)?m.top2.filter(x=>allowed.includes(x)):[];
+    const probs=allowed.map(x=>[names[x],probability(m.probabilities?.[x])]).filter(x=>x[1]);
+    if(!picks.length&&!probs.length)continue;
+    const handicap=key==='让球'&&Number.isFinite(m.handicap)?'主队 '+(m.handicap>0?'+':'')+m.handicap+'球 · ':'';
+    add(name,handicap+(picks.length?picks.map(x=>names[x]).join(' / '):'概率参考'),[...probs.map(x=>x.join(' ')),retained(key)?'待更新':''].filter(Boolean).join(' · '));
+   }
+   if(access.marginAllowed===true){
+    const picks=Array.isArray(access.marginPicks)?access.marginPicks.filter(x=>['主队最多输 1 球','客队最多输 1 球'].includes(x?.label)):[];
+    if(picks.length)add('分差研判',picks.map(x=>x.label).join(' / '),retained('比分')?'待更新':'');
+   }
+   const half=mods['半全场'],hp=Array.isArray(half?.top2)?half.top2:half?.top3;
+   const ht=Array.isArray(hp)?hp.filter(x=>typeof x==='string'&&/^[胜平负]-[胜平负]$/.test(x)):[];
+   if(ht.length)add('半全场',ht.join(' / '),retained('半全场')?'待更新':'');
+  }
+  const cold=match.manual_cold_warning?.direction||mods['冷门预警']?.direction;
+  if(access.coldPublished===true&&['主队不胜','主队不败','分胜负'].includes(cold))add('冷门预警',cold,match.manual_cold_warning?'人工预警':'正式预警');
+  return out;
+ }
+ function lazyMount(detail,build,lazy){
+  let mounted=false;
+  detail._mountIntel=()=>{if(mounted)return;mounted=true;build()};
+  if(!lazy)detail._mountIntel();
+  else detail.addEventListener('toggle',()=>{if(detail.open)detail._mountIntel()});
+ }
+ function render(root,rows,fixture,{lazy=false}={}){
   const frag=document.createDocumentFragment();
   for(const r of rows){
    const card=n('article','card vip-intel-card'),detail=n('details','vip-intel-details'),summary=n('summary','vip-intel-summary'),body=n('div','vip-intel-body');
-   fixture(summary,r.match);summary.append(n('small','vip-intel-meta',r.count?r.count+'条情报':'暂无文字情报'));
+   fixture(summary,r.match);summary.append(n('small','vip-intel-meta',[r.count?r.count+'条情报':'暂无文字情报',r.structured?'基本面已收录':'基本面待补充'].join(' · ')));
+   lazyMount(detail,()=>{
+   if(Array.isArray(r.modelSummary)&&r.modelSummary.length){
+    const model=section(body,'九十刻度模型研判'),grid=n('div','vip-intel-model-grid');
+    for(const item of r.modelSummary){const block=n('div','vip-intel-model-row');block.append(n('span','vip-intel-meta',item.name),n('strong','',item.value));if(item.detail)block.append(n('small','vip-intel-meta',item.detail));grid.append(block)}
+    model.append(grid);model.append(n('small','vip-intel-meta','同步原模块已发布研判，仅供参考。'));
+   }
    const quick=section(body,'核心情报速览');
    const picks=highlights(r.intel);
    if(!picks.length)quick.append(n('p','vip-intel-meta','暂无文字情报，以下仅展示已采集的基本面。'));
@@ -215,14 +256,15 @@ const createIntel=function createIntel(){
    if(validTable(future)){available=true;const sec=section(base,'未来赛程');const augmented=futureRows(future,r.match);if(ix(future,'时间')>=0&&ix(future,'球队')>=0){table(sec,future,augmented,[...future.columns,'开球间隔']);sec.append(n('small','vip-intel-meta','开球时间之间的间隔，非实际休息时长。'))}else table(sec,future)}
    if(!available)base.append(n('p','vip-intel-meta','暂无已采集基本面资料。'));
    const full=section(body,'完整资料');
-   for(const [side,label] of Object.entries(sides)){const list=r.intel.filter(x=>x.side===side);if(list.length)textItems(fold(full,side==='home'?'主队完整情报':side==='away'?'客队完整情报':label,side),list)}
-   for(const [k,label] of Object.entries(tables)){const v=data[k];if(!validTable(v))continue;const box=fold(full,'完整'+label,k);table(box,v,k==='recent'||k==='h2h'?newest(v,v.rows):v.rows)}
+   for(const [side,label] of Object.entries(sides)){const list=r.intel.filter(x=>x.side===side);if(list.length)fold(full,side==='home'?'主队完整情报':side==='away'?'客队完整情报':label,side,content=>textItems(content,list),lazy)}
+   for(const [k,label] of Object.entries(tables)){const v=data[k];if(!validTable(v))continue;fold(full,'完整'+label,k,box=>table(box,v,k==='recent'||k==='h2h'?newest(v,v.rows):v.rows),lazy)}
    if(!full.children[1])full.append(n('p','vip-intel-meta','暂无完整资料。'));
+   },lazy);
    detail.append(summary,body);card.append(detail);frag.append(card);
   }
   if(!rows.length)frag.append(n('div','empty','所选销售日期暂无赛事'));
   root.replaceChildren(frag);
  }
- return {normalize,read,endpointOk,render,highlights,tone,recentGroups,futureRows,createReadCache,linkedHighlights,linkedDirection};
+ return {normalize,read,endpointOk,render,publishedModelSummary,highlights,tone,recentGroups,futureRows,createReadCache,linkedHighlights,linkedDirection};
 };
 if(typeof module!=='undefined'&&module.exports)module.exports=createIntel();else window.engine4VipIntel=createIntel();

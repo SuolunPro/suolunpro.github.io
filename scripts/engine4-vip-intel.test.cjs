@@ -132,3 +132,30 @@ test('prediction linkage only mounts on the two requested modules and shares the
  assert.ok(html.includes('await vipIntelCache().get(memberCode,day,force)'));
  assert.ok(html.includes('sharedVipIntel?.clear();linkedIntelSlots=[]'));
 });
+
+test('fusion uses published directions only and preserves restricted margin access',()=>{
+ const match={prediction:{status:'PREDICTED',modules:{'胜平负':{top2:['胜','平'],probabilities:{胜:0.6,平:0.25,负:0.15}},'让球':{handicap:-1,top2:['让胜','让平']},'半全场':{top3:['胜-胜','平-胜']},'冷门预警':{direction:'主队不胜'},'今日优选':{top2:['胜','平']},'市场行为研判':{direction:'胜'}}}};
+ const options={marginPicks:[{label:'主队最多输 1 球'}],coldPublished:true};
+ assert.deepEqual(a.publishedModelSummary(match,options).map(x=>x.name),['胜平负','让球胜平负','半全场','冷门预警']);
+ const rows=a.publishedModelSummary(match,{...options,marginAllowed:true});assert.equal(rows.find(x=>x.name==='胜平负').detail,'主胜 60.0% · 平局 25.0% · 客胜 15.0%');assert.ok(rows.some(x=>x.name==='分差研判'));
+ assert.ok(!a.publishedModelSummary(match,{}).some(x=>x.name==='冷门预警'));
+ assert.deepEqual(a.publishedModelSummary({prediction:{status:'PENDING',modules:match.prediction.modules}},{}),[]);
+});
+test('lazy fixture and full details mount once on expansion',()=>{
+ const original=global.document;
+ const node=tag=>({tag,children:[],style:{},dataset:{},open:false,textContent:'',events:{},addEventListener(k,cb){this.events[k]=cb},append(...xs){this.children.push(...xs)},replaceChildren(...xs){this.children=xs}});
+ global.document={createElement:node,createDocumentFragment:()=>node('fragment')};
+ try{
+  const root=node('root'),rows=a.normalize(d,[m],day);
+  rows[0].modelSummary=[{name:'胜平负',value:'主胜',detail:'主胜 60.0%'}];
+  a.render(root,rows,()=>{},{lazy:true});
+  const detail=root.children[0].children[0].children[0],body=detail.children[1];
+  assert.equal(body.children.length,0);
+  detail.open=true;detail.events.toggle();const count=body.children.length;assert.ok(count>0);
+  detail.events.toggle();assert.equal(body.children.length,count);
+  const all=x=>[x,...x.children.flatMap(all)];
+  assert.ok(all(body).some(x=>x.textContent==='九十刻度模型研判'));
+  const fold=all(body).find(x=>x.className==='vip-intel-fold');assert.equal(fold.children[1].children.length,0);
+  fold.open=true;fold.events.toggle();assert.ok(all(fold).some(x=>x.textContent==='<b>test</b>'));
+ }finally{global.document=original}
+});

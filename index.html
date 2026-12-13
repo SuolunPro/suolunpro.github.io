@@ -317,9 +317,10 @@
   .vip-intel-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.vip-intel-metric{min-width:0;background:#f6f8fa;padding:8px;border-radius:8px}.vip-intel-metric h4{margin-top:0}.vip-intel-bar.home{background:#426a9f}.vip-intel-bar.away{background:#a17c40}
   .vip-intel-form{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.vip-intel-form-cell{min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;font-size:11px;padding:5px 2px;background:#f6f8fa;border-radius:6px;overflow-wrap:anywhere}.vip-intel-result{display:inline-block;padding:3px 7px;border-radius:5px;font-size:12px;background:#e6e9ee;color:#4b5563}.vip-intel-result.good{background:#e4f5e9;color:#16603a}.vip-intel-result.bad{background:#fce6e8;color:#a12434}
   .vip-intel-injury{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:7px 0;border-bottom:1px solid #e5e7eb;font-size:12px}.vip-intel-injury>span:last-of-type{color:#8f2935}.vip-intel-fold{border-top:1px solid #e5e7eb;padding:9px 0}.vip-intel-fold>summary{cursor:pointer;font-size:13px;font-weight:600}.vip-intel-fold-body{padding-top:6px}.vip-intel-table{table-layout:fixed}.vip-intel-table th,.vip-intel-table td{white-space:normal;overflow-wrap:anywhere;padding:6px 3px}.vip-intel-section .vip-intel-section{margin:8px 0}
-  @media(max-width:420px){.vip-intel-charts{grid-template-columns:1fr}.vip-intel-table{font-size:11px}.vip-intel-form-cell{font-size:10px}}
+  .vip-intel-model-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.vip-intel-model-row{display:flex;flex-direction:column;gap:5px;padding:9px;background:#f6f8fa;border-radius:8px;min-width:0;overflow-wrap:anywhere}.vip-intel-model-row strong{font-size:14px;color:#25364c}.vip-intel-model-row small{line-height:1.5}
+  @media(max-width:420px){.vip-intel-model-grid{grid-template-columns:1fr}.vip-intel-charts{grid-template-columns:1fr}.vip-intel-table{font-size:11px}.vip-intel-form-cell{font-size:10px}}
 </style>
-  <script src="./assets/engine4-vip-intel-v1.js?v=20261213-footer-v1"></script>
+  <script src="./assets/engine4-vip-intel-v1.js?v=20261213-fusion-v3"></script>
   <script src="./assets/engine4-admin-device-v1.js?v=20261210-admin-device-v5"></script>
   <script src="./assets/engine4-admin-session-v1.js?v=20261210-admin-device-v5"></script>
   <script src="./assets/engine4-lazq-admin-v1.js?v=20261210-admin-device-v5"></script>
@@ -613,7 +614,7 @@
       const id=intelFocusId;intelFocusId=null;
       const card=[...$('matches').querySelectorAll('.vip-intel-card')].find(c=>c.dataset.intelKey===id);
       if(!card)return;
-      const detail=card.querySelector('details');if(detail)detail.open=true;
+      const detail=card.querySelector('details');if(detail){detail._mountIntel?.();detail.open=true;}
       card.scrollIntoView({block:'start',behavior:'auto'});
     }
     function showLinkedIntel(data){
@@ -667,7 +668,7 @@
     }
     function vipIntelRowSignature(r){
       const m=r.match;
-      return JSON.stringify([m.source_id,m.match_no,m.home,m.away,m.league,m.kickoff,m.collection_status,m.fotmob_home_team_id,m.fotmob_away_team_id,m.settlement,m.supabase_verified_score,r.intel,r.structured,r.count,r.captured_at]);
+      return JSON.stringify([m.source_id,m.match_no,m.home,m.away,m.league,m.kickoff,m.collection_status,m.fotmob_home_team_id,m.fotmob_away_team_id,m.settlement,m.supabase_verified_score,r.intel,r.structured,r.count,r.captured_at,r.modelSummary]);
     }
     function updateVipIntelCards(root,rows){
       const signatures=rows.map(vipIntelRowSignature),key=JSON.stringify(signatures);
@@ -681,15 +682,18 @@
       const part=anchorParts.find(node=>node.getBoundingClientRect().bottom>0&&node.getBoundingClientRect().height>0);
       const partIndex=anchorParts.indexOf(part),partTop=part?.getBoundingClientRect().top,partText=part?.textContent;
       const temp=document.createElement('div');
-      window.engine4VipIntel.render(temp,rows,(container,match)=>fixture(container,match));
-      const desired=[...temp.querySelectorAll('.vip-intel-card')].map((card,i)=>{
-        const id=String(rows[i].match.source_id),old=existing.get(id);
+      const changed=rows.filter((r,i)=>existing.get(String(r.match.source_id))?.dataset.intelSignature!==signatures[i]);
+      if(changed.length||!rows.length)window.engine4VipIntel.render(temp,changed,(container,match)=>fixture(container,match),{lazy:true});
+      const fresh=new Map([...temp.querySelectorAll('.vip-intel-card')].map((card,i)=>[String(changed[i].match.source_id),card]));
+      const desired=rows.map((r,i)=>{
+        const id=String(r.match.source_id),old=existing.get(id),card=fresh.get(id);
+        if(!card)return old;
         card.dataset.intelKey=id;card.dataset.intelSignature=signatures[i];
-        if(old?.dataset.intelSignature===signatures[i])return old;
         if(old){
-          card.querySelector('details').open=old.querySelector('details').open;
+          const detail=card.querySelector('details');
+          if(old.querySelector('details').open){detail._mountIntel?.();detail.open=true;}
           const openFolds=new Map([...old.querySelectorAll('.vip-intel-fold')].map(d=>[d.dataset.intelFold,d.open]));
-          card.querySelectorAll('.vip-intel-fold').forEach(d=>{d.open=openFolds.get(d.dataset.intelFold)===true});
+          card.querySelectorAll('.vip-intel-fold').forEach(d=>{if(openFolds.get(d.dataset.intelFold)===true){d._mountIntel?.();d.open=true;}});
           const before=[...old.querySelectorAll('.vip-intel-scroll')];
           [...card.querySelectorAll('.vip-intel-scroll')].forEach((node,j)=>{node.dataset.restoreScroll=String(before[j]?.scrollLeft||0)});
         }
@@ -715,12 +719,13 @@
     async function renderVipIntel({force=false}={}){
       if(!report||!canSeeVipIntel()||active!=='赛前深度情报'||report.sale_day!==selectedDay)return;
       const day=report.sale_day,memberCode=vipCode,root=$('matches');
-      const same=vipIntelState?.day===day&&vipIntelState?.memberCode===memberCode;
+      const marginAllowed=canSeeMargin(),fingerprint=reportFingerprint;
+      const same=vipIntelState?.day===day&&vipIntelState?.memberCode===memberCode&&vipIntelState?.marginAllowed===marginAllowed;
       if(!same&&vipIntelState)resetVipIntel();
       if(vipIntelRequest&&!force&&vipIntelRequest.day===day&&vipIntelRequest.memberCode===memberCode)return;
-      if(same&&!force&&Date.now()-vipIntelLastCheck<VIP_INTEL_CHECK_MS)return;
+      if(same&&!force&&vipIntelState.fingerprint===fingerprint&&Date.now()-vipIntelLastCheck<VIP_INTEL_CHECK_MS)return;
       vipIntelRequest?.abort();const ctrl=new AbortController();ctrl.day=day;ctrl.memberCode=memberCode;vipIntelRequest=ctrl;vipIntelLastCheck=Date.now();
-      const current=()=>!ctrl.signal.aborted&&vipIntelRequest===ctrl&&report?.sale_day===day&&selectedDay===day&&vipCode===memberCode&&active==='赛前深度情报'&&canSeeVipIntel();
+      const current=()=>!ctrl.signal.aborted&&vipIntelRequest===ctrl&&report?.sale_day===day&&selectedDay===day&&vipCode===memberCode&&active==='赛前深度情报'&&canSeeVipIntel()&&canSeeMargin()===marginAllowed;
       $('section-title').textContent='赛前深度情报';$('sale-day').textContent='赛事日期 '+day;$('prediction-updated').textContent='';$('rolling-hit-rate').hidden=true;
       $('hit-rate-label').textContent='情报模块 · 非预测评测';for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
       if(!same){
@@ -732,8 +737,9 @@
         if(!current())return;
         const source=report,rows=window.engine4VipIntel.normalize(data,[...source.matches,...(source.previewMatches||[])],day);
         if(!current())return;
+        for(const row of rows){const m=row.match;row.modelSummary=window.engine4VipIntel.publishedModelSummary(m,{marginAllowed,marginPicks:marginAllowed?marginPrediction(m):[],coldPublished:isPublishedColdWarning(m)})}
         const key=updateVipIntelCards(root,rows);
-        if(key!==false)vipIntelState={day,memberCode,key};
+        vipIntelState={day,memberCode,marginAllowed,fingerprint,key:key===false?vipIntelState.key:key};
         focusVipIntel();
         $('pool-count').textContent=rows.length+'场 · '+rows.reduce((s,r)=>s+r.count,0)+'条情报';
         $('fixture-explanation').textContent='赛前情报仅供参考。';
