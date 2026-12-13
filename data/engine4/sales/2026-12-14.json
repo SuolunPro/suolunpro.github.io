@@ -120,21 +120,7 @@
         "status": "PREDICTED",
         "single_pick_risk_gate": {
           "status": "BLOCKED",
-          "selection": null,
-          "candidate": null,
-          "reason": "冷门预警或市场异动观察已排除；两家以上亚洲盘口对 Top1 退让：Bet365、皇冠、威廉希尔",
-          "evidence": [
-            "原版门槛审计：SP Top1 70.8%（达到旧55%门槛）",
-            "原版赔率区间审计：1.40（超出旧1.45–1.75）",
-            "SP Top1 胜 去水隐含比例 70.8%",
-            "威廉同方向赔率 1.40",
-            "亚洲盘口可读 4 家，退让 3 家"
-          ],
-          "missing": [
-            "独立赛前模型 A 档/SINGLE/HUR",
-            "必发资金方向与份额"
-          ],
-          "model": "DAILY_VALUE_EVIDENCE_V2_SHADOW"
+          "reason": "正式冷门预警暂未核验，暂停今日优选"
         },
         "xg_conflict_reason": null,
         "method": "胜平负 SP 去水；比分/进球/半全场采用赛前胜平负 SP 反推的泊松估算；缺少可用FotMob历史xG",
@@ -458,6 +444,14 @@
           },
           "market_previous_at": "2026-12-12T18:05:28.572096+00:00"
         }
+      },
+      "module_retention": {
+        "冷门预警": {
+          "status": "RETAINED",
+          "predicted_at": "2026-12-13T03:33:28.547517+00:00",
+          "captured_at": "2026-12-13T03:32:45.927571+00:00",
+          "latest_attempt_status": "NOT_EVALUATED"
+        }
       }
     },
     {
@@ -576,29 +570,8 @@
       "prediction": {
         "status": "PREDICTED",
         "single_pick_risk_gate": {
-          "status": "CANDIDATE",
-          "selection": null,
-          "candidate": [
-            "负",
-            "平"
-          ],
-          "top2": [
-            "负",
-            "平"
-          ],
-          "reason": "市场筛选候选；缺少赛前必发资金方向，暂不发布正式今日优选",
-          "evidence": [
-            "原版门槛审计：SP Top1 48.2%（低于旧55%门槛）",
-            "原版赔率区间审计：2.00（超出旧1.45–1.75）",
-            "SP Top1 负 去水隐含比例 48.2%",
-            "威廉同方向赔率 2.00",
-            "亚洲盘口可读 4 家，退让 1 家"
-          ],
-          "missing": [
-            "独立赛前模型 A 档/SINGLE/HUR",
-            "必发资金方向与份额"
-          ],
-          "model": "DAILY_VALUE_EVIDENCE_V2_SHADOW"
+          "status": "BLOCKED",
+          "reason": "正式冷门预警暂未核验，暂停今日优选"
         },
         "xg_conflict_reason": null,
         "method": "胜平负 SP 去水；比分/进球/半全场采用赛前胜平负 SP 反推的泊松估算；缺少可用FotMob历史xG",
@@ -864,60 +837,6 @@
         }
       },
       "sale_day": "2026-12-14",
-      "single_pick": {
-        "status": "SELECTED",
-        "level": "⭐ 高信心单选",
-        "direction": "负",
-        "origin": "LIVE_PREMATCH",
-        "match_id": "502997806",
-        "sale_day": "2026-12-14",
-        "match_no": "003",
-        "home": "索肖",
-        "away": "蒙彼利埃",
-        "kickoff": "2026-12-15 03:45",
-        "frozen_at": "2026-12-13T03:34:11.564716+00:00",
-        "version": "SINGLE_DUAL_PLAY_V5",
-        "channels": [
-          "EXPANDED"
-        ],
-        "evidence": {
-          "channels": [
-            "EXPANDED"
-          ],
-          "fusion": null,
-          "expanded": {
-            "spf_probabilities": {
-              "胜": 0.2437,
-              "平": 0.2742,
-              "负": 0.4821
-            },
-            "score_top4": [
-              "1:1",
-              "0:1",
-              "0:0",
-              "0:2"
-            ],
-            "score_probabilities": {
-              "1:1": 0.137003,
-              "0:1": 0.131065,
-              "0:0": 0.112142,
-              "0:2": 0.097756
-            },
-            "probability_gap": 0.20789999999999997,
-            "score_support_count": 2,
-            "score_support_share": 0.478739073490583,
-            "score_source": "SP",
-            "xg_status": "UNAVAILABLE",
-            "fotmob_audit": "UNAVAILABLE",
-            "cold_status": "NOT_TRIGGERED",
-            "risk_gate": "CANDIDATE",
-            "bifa_prematch_verified": false
-          },
-          "predicted_at": "2026-12-13T03:34:11.564716+00:00"
-        },
-        "evidence_sha256": "980da607243e50f72cab4ee8dc31f3a64ce509eff4050c0f72c9909c30c4a3c3",
-        "play": "胜平负"
-      },
       "single_pick_audit": {
         "status": "SELECTED",
         "reason": "通过原有资格审核：EXPANDED",
@@ -953,6 +872,14 @@
             "让负": 0.0
           },
           "market_previous_at": "2026-12-12T18:05:50.549004+00:00"
+        }
+      },
+      "module_retention": {
+        "冷门预警": {
+          "status": "RETAINED",
+          "predicted_at": "2026-12-13T03:34:11.564716+00:00",
+          "captured_at": "2026-12-13T03:33:28.558804+00:00",
+          "latest_attempt_status": "NOT_EVALUATED"
         }
       }
     },
@@ -1074,21 +1001,7 @@
         "status": "PREDICTED",
         "single_pick_risk_gate": {
           "status": "BLOCKED",
-          "selection": null,
-          "candidate": null,
-          "reason": "两家以上亚洲盘口对 Top1 退让：澳门、威廉希尔",
-          "evidence": [
-            "原版门槛审计：SP Top1 56.7%（达到旧55%门槛）",
-            "原版赔率区间审计：1.75（位于旧区间）",
-            "SP Top1 负 去水隐含比例 56.7%",
-            "威廉同方向赔率 1.75",
-            "亚洲盘口可读 4 家，退让 2 家"
-          ],
-          "missing": [
-            "独立赛前模型 A 档/SINGLE/HUR",
-            "必发资金方向与份额"
-          ],
-          "model": "DAILY_VALUE_EVIDENCE_V2_SHADOW"
+          "reason": "正式冷门预警暂未核验，暂停今日优选"
         },
         "xg_conflict_reason": null,
         "method": "胜平负 SP 去水；比分/进球/半全场采用赛前胜平负 SP 反推的泊松估算；缺少可用FotMob历史xG",
@@ -1394,6 +1307,14 @@
             "让负": 0.0
           },
           "market_previous_at": "2026-12-12T18:06:11.989419+00:00"
+        }
+      },
+      "module_retention": {
+        "冷门预警": {
+          "status": "RETAINED",
+          "predicted_at": "2026-12-13T03:34:54.567907+00:00",
+          "captured_at": "2026-12-13T03:34:11.575752+00:00",
+          "latest_attempt_status": "NOT_EVALUATED"
         }
       }
     },
@@ -1835,6 +1756,14 @@
           },
           "market_previous_at": "2026-12-12T18:06:35.314897+00:00"
         }
+      },
+      "module_retention": {
+        "冷门预警": {
+          "status": "RETAINED",
+          "predicted_at": "2026-12-13T03:35:37.575723+00:00",
+          "captured_at": "2026-12-13T03:34:54.580384+00:00",
+          "latest_attempt_status": "NOT_EVALUATED"
+        }
       }
     },
     {
@@ -1954,29 +1883,8 @@
       "prediction": {
         "status": "PREDICTED",
         "single_pick_risk_gate": {
-          "status": "CANDIDATE",
-          "selection": null,
-          "candidate": [
-            "胜",
-            "平"
-          ],
-          "top2": [
-            "胜",
-            "平"
-          ],
-          "reason": "市场筛选候选；缺少赛前必发资金方向，暂不发布正式今日优选",
-          "evidence": [
-            "原版门槛审计：SP Top1 68.7%（达到旧55%门槛）",
-            "原版赔率区间审计：1.44（超出旧1.45–1.75）",
-            "SP Top1 胜 去水隐含比例 68.7%",
-            "威廉同方向赔率 1.44",
-            "亚洲盘口可读 4 家，退让 1 家"
-          ],
-          "missing": [
-            "独立赛前模型 A 档/SINGLE/HUR",
-            "必发资金方向与份额"
-          ],
-          "model": "DAILY_VALUE_EVIDENCE_V2_SHADOW"
+          "status": "BLOCKED",
+          "reason": "正式冷门预警暂未核验，暂停今日优选"
         },
         "xg_conflict_reason": null,
         "method": "胜平负 SP 去水；比分/进球/半全场采用赛前胜平负 SP 反推的泊松估算；缺少可用FotMob历史xG",
@@ -2278,6 +2186,14 @@
           },
           "market_previous_at": "2026-12-12T18:06:37.645652+00:00"
         }
+      },
+      "module_retention": {
+        "冷门预警": {
+          "status": "RETAINED",
+          "predicted_at": "2026-12-13T03:36:20.586909+00:00",
+          "captured_at": "2026-12-13T03:35:37.588414+00:00",
+          "latest_attempt_status": "NOT_EVALUATED"
+        }
       }
     }
   ],
@@ -2547,5 +2463,5 @@
       }
     }
   },
-  "generated_at": "2026-12-13T03:36:20.662809+00:00"
+  "generated_at": "2026-12-13T03:48:32.742539+00:00"
 }
