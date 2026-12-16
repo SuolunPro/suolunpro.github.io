@@ -12,7 +12,8 @@ from pathlib import Path
 def norm(name):
     value=re.sub(r"[\s·•.（）()\-]","",str(name or "")).lower()
     # Explicit, reviewed names only; generic fuzzy similarity risks cross-match.
-    aliases={'阿德莱德':'阿德莱德联', '珀斯':'珀斯光荣','纽喷气机':'纽卡斯托','紐卡斯托':'纽卡斯托',
+    aliases={'町田泽维亚':'町田泽维', '维迪斯':'维特斯',
+             '阿德莱德':'阿德莱德联', '珀斯':'珀斯光荣','纽喷气机':'纽卡斯托','紐卡斯托':'纽卡斯托',
              '莱红牛':'莱比锡','莱比锡红牛':'莱比锡',
              '托特纳姆热刺':'热刺','尤文':'尤文图斯',
              '弗洛西诺尼':'弗洛西诺内','弗洛西诺':'弗洛西诺内','沙尔克04':'沙尔克',
