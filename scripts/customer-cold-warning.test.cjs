@@ -65,8 +65,9 @@ const watch = match('006', {
 test('WATCH-only days show amber observation cards without directions or formal stats', () => {
   const page = dashboard();
   page.render([watch]);
-  assert.equal(page.text('section-title'), '冷门预警赛事 · 0场');
-  assert.equal(page.cards()[0].textContent, '暂无冷门预警');
+  assert.equal(page.text('section-title'), '正式预警 0 场 · 冷门观察 1 场');
+  assert.match(page.text('fixture-explanation'), /不提供方向，也不计入正式预警命中率/);
+  assert.equal(page.cards()[0].textContent, '暂无正式预警');
   assert.equal(page.cards().length, 2);
   const card = page.cards()[1];
   const badge = card.children[0].children[1];
@@ -87,7 +88,7 @@ test('historical records count only formal model alerts and published manual war
       manual_cold_warning: {status: 'MANUAL_REVIEW_WARNING', direction: '主队不败'},
     }),
   ]);
-  assert.equal(page.text('section-title'), '冷门预警赛事 · 2场');
+  assert.equal(page.text('section-title'), '正式预警 2 场 · 冷门观察 1 场');
   assert.deepEqual(page.cards().map(card => card.className), ['card', 'card', 'card cold-watch-card']);
   assert.match(visibleText(page.cards()[0]), /主队不胜/);
   assert.match(visibleText(page.cards()[1]), /主队不败/);
@@ -98,6 +99,7 @@ test('historical records count only formal model alerts and published manual war
 test('a manual warning overrides WATCH instead of showing duplicate cards', () => {
   const page = dashboard();
   page.render([{...watch, manual_cold_warning: {status: 'MANUAL_REVIEW_WARNING', direction: '主队不败'}}]);
+  assert.equal(page.text('section-title'), '正式预警 1 场 · 冷门观察 0 场');
   assert.deepEqual(page.cards().map(card => card.className), ['card']);
   assert.match(visibleText(page.cards()[0]), /主队不败/);
   assert.equal(page.text('hit-count'), '1/1');

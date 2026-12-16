@@ -1059,11 +1059,12 @@
     function isPublishedColdWarning(match){
       return !!match.manual_cold_warning||isFormalColdWarning(match.prediction?.modules?.['冷门预警']);
     }
-    function appendColdWatchCards(cards,matches){
-      if(active!=='冷门预警')return;
-      const watch=matches.filter(match=>!isPublishedColdWarning(match)&&
+    function coldWatchMatches(matches){
+      return matches.filter(match=>!isPublishedColdWarning(match)&&
         match.prediction?.modules?.['冷门预警']?.status==='WATCH');
-      for(const match of matchesByNumber(watch)){
+    }
+    function appendColdWatchCards(cards,matches){
+      for(const match of matchesByNumber(matches)){
         const card=el('article','card cold-watch-card');
         fixture(card,match,false,true);
         cards.append(card);
@@ -2044,6 +2045,7 @@
         :active==='高赔挑战'?'高赔挑战：由模型和市场共同筛选非绿色场次，提供含高赔选项的双选，仅供参考，不保证命中。'
         :active==='分差研判'?"先看卡片标的是主队还是客队。所选球队赢球、打平或只输 1 球，均算命中。所选球队输 2 球或以上，算未命中。\n例如选「客队最多输 1 球」，比分 0:2 是客队赢球，算命中。比分 2:0 是客队输 2 球，算未命中。\n主客两边都入选时，两边都命中才算这场命中。"
         :handicapHints&&![...handicapHints.values()].some(Boolean)?'所选日期暂无符合条件的让球分差提示。可点右上「分差研判」查看分差场次。'
+        :active==='冷门预警'?'冷门观察为赛前风险提示，不提供方向，也不计入正式预警命中率。研判赛前动态更新，赛果核验后更新正式预警战绩。'
         :'研判赛前动态更新，赛果核验后自动更新命中率。';
       const marginPicks=active==='分差研判'?new Map(report.matches.map(m=>[m,marginPrediction(m)])):null;
       const previewMatches=report.previewMatches||[];
@@ -2062,9 +2064,12 @@
         active==='独立研判'?report.matches:active==='冷门预警'?report.matches.filter(isPublishedColdWarning):
         active==='今日优选'?report.matches.filter(match=>match.prediction?.modules?.[active]?.status==='SELECTED'):report.matches;
       const visiblePreview=!report.matches.length||['胜平负','让球','比分','总进球','半全场'].includes(active)?previewMatches:[];
-      $('section-title').textContent=visiblePreview.length&&!focus.length
-        ?`赛程预览 · ${visiblePreview.length}场`
-        :`${visibleName(active)}赛事 · ${focus.length+visiblePreview.length}场`;
+      const coldWatch=active==='冷门预警'?coldWatchMatches(report.matches):[];
+      $('section-title').textContent=active==='冷门预警'
+        ?`正式预警 ${focus.length} 场 · 冷门观察 ${coldWatch.length} 场`
+        :visiblePreview.length&&!focus.length
+          ?`赛程预览 · ${visiblePreview.length}场`
+          :`${visibleName(active)}赛事 · ${focus.length+visiblePreview.length}场`;
       const root=$('matches');root.replaceChildren();
       // Build the cards off-DOM to avoid repeated Safari layout/reflow on long single-pick days.
       const cards=document.createDocumentFragment();
@@ -2073,7 +2078,7 @@
         const selected=focus.filter(m=>isIndependentFeatured(m)).length;
         cards.append(el('div','intel-summary',`全池 ${focus.length} 场 · 已完成 ${completed} 场 · 最终精选 ${selected} 场 · 其余待复核或未入选`));
       }
-      if(!focus.length&&!visiblePreview.length){cards.append(el('div','empty',active==='单选精选'?'今日暂无单选参考':active==='独立研判'?'当前日期暂无赛事':active==='今日优选'?'今日暂无优选场次':active==='冷门预警'?'暂无冷门预警':active==='绿色场次'?'当日暂无绿色场次':active==='分差研判'?'当日暂无分差参考场次':'暂无赛事数据'));appendColdWatchCards(cards,report.matches);root.append(cards);return}
+      if(!focus.length&&!visiblePreview.length){cards.append(el('div','empty',active==='单选精选'?'今日暂无单选参考':active==='独立研判'?'当前日期暂无赛事':active==='今日优选'?'今日暂无优选场次':active==='冷门预警'?'暂无正式预警':active==='绿色场次'?'当日暂无绿色场次':active==='分差研判'?'当日暂无分差参考场次':'暂无赛事数据'));appendColdWatchCards(cards,coldWatch);root.append(cards);return}
       const previewSet=new Set(visiblePreview);
       for(const match of matchesByNumber([...focus,...visiblePreview])){
         if(previewSet.has(match)){
@@ -2111,7 +2116,7 @@
         if(hint)card.append(el('div','v4-note',hint));
         cards.append(card)
       }
-      appendColdWatchCards(cards,report.matches);
+      appendColdWatchCards(cards,coldWatch);
       root.append(cards);
       refreshLinkedVipIntel();
     }
