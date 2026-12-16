@@ -104,7 +104,7 @@ function build(asOf) {
       const frozen=verifiedFrozen?.source_id===String(m.source_id) ? verifiedFrozen : null;
       for(const [name,count] of Object.entries(ranks)) record(name,rankedHit(m,name,count,ft,frozen?.ranks?.[name]));
       const anti=m.anti_favorite_double;
-      if(anti?.version===1&&time(anti.locked_at)<ko&&time(anti.predicted_at)<=time(anti.locked_at)&&
+      if(anti?.version===1&&anti.status!=='WITHDRAWN'&&time(anti.locked_at)<ko&&time(anti.predicted_at)<=time(anti.locked_at)&&
          Array.isArray(anti.picks)&&anti.picks.length===2&&anti.picks[0]==='平'&&['胜','负'].includes(anti.picks[1])){
         record('反热门双选',anti.picks.includes(outcome(ft[0]-ft[1])));
       }
