@@ -12,6 +12,7 @@ function dashboard() {
   const node = () => ({
     style: {},
     addEventListener() {},
+    setAttribute() {},
     children: [],
     append(...children) { this.children.push(...children); },
     replaceChildren() { this.children = []; },
@@ -23,6 +24,7 @@ function dashboard() {
         return ids.get(id);
       },
       createElement: node,
+      createTextNode(textContent) { return {textContent}; },
       createDocumentFragment: node,
       addEventListener() {},
     },
@@ -31,8 +33,7 @@ function dashboard() {
     setInterval() {},
   });
   vm.runInContext(script, context);
-  // Stub only the generic fixture header. The module list, cards and statistics use production code.
-  vm.runInContext('fixture = () => {}; active = "冷门预警";', context);
+  vm.runInContext('active = "冷门预警";', context);
   return {
     render(matches) {
       context.matches = matches;
@@ -53,15 +54,26 @@ function match(match_no, warning, extra = {}) {
   };
 }
 
+function visibleText(node) {
+  return (node.textContent || '') + (node.children || []).map(visibleText).join('');
+}
+
 const watch = match('006', {
   status: 'WATCH', triggered: false, watch_direction: '主队不胜', missing: ['普通胜平负SP'],
 });
 
-test('WATCH-only sales days render zero formal alerts and an empty message', () => {
+test('WATCH-only days show amber observation cards without directions or formal stats', () => {
   const page = dashboard();
   page.render([watch]);
   assert.equal(page.text('section-title'), '冷门预警赛事 · 0场');
   assert.equal(page.cards()[0].textContent, '暂无冷门预警');
+  assert.equal(page.cards().length, 2);
+  const card = page.cards()[1];
+  const badge = card.children[0].children[1];
+  assert.equal(card.className, 'card cold-watch-card');
+  assert.equal(badge.textContent, '冷门观察');
+  assert.equal(badge.style.color, '#8a5c00');
+  assert.doesNotMatch(visibleText(card), /主队不胜|风险方向|评测|赛前预测|普通胜平负SP/);
   assert.equal(page.text('hit-count'), '0/0');
   assert.equal(page.text('pending'), 0);
 });
@@ -76,9 +88,19 @@ test('historical records count only formal model alerts and published manual war
     }),
   ]);
   assert.equal(page.text('section-title'), '冷门预警赛事 · 2场');
-  assert.equal(page.cards().length, 2);
+  assert.deepEqual(page.cards().map(card => card.className), ['card', 'card', 'card cold-watch-card']);
+  assert.match(visibleText(page.cards()[0]), /主队不胜/);
+  assert.match(visibleText(page.cards()[1]), /主队不败/);
   assert.equal(page.text('hit-count'), '2/2');
   assert.equal(page.text('pending'), 0);
+});
+
+test('a manual warning overrides WATCH instead of showing duplicate cards', () => {
+  const page = dashboard();
+  page.render([{...watch, manual_cold_warning: {status: 'MANUAL_REVIEW_WARNING', direction: '主队不败'}}]);
+  assert.deepEqual(page.cards().map(card => card.className), ['card']);
+  assert.match(visibleText(page.cards()[0]), /主队不败/);
+  assert.equal(page.text('hit-count'), '1/1');
 });
 
 test('a draw-opposition formal alert remains visible after a decisive verified result', () => {
