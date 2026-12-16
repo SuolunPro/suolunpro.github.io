@@ -57,6 +57,7 @@
     .datum.hit b{color:#278464!important}
     .datum.miss b{color:#333}
     .status.verified{background:var(--green)}
+    .status.cold-watch{background:transparent;font-weight:700;white-space:nowrap}
     .v4-stats{background:#fff;border:1px solid #ececec;border-radius:11px;margin:11px 0 4px;overflow:hidden}
     .v4-stats-head{padding:11px 12px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;gap:8px;align-items:center}
     .v4-stats-head strong{font-size:13px;color:#333}
@@ -1058,6 +1059,16 @@
     function isPublishedColdWarning(match){
       return !!match.manual_cold_warning||isFormalColdWarning(match.prediction?.modules?.['冷门预警']);
     }
+    function appendColdWatchCards(cards,matches){
+      if(active!=='冷门预警')return;
+      const watch=matches.filter(match=>!isPublishedColdWarning(match)&&
+        match.prediction?.modules?.['冷门预警']?.status==='WATCH');
+      for(const match of matchesByNumber(watch)){
+        const card=el('article','card cold-watch-card');
+        fixture(card,match,false,true);
+        cards.append(card);
+      }
+    }
     function stats(marginPicks){
       const updateNotice=$('review-update-notice');if(updateNotice)updateNotice.style.display=active==='独立研判'?'block':'none';
       $('hit-rate-label').textContent=active==='独立研判'?'当天精选场次命中率':'当日评测命中率';
@@ -1179,12 +1190,14 @@
     }
     // FotMob team profiles independently confirm these exact display names.
     const verifiedCrestAliases=new Map([['托卢卡',6618],['LA林茨',9977]]);
-    function fixture(card,match,previewOnly=false){
+    function fixture(card,match,previewOnly=false,coldWatch=false){
       const head=el('div','card-head'),id=el('div','match-id');
       id.append(el('span','league',label(match.league)),document.createTextNode(label(match.kickoff)+' · '+label(match.match_no)));
       const pending=previewOnly||match.collection_status==='PENDING_DATA';
-      const status=match.settlement?'已核验':pending?'研判待更新':'待核验';
-      head.append(id,el('span','status'+(match.settlement?' verified':pending?'':' pass'),status));card.append(head);
+      const status=coldWatch?'冷门观察':match.settlement?'已核验':pending?'研判待更新':'待核验';
+      const statusLabel=el('span','status'+(coldWatch?' cold-watch':match.settlement?' verified':pending?'':' pass'),status);
+      if(coldWatch)statusLabel.style.color='#8a5c00';
+      head.append(id,statusLabel);card.append(head);
       const row=el('div','fixture'),teams=el('div','team-list');
       // Only confirmed team-to-FotMob IDs are allowed; never guess a badge from a similar name.
       for(const [side,name] of [['home',match.home],['away',match.away]]){
@@ -1210,9 +1223,10 @@
         team.append(crest,el('span','team-name',label(name)));teams.append(team)
       }
       const preview=!match.settlement?match.supabase_verified_score:null;
-      const score=el('div','score',match.settlement?.ft||preview?.ft||'VS');
-      if(!previewOnly)score.append(el('span','',match.settlement?match.settlement.ht==null?'半场待核验 · 90分钟赛果已确认':`半场 ${label(match.settlement.ht)} · 正式赛果`:preview?`半场 ${label(preview.ht)} · 已核验比分，模块结算同步中`:'赛前预测'));
+      const score=el('div','score',coldWatch?'VS':match.settlement?.ft||preview?.ft||'VS');
+      if(!previewOnly&&!coldWatch)score.append(el('span','',match.settlement?match.settlement.ht==null?'半场待核验 · 90分钟赛果已确认':`半场 ${label(match.settlement.ht)} · 正式赛果`:preview?`半场 ${label(preview.ht)} · 已核验比分，模块结算同步中`:'赛前预测'));
       row.append(teams,score);card.append(row);
+      if(coldWatch)return;
       if(active==='胜平负'&&!previewOnly&&!match.settlement&&canSeePrivateReadModules()){
         const source=report;
         const context={allowed:()=>canSeePrivateReadModules()&&active==='胜平负'&&report===source};
@@ -2059,7 +2073,7 @@
         const selected=focus.filter(m=>isIndependentFeatured(m)).length;
         cards.append(el('div','intel-summary',`全池 ${focus.length} 场 · 已完成 ${completed} 场 · 最终精选 ${selected} 场 · 其余待复核或未入选`));
       }
-      if(!focus.length&&!visiblePreview.length){cards.append(el('div','empty',active==='单选精选'?'今日暂无单选参考':active==='独立研判'?'当前日期暂无赛事':active==='今日优选'?'今日暂无优选场次':active==='冷门预警'?'暂无冷门预警':active==='绿色场次'?'当日暂无绿色场次':active==='分差研判'?'当日暂无分差参考场次':'暂无赛事数据'));root.append(cards);return}
+      if(!focus.length&&!visiblePreview.length){cards.append(el('div','empty',active==='单选精选'?'今日暂无单选参考':active==='独立研判'?'当前日期暂无赛事':active==='今日优选'?'今日暂无优选场次':active==='冷门预警'?'暂无冷门预警':active==='绿色场次'?'当日暂无绿色场次':active==='分差研判'?'当日暂无分差参考场次':'暂无赛事数据'));appendColdWatchCards(cards,report.matches);root.append(cards);return}
       const previewSet=new Set(visiblePreview);
       for(const match of matchesByNumber([...focus,...visiblePreview])){
         if(previewSet.has(match)){
@@ -2097,6 +2111,7 @@
         if(hint)card.append(el('div','v4-note',hint));
         cards.append(card)
       }
+      appendColdWatchCards(cards,report.matches);
       root.append(cards);
       refreshLinkedVipIntel();
     }
