@@ -103,61 +103,61 @@
       }
     }
   },
-  "run_id": "49744306749",
-  "checked_at": "2026-12-16T15:30:28.773497+08:00",
+  "run_id": "49745944177",
+  "checked_at": "2026-12-16T15:41:05.612023+08:00",
   "slot": "2026-12-16T15:12:00+08:00",
   "verified_live": {
-    "sale-board:2026-12-16:001": [
+    "503000550": [
       "001",
       "大阪钢巴",
       "柏太阳神",
       "2026-12-16 18:00",
       "2026-12-16T18:00:00+08:00"
     ],
-    "sale-board:2026-12-16:002": [
+    "503000551": [
       "002",
       "鹿岛鹿角",
       "町田泽维",
       "2026-12-16 18:00",
       "2026-12-16T18:00:00+08:00"
     ],
-    "sale-board:2026-12-16:003": [
+    "503122958": [
       "003",
       "巴黎圣曼",
-      "马姆洛迪",
+      "马梅洛迪日落",
       "2026-12-17 00:00",
       "2026-12-16T22:00:00+08:00"
     ],
-    "sale-board:2026-12-16:004": [
+    "503107945": [
       "004",
       "水晶宫",
       "桑德兰",
       "2026-12-17 03:30",
       "2026-12-16T22:00:00+08:00"
     ],
-    "sale-board:2026-12-16:005": [
+    "503107946": [
       "005",
       "利物浦",
       "伯恩茅斯",
       "2026-12-17 04:00",
       "2026-12-16T22:00:00+08:00"
     ],
-    "sale-board:2026-12-16:006": [
+    "503094532": [
       "006",
       "那不勒斯",
       "佛罗伦萨",
       "2026-12-17 04:00",
       "2026-12-16T22:00:00+08:00"
     ],
-    "sale-board:2026-12-16:007": [
+    "503110173": [
       "007",
       "埃因霍温",
-      "维迪斯",
+      "维特斯",
       "2026-12-17 04:00",
       "2026-12-16T22:00:00+08:00"
     ]
   },
-  "source_event": "external_tick",
+  "source_event": "schedule",
   "probe_checkpoint": null,
   "missing_forecasts": {
     "latest": [],
@@ -172,8 +172,16 @@
     "source": {
       "official_confirmed": false,
       "official_open": [],
-      "mirror_available": false,
-      "mirror_listed": [],
+      "mirror_available": true,
+      "mirror_listed": [
+        "001",
+        "002",
+        "003",
+        "004",
+        "005",
+        "006",
+        "007"
+      ],
       "mirror_open": [],
       "board_available": true,
       "board_open": [
@@ -644,7 +652,24 @@
       "accepted": true,
       "source_event": "external_tick",
       "requested": "2026-12-16:002",
-      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/49744504545"
+      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/49744504545",
+      "result": {
+        "run_id": "49744504545",
+        "sale_day": "2026-12-16",
+        "requested": "2026-12-16:002",
+        "selected": [
+          "002"
+        ],
+        "verified": [],
+        "recovered_in_main": [],
+        "schedule_http_status": null,
+        "browser_fixture_checks": 0,
+        "outcomes": {
+          "002": "collection_failed"
+        }
+      },
+      "recovered_in_pages": [],
+      "lost_between_main_and_pages": []
     }
   ],
   "cycles": {
@@ -1418,15 +1443,5 @@
     }
   },
   "decision": "held",
-  "blocked_code_test_run": null,
-  "betfair_repair": {
-    "kind": "betfair",
-    "slot": "2026-12-16T15:12:00+08:00",
-    "checked_at": "2026-12-16T15:30:28.773497+08:00",
-    "run_id": "49744306749",
-    "accepted": true,
-    "source_event": "external_tick",
-    "requested": "2026-12-16:002",
-    "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/49744504545"
-  }
+  "blocked_code_test_run": null
 }
