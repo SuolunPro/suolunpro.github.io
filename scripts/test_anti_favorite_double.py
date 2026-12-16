@@ -62,6 +62,57 @@ class AntiFavoriteDoubleTest(unittest.TestCase):
         lock_picks(reuse_no,snapshot,{"001"},NOW,lambda *args:True)
         self.assertNotIn(KEY,reuse_no["latest.json"]["matches"][0])
 
+    def test_new_valid_signal_withdraws_without_rewriting_published_record(self):
+        before = docs(fixture())
+        open_sale = lambda *args: False
+        lock_picks(before, {}, {"001"}, NOW, open_sale)
+        original = before["latest.json"]["matches"][0][KEY]
+        row = fixture(predicted_at=f"{DAY}T12:30:00+08:00")
+        row["sp_evidence"]["spf"]["captured_at"] = f"{DAY}T12:29:00+08:00"
+        probabilities = row["prediction"]["modules"]["胜平负"]["probabilities"]
+        probabilities.update({"胜": .45, "平": .29, "负": .26})
+        newer = NOW.replace(hour=13)
+        current = docs(row)
+        lock_picks(current, before, {"001"}, newer, open_sale)
+        withdrawn = current["latest.json"]["matches"][0][KEY]
+        self.assertEqual(withdrawn["status"], "WITHDRAWN")
+        self.assertEqual(withdrawn["withdrawn_prediction_at"], row["predicted_at"])
+        self.assertEqual({k: withdrawn[k] for k in original}, original)
+        self.assertEqual(withdrawn, current[f"sales/{DAY}.json"]["matches"][0][KEY])
+        probabilities.update({"胜": .43, "平": .29, "负": .28})
+        returned = docs(row)
+        lock_picks(returned, current, {"001"}, newer, open_sale)
+        self.assertEqual(returned["latest.json"]["matches"][0][KEY], withdrawn)
+
+    def test_no_withdrawal_for_closed_sale_stale_quote_or_missing_inputs(self):
+        before = docs(fixture())
+        lock_picks(before, {}, {"001"}, NOW, lambda *args: False)
+        original = before["latest.json"]["matches"][0][KEY]
+        row = fixture(predicted_at=f"{DAY}T12:30:00+08:00")
+        ordinary = row["prediction"]["modules"]["胜平负"]
+        ordinary["probabilities"].update({"胜": .45, "平": .29, "负": .26})
+        newer = NOW.replace(hour=13)
+        for quote, closed in [(f"{DAY}T12:29:00+08:00", True),
+                              (f"{DAY}T11:58:00+08:00", False),
+                              (None, False)]:
+            row["sp_evidence"]["spf"]["captured_at"] = quote
+            current = docs(row)
+            lock_picks(current, before, {"001"}, newer, lambda *args: closed)
+            self.assertEqual(current["latest.json"]["matches"][0][KEY], original)
+
+    def test_favorite_reversal_cancels_instead_of_replacing_direction(self):
+        before = docs(fixture())
+        lock_picks(before, {}, {"001"}, NOW, lambda *args: False)
+        row = fixture(predicted_at=f"{DAY}T12:30:00+08:00")
+        row["sp_evidence"]["spf"]["captured_at"] = f"{DAY}T12:29:00+08:00"
+        ordinary = row["prediction"]["modules"]["胜平负"]
+        ordinary.update(top1="负", top2=["负", "平"], probabilities={"胜": .26, "平": .30, "负": .44})
+        current = docs(row)
+        lock_picks(current, before, {"001"}, NOW.replace(hour=13), lambda *args: False)
+        pick = current["latest.json"]["matches"][0][KEY]
+        self.assertEqual(pick["status"], "WITHDRAWN")
+        self.assertEqual(pick["picks"], ["平", "负"])
+
     def test_only_verified_ninety_minute_result(self):
         row=fixture(result_verification={"status":"VERIFIED"},
                     settlement={"ft":"1:1","scope":"90min_regular_ft","verified_at":f"{DAY}T20:00:00+08:00"})

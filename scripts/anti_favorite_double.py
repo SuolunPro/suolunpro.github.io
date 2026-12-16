@@ -29,7 +29,7 @@ def obj(value):
 def fixture(match):
     return tuple(str(match.get(k) or "") for k in ("source_id", "match_no", "home", "away", "kickoff"))
 
-def choose(match, *, require_quote_time):
+def confirmed_inputs(match, *, require_quote_time):
     match_id, no, home, away, kickoff = fixture(match)
     predicted = stamp(match.get("predicted_at"))
     ko = stamp(kickoff)
@@ -39,7 +39,7 @@ def choose(match, *, require_quote_time):
     modules = obj(prediction.get("modules"))
     ordinary = obj(modules.get("胜平负"))
     top = ordinary.get("top1")
-    if prediction.get("status") != "PREDICTED" or top not in ("胜", "负"):
+    if prediction.get("status") != "PREDICTED" or top not in DIRECTIONS:
         return None
     probabilities = obj(ordinary.get("probabilities"))
     values = [probabilities.get(side) for side in DIRECTIONS]
@@ -57,6 +57,16 @@ def choose(match, *, require_quote_time):
     if require_quote_time and (source.get("reason") in ("MARKET_NOT_ON_SALE", "IDENTITY_CONFLICT") or
                                match.get("early_sale_preview") or match.get("collection_status") == "PENDING_DATA"):
         return None
+    return modules, ordinary, top, probabilities, prices, source
+
+
+def choose(match, *, require_quote_time):
+    inputs = confirmed_inputs(match, require_quote_time=require_quote_time)
+    if inputs is None:
+        return None
+    modules, ordinary, top, probabilities, prices, source = inputs
+    if top not in ("胜", "负"):
+        return None
     top_two = ordinary.get("top2") or []
     weak_favorite = isinstance(top_two, list) and len(top_two) == 2 and top in top_two and "平" in top_two and probabilities[top] < .45
     warning = obj(modules.get("冷门预警"))
@@ -69,6 +79,28 @@ def choose(match, *, require_quote_time):
     other = "负" if top == "胜" else "胜"
     return {"version": VERSION, "picks": ["平", other], "odds": [prices[1], prices[DIRECTIONS.index(other)]],
             "predicted_at": match["predicted_at"], "quote_at": source.get("captured_at")}
+
+def reassess_locked_pick(match, original, now):
+    """Withdraw only on newer, verified pre-sale evidence; keep the original for scoring."""
+    if original.get("status") == "WITHDRAWN":
+        return original
+    predicted = stamp(match.get("predicted_at"))
+    original_at = stamp(original.get("predicted_at"))
+    issued_at = stamp(original.get("locked_at"))
+    if not (predicted and original_at and issued_at and original_at < predicted and issued_at < predicted <= now):
+        return original
+    inputs = confirmed_inputs(match, require_quote_time=True)
+    if inputs is None:
+        return original
+    quote_at, issued_quote_at = stamp(inputs[-1].get("captured_at")), stamp(original.get("quote_at"))
+    if issued_quote_at and (not quote_at or quote_at < issued_quote_at):
+        return original
+    candidate = choose(match, require_quote_time=True)
+    if candidate and candidate["picks"] == original.get("picks"):
+        return original
+    return {**original, "status": "WITHDRAWN", "withdrawn_at": now.isoformat(),
+            "withdrawn_prediction_at": match["predicted_at"]}
+
 
 def lock_picks(docs, previous, expected, now, is_closed):
     """Choose from the publisher's accepted snapshot, not raw/preview feeds."""
@@ -86,7 +118,10 @@ def lock_picks(docs, previous, expected, now, is_closed):
     for match in forecast["matches"]:
         ident = fixture(match)
         if ident in prior:
-            frozen[ident] = prior[ident]
+            original = prior[ident]
+            frozen[ident] = (reassess_locked_pick(match, original, now)
+                             if day == day_now and str(match["match_no"]) in expected
+                             and not is_closed(match, day, now) else original)
         elif (day >= LIVE_FROM and day == day_now and str(match["match_no"]) in expected
               and not is_closed(match, day, now)):
             pick = choose(match, require_quote_time=True)

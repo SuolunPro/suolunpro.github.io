@@ -1768,12 +1768,22 @@
         }).finally(()=>{antiFavoriteRequest=null;});
       return antiFavoriteRequest;
     }
+    function antiFavoriteCurrent(match,pick,day,now=Date.now()){
+      const saleDay=Date.parse(day+'T00:00:00Z');
+      if(pick.status==='WITHDRAWN'||!Number.isFinite(saleDay)||match.settlement||match.frozen||match.frozen_at)return false;
+      const weekend=[0,6].includes(new Date(saleDay).getUTCDay());
+      const closes=[day+'T'+(weekend?'23':'22')+':00:00+08:00',match.kickoff];
+      for(const field of ['sale_end','sale_end_at','stop_sale_at']){
+        if(match[field])closes.push(match[field]);
+      }
+      return closes.every(t=>sevenGoalDate(t)>now);
+    }
     async function renderAntiFavorite(){
       if(!canSeeAntiFavorite()||!report)return;
       const source=report,seq=++antiFavoriteSequence,root=$('matches');
       const current=()=>seq===antiFavoriteSequence&&source===report&&active==='反热门双选'&&canSeeAntiFavorite();
       $('sale-day').textContent='赛事日期 '+label(source.sale_day);
-      $('fixture-explanation').textContent='普通胜平负双选：平局＋反向胜负。两项中任一项算该场命中。';
+      $('fixture-explanation').textContent='普通胜平负双选：平局＋反向胜负。赛前不再符合条件会退出当前名单，已发布记录仍计入评测。';
       $('section-title').textContent='反热门双选';
       $('hit-rate-label').textContent='当日双选命中率';
       $('hit-rate').textContent='—';$('hit-count').textContent='—';$('pending').textContent='—';
@@ -1783,14 +1793,14 @@
       try{
         const history=await loadAntiFavoriteHistory();
         if(!current())return;
-        const live=[];
+        const live=[],now=Date.now();
         for(const match of source.matches){
           const p=match.anti_favorite_double;
           if(p?.version!==1||!p.locked_at||!antiFavoritePicks(p))continue;
           const s=match.settlement;
           const ft=match.result_verification?.status==='VERIFIED'&&s?.scope==='90min_regular_ft'&&
             antiFavoriteOutcome(s.ft)!==null?s.ft:null;
-          live.push({match,p,ft,ht:ft?s.ht:null,kind:'上线评测'});
+          live.push({match,p,ft,ht:ft?s.ht:null,kind:'上线评测',current:antiFavoriteCurrent(match,p,source.sale_day,now)});
         }
         const historical=[];
         for(const p of history){
@@ -1805,9 +1815,10 @@
         const hit=settled.filter(r=>r.p.picks.includes(antiFavoriteOutcome(r.ft))).length;
         const past=history.filter(r=>antiFavoriteOutcome(r.ft)!==null);
         const pastHit=past.filter(r=>r.picks.includes(antiFavoriteOutcome(r.ft))).length;
-        $('pool-count').textContent=rows.length+' 场入选';
-        $('section-title').textContent='反热门双选 · '+rows.length+'场';
-        $('hit-rate-label').textContent=historical.length?'当日历史评测命中率':'当日双选命中率';
+        const currentRows=rows.filter(r=>r.current),released=rows.filter(r=>!r.current);
+        $('pool-count').textContent='当前入选 '+currentRows.length+' 场';
+        $('section-title').textContent='反热门双选 · '+currentRows.length+'场';
+        $('hit-rate-label').textContent=historical.length?'当日历史评测命中率':'当日已发布评测命中率';
         $('hit-rate').textContent=settled.length?(100*hit/settled.length).toFixed(1)+'%':'—';
         $('hit-count').textContent=hit+'/'+settled.length;
         $('pending').textContent=rows.length-settled.length;
@@ -1817,8 +1828,13 @@
           summary.append(el('div','v4-note','按上线前的赛前归档和已核验赛果统计，与上线评测分开。'));
           cards.append(summary);
         }
-        if(!rows.length)cards.append(el('div','empty','当日暂无反热门双选场次'));
-        for(const r of rows){
+        if(!currentRows.length)cards.append(el('div','empty','当前暂无反热门双选场次'));
+        const records=el('details','anti-favorite-records');
+        if(released.length){
+          const withdrawn=released.filter(r=>r.p.status==='WITHDRAWN').length;
+          records.append(el('summary','intel-summary','已发布记录 · '+released.length+' 场'+(withdrawn?'（已取消 '+withdrawn+' 场）':'')));
+        }
+        for(const r of [...currentRows,...released]){
           const card=el('article','card'),actual=antiFavoriteOutcome(r.ft);
           fixture(card,{...r.match,settlement:actual?{ft:r.ft,ht:r.ht}:null});
           const grid=el('div','triplet pair');
@@ -1832,9 +1848,11 @@
           const ok=actual&&r.p.picks.includes(actual);
           analysis.append(el('div','v4-verdict'+(actual?(ok?' hit':' miss'):''),
             actual?(ok?'✓ 命中 · ':'✕ 未命中 · ')+ (actual==='平'?'普通平局':actual==='胜'?'主胜':'客胜'):'等待赛果核验'));
-          analysis.append(el('div','v4-note',r.kind));
-          card.append(analysis);cards.append(card);
+          analysis.append(el('div','v4-note',r.p.status==='WITHDRAWN'?'已取消当前推荐 · 保留评测':r.kind));
+          card.append(analysis);
+          (r.current?cards:records).append(card);
         }
+        if(released.length)cards.append(records);
         root.replaceChildren(cards);
       }catch{
         if(current())root.replaceChildren(el('div','error','反热门双选暂时无法加载，请刷新重试。'));
@@ -2208,7 +2226,7 @@
     let followLatestDay=true,reportFingerprint='',loadSequence=0;
     const dayCache=new Map();
     function reportSignature(data){
-      const changes=JSON.stringify(data.matches?.map(m=>[m.pair_probability_change??null,m.anti_favorite_double?.locked_at??null,m.seven_goal_radar?.locked_at??null])??[]);
+      const changes=JSON.stringify(data.matches?.map(m=>[m.pair_probability_change??null,m.anti_favorite_double?.locked_at??null,m.anti_favorite_double?.withdrawn_at??null,m.seven_goal_radar?.locked_at??null])??[]);
       return String(data.sale_day)+'|'+String(data.generated_at||'')+'|'+String(data.matches?.length||0)+'|'+String(data.matches?.filter(m=>m.settlement).length||0)+'|'+changes+'|'+JSON.stringify(data.previewMatches||[]);
     }
     const saleDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
