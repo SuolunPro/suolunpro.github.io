@@ -234,7 +234,19 @@ def choose_action(*, slot, now, live, busy, prediction_covered, candidates, page
         recent = any(item["kind"] in {"forecast", "sp", "betfair"}
                      and now - local(item["checked_at"]) < timedelta(minutes=20)
                      for item in day_actions)
-        return None if recent or (slot and forecast_reserved) else "forecast"
+        if recent:
+            return None
+        if slot and forecast_reserved:
+            # One fresh, unbound recovery after the morning slot expires.
+            # A dispatch receipt alone does not prove a snapshot was published.
+            forecasts = [item for item in actions if item["kind"] == "forecast"]
+            if (now - slot <= timedelta(minutes=90) or len(forecasts) != 1
+                    or forecasts[0].get("accepted") is not True
+                    or forecasts[0].get("reason") != "early_forecast_pending"
+                    or local(forecasts[0]["checked_at"]) > slot + timedelta(minutes=90)
+                    or not missing_qualified):
+                return None
+        return "forecast"
     if missing_qualified:
         recent = any(item["kind"] in {"forecast", "sp", "betfair"}
                      and now - local(item["checked_at"]) < timedelta(minutes=20)
