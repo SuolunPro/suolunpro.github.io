@@ -71,7 +71,8 @@ jobs:
           set -euo pipefail
           printf 'Engine4 source revision: %s\n' "$(git rev-parse HEAD)"
           test -s ../website/data/engine4/latest.json
-          cp ../website/engine4/market_bridge.py engine4/market_bridge.py
+          # Use the same canonical engine bridge as the collector and audit; never overlay stale code.
+          test -s engine4/reviewed_fixture_names.py
           cp ../website/data/engine4/latest.json data/engine4/latest.json
           cp ../website/data/engine4/sales/*.json data/engine4/sales/
           for day in "$(TZ=Asia/Shanghai date +%F)" "$(TZ=Asia/Shanghai date -d tomorrow +%F)"; do
