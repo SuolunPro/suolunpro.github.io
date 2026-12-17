@@ -2166,7 +2166,11 @@
       }
       if(active==='今日优选'){special(card,match);return;}
       if(!picks){
-        const message=statuses[data?.status]||
+        // Early previews can have a valid handicap market before SPF is offered.
+        const handicapOnlyPreview=market==='spf'&&match.early_sale_preview===true&&
+          match.spf==null&&sp?.reason==='BOTH_QUOTES_UNAVAILABLE'&&data?.status==='COLLECTION_FAILED'&&
+          Array.isArray(match.rqspf)&&match.rqspf.length===3&&match.rqspf.every(v=>Number.isFinite(v)&&v>1);
+        const message=handicapOnlyPreview?'未开售':statuses[data?.status]||
           (sp?.reason==='MARKET_NOT_ON_SALE'?'未开售':
             ['BOTH_QUOTES_UNAVAILABLE','PRIMARY_UNAVAILABLE_NO_BACKUP','SP_STALE_OR_OUTSIDE_SALE'].includes(sp?.reason)?'采集失败':'数据不足');
         card.append(el('div','v4-verdict',message));
