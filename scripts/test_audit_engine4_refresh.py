@@ -97,6 +97,22 @@ class PublicRefreshAuditTests(unittest.TestCase):
         self.assertIsNone(choose_action(**(self.inputs | {"busy": True})))
         self.assertIsNone(choose_action(**(self.inputs | {"live": False})))
 
+    def test_missing_preview_after_expired_slot_allows_one_fresh_recovery(self):
+        slot = datetime(2026, 12, 17, 9, 12, tzinfo=BJT)
+        now = slot + timedelta(minutes=93)
+        first = dict(kind="forecast", accepted=True, reason="early_forecast_pending",
+                     checked_at=slot.replace(hour=10, minute=0).isoformat())
+        opts = self.inputs | dict(slot=slot, now=now, new_sale_missing=True,
+                                  missing_qualified={"001"}, actions=[first], day_actions=[first])
+        self.assertEqual(choose_action(**opts), "forecast")
+        for change in (dict(busy=True), dict(now=now - timedelta(minutes=3)),
+                       dict(actions=[first, first]), dict(actions=[dict(first, accepted=None)]),
+                       dict(day_actions=[dict(first, checked_at=now.isoformat())]),
+                       dict(missing_qualified=set()), dict(new_sale_missing=False),
+                       dict(actions=[dict(first, checked_at=now.isoformat())])):
+            with self.subTest(change=change):
+                self.assertIsNone(choose_action(**(opts | change)))
+
     def test_open_new_sale_triggers_without_a_scheduled_slot(self):
         now = datetime(2026, 12, 1, 8, 0, tzinfo=BJT)
         options = self.inputs | {"slot": None, "now": now, "new_sale_missing": True}
