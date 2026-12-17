@@ -99,6 +99,9 @@ def inventory(doc, day, expected):
 
 
 def market(doc, day, live, now):
+    from reviewed_sale_aliases import install
+    from ops.engine4_live_sale import TEAM_ALIASES, TEAM_IDS
+    install(TEAM_ALIASES, TEAM_IDS)
     from ops.engine4_live_sale import live_fixture_proof
 
     missing, eligible = [], []
@@ -326,6 +329,9 @@ def record_forecast_failure(actions, event):
 
 def run_audit():
     # Only the sale evidence adapter is imported from the read-only engine checkout.
+    from reviewed_sale_aliases import install
+    from ops.engine4_live_sale import TEAM_ALIASES, TEAM_IDS
+    install(TEAM_ALIASES, TEAM_IDS)
     from ops.engine4_live_sale import eligible
 
     if os.environ.get("GITHUB_REPOSITORY") != REPO:
