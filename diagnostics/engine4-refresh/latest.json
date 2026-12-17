@@ -117,21 +117,42 @@
       }
     }
   },
-  "run_id": "49968138973",
-  "checked_at": "2026-12-17T11:30:30.614632+08:00",
+  "run_id": "49970197344",
+  "checked_at": "2026-12-17T11:45:32.729883+08:00",
   "slot": "2026-12-17T11:12:00+08:00",
   "verified_live": {
-    "sale-board:2026-12-17:001": [
+    "503073862": [
       "001",
       "贝红星",
       "特拉布宗",
       "2026-12-18 04:00",
       "2026-12-17T22:00:00+08:00"
     ],
-    "sale-board:2026-12-17:002": [
+    "503075328": [
       "002",
       "特温特",
       "阿拉木图",
+      "2026-12-18 04:00",
+      "2026-12-17T22:00:00+08:00"
+    ],
+    "503073832": [
+      "004",
+      "亚特兰大",
+      "米亚尔比",
+      "2026-12-18 04:00",
+      "2026-12-17T22:00:00+08:00"
+    ],
+    "503073866": [
+      "007",
+      "根特",
+      "布兰",
+      "2026-12-18 04:00",
+      "2026-12-17T22:00:00+08:00"
+    ],
+    "503073839": [
+      "008",
+      "阿贾克斯",
+      "赫塔菲",
       "2026-12-18 04:00",
       "2026-12-17T22:00:00+08:00"
     ],
@@ -139,13 +160,6 @@
       "003",
       "中日德兰",
       "斯海杜克",
-      "2026-12-18 04:00",
-      "2026-12-17T22:00:00+08:00"
-    ],
-    "sale-board:2026-12-17:004": [
-      "004",
-      "亚特兰大",
-      "米亚尔比",
       "2026-12-18 04:00",
       "2026-12-17T22:00:00+08:00"
     ],
@@ -160,20 +174,6 @@
       "006",
       "摩纳哥",
       "红色小鬼",
-      "2026-12-18 04:00",
-      "2026-12-17T22:00:00+08:00"
-    ],
-    "sale-board:2026-12-17:007": [
-      "007",
-      "根特",
-      "布兰",
-      "2026-12-18 04:00",
-      "2026-12-17T22:00:00+08:00"
-    ],
-    "sale-board:2026-12-17:008": [
-      "008",
-      "阿贾克斯",
-      "赫塔费",
       "2026-12-18 04:00",
       "2026-12-17T22:00:00+08:00"
     ]
@@ -209,9 +209,32 @@
     "source": {
       "official_confirmed": false,
       "official_open": [],
-      "mirror_available": false,
-      "mirror_listed": [],
+      "mirror_available": true,
+      "mirror_listed": [
+        "001",
+        "002",
+        "003",
+        "004",
+        "005",
+        "006",
+        "007",
+        "008"
+      ],
       "mirror_open": [],
+      "rejections": [
+        {
+          "number": "003",
+          "reason": "IDENTITY_CONFLICT"
+        },
+        {
+          "number": "005",
+          "reason": "IDENTITY_CONFLICT"
+        },
+        {
+          "number": "006",
+          "reason": "IDENTITY_CONFLICT"
+        }
+      ],
       "board_available": true,
       "board_open": [
         "001",
@@ -309,7 +332,20 @@
   "busy": false,
   "active_runs": [],
   "sp": {
-    "gaps": {},
+    "gaps": {
+      "003": {
+        "spf": "IDENTITY_CONFLICT",
+        "rqspf": "IDENTITY_CONFLICT"
+      },
+      "005": {
+        "spf": "IDENTITY_CONFLICT",
+        "rqspf": "IDENTITY_CONFLICT"
+      },
+      "006": {
+        "spf": "IDENTITY_CONFLICT",
+        "rqspf": "IDENTITY_CONFLICT"
+      }
+    },
     "repair_candidates": []
   },
   "betfair": {
@@ -526,20 +562,31 @@
       "accepted": true,
       "source_event": "external_tick",
       "requested": "2026-12-17:001,002,008",
-      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/49968320434"
+      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/49968320434",
+      "result": {
+        "run_id": "49968320434",
+        "sale_day": "2026-12-17",
+        "requested": "2026-12-17:001,002,008",
+        "selected": [
+          "001",
+          "002",
+          "008"
+        ],
+        "verified": [],
+        "recovered_in_main": [],
+        "schedule_http_status": null,
+        "browser_fixture_checks": 2,
+        "outcomes": {
+          "001": "fixture_mapping_unavailable",
+          "002": "collection_failed",
+          "008": "fixture_mapping_unavailable"
+        }
+      },
+      "recovered_in_pages": [],
+      "lost_between_main_and_pages": []
     }
   ],
   "cycles": {},
   "decision": "held",
-  "blocked_code_test_run": null,
-  "betfair_repair": {
-    "kind": "betfair",
-    "slot": "2026-12-17T11:12:00+08:00",
-    "checked_at": "2026-12-17T11:30:30.614632+08:00",
-    "run_id": "49968138973",
-    "accepted": true,
-    "source_event": "external_tick",
-    "requested": "2026-12-17:001,002,008",
-    "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/49968320434"
-  }
+  "blocked_code_test_run": null
 }
