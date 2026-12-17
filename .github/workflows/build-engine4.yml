@@ -71,6 +71,8 @@ jobs:
           set -euo pipefail
           printf 'Engine4 source revision: %s\n' "$(git rev-parse HEAD)"
           test -s ../website/data/engine4/latest.json
+          cp ../website/scripts/reviewed_sale_aliases.py ops/reviewed_sale_aliases.py
+          printf '\nfrom ops.reviewed_sale_aliases import install as _install_aliases\n_install_aliases(TEAM_ALIASES, TEAM_IDS)\n' >> ops/engine4_live_sale.py
           cp ../website/engine4/market_bridge.py engine4/market_bridge.py
           cp ../website/data/engine4/latest.json data/engine4/latest.json
           cp ../website/data/engine4/sales/*.json data/engine4/sales/
