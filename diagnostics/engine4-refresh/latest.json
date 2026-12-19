@@ -1,13 +1,6 @@
 {
   "fixture_freshness": {
     "latest": {
-      "004": {
-        "predicted_at": "2026-12-19T05:19:50.424453+00:00",
-        "collection_checked_at": "2026-12-19T05:19:28.641486+00:00",
-        "early_sale_preview": false,
-        "fresh_for_slot": false,
-        "preview_promotion_pending": false
-      },
       "005": {
         "predicted_at": "2026-12-19T05:20:11.977406+00:00",
         "collection_checked_at": "2026-12-19T05:19:50.442434+00:00",
@@ -115,13 +108,6 @@
       }
     },
     "sales/2026-12-19": {
-      "004": {
-        "predicted_at": "2026-12-19T05:19:50.424453+00:00",
-        "collection_checked_at": "2026-12-19T05:19:28.641486+00:00",
-        "early_sale_preview": false,
-        "fresh_for_slot": false,
-        "preview_promotion_pending": false
-      },
       "005": {
         "predicted_at": "2026-12-19T05:20:11.977406+00:00",
         "collection_checked_at": "2026-12-19T05:19:50.442434+00:00",
@@ -229,17 +215,10 @@
       }
     }
   },
-  "run_id": "50456034825",
-  "checked_at": "2026-12-19T14:45:29.032780+08:00",
+  "run_id": "50457343845",
+  "checked_at": "2026-12-19T15:00:33.025359+08:00",
   "slot": "2026-12-19T14:12:00+08:00",
   "verified_live": {
-    "503000587": [
-      "004",
-      "川崎前锋",
-      "柏太阳神",
-      "2026-12-19 15:00",
-      "2026-12-19T15:00:00+08:00"
-    ],
     "503041416": [
       "005",
       "墨尔本城",
@@ -350,7 +329,6 @@
   "probe_checkpoint": null,
   "missing_forecasts": {
     "latest": [
-      "004",
       "005",
       "006",
       "007",
@@ -368,7 +346,6 @@
       "019"
     ],
     "sales/2026-12-19": [
-      "004",
       "005",
       "006",
       "007",
@@ -415,9 +392,14 @@
         "019"
       ],
       "mirror_open": [],
+      "rejections": [
+        {
+          "number": "004",
+          "reason": "SALE_BOARD_CLOSED"
+        }
+      ],
       "board_available": true,
       "board_open": [
-        "004",
         "005",
         "006",
         "007",
@@ -589,7 +571,6 @@
         "007"
       ],
       "eligible_missing": [
-        "004",
         "005",
         "007"
       ]
@@ -604,7 +585,6 @@
         "007"
       ],
       "eligible_missing": [
-        "004",
         "005",
         "007"
       ]
@@ -619,7 +599,6 @@
         "007"
       ],
       "eligible_missing": [
-        "004",
         "005",
         "007"
       ]
@@ -634,7 +613,6 @@
         "007"
       ],
       "eligible_missing": [
-        "004",
         "005",
         "007"
       ]
@@ -1071,7 +1049,28 @@
       "accepted": true,
       "source_event": "external_tick",
       "requested": "2026-12-19:004,005,007",
-      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/50456113001"
+      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/50456113001",
+      "result": {
+        "run_id": "50456113001",
+        "sale_day": "2026-12-19",
+        "requested": "2026-12-19:004,005,007",
+        "selected": [
+          "004",
+          "005",
+          "007"
+        ],
+        "verified": [],
+        "recovered_in_main": [],
+        "schedule_http_status": null,
+        "browser_fixture_checks": 3,
+        "outcomes": {
+          "004": "collection_failed",
+          "005": "fixture_mapping_unavailable",
+          "007": "fixture_mapping_unavailable"
+        }
+      },
+      "recovered_in_pages": [],
+      "lost_between_main_and_pages": []
     }
   ],
   "cycles": {
@@ -1637,15 +1636,5 @@
     }
   },
   "decision": "held",
-  "blocked_code_test_run": null,
-  "betfair_repair": {
-    "kind": "betfair",
-    "slot": "2026-12-19T14:12:00+08:00",
-    "checked_at": "2026-12-19T14:45:29.032780+08:00",
-    "run_id": "50456034825",
-    "accepted": true,
-    "source_event": "external_tick",
-    "requested": "2026-12-19:004,005,007",
-    "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/50456113001"
-  }
+  "blocked_code_test_run": null
 }
