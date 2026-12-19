@@ -1,13 +1,6 @@
 {
   "fixture_freshness": {
     "latest": {
-      "003": {
-        "predicted_at": "2026-12-19T05:19:28.623409+00:00",
-        "collection_checked_at": "2026-12-19T05:19:06.813942+00:00",
-        "early_sale_preview": false,
-        "fresh_for_slot": true,
-        "preview_promotion_pending": false
-      },
       "004": {
         "predicted_at": "2026-12-19T05:19:50.424453+00:00",
         "collection_checked_at": "2026-12-19T05:19:28.641486+00:00",
@@ -122,13 +115,6 @@
       }
     },
     "sales/2026-12-19": {
-      "003": {
-        "predicted_at": "2026-12-19T05:19:28.623409+00:00",
-        "collection_checked_at": "2026-12-19T05:19:06.813942+00:00",
-        "early_sale_preview": false,
-        "fresh_for_slot": true,
-        "preview_promotion_pending": false
-      },
       "004": {
         "predicted_at": "2026-12-19T05:19:50.424453+00:00",
         "collection_checked_at": "2026-12-19T05:19:28.641486+00:00",
@@ -243,17 +229,10 @@
       }
     }
   },
-  "run_id": "50450544598",
-  "checked_at": "2026-12-19T13:45:38.938475+08:00",
+  "run_id": "50451836027",
+  "checked_at": "2026-12-19T14:00:31.635184+08:00",
   "slot": "2026-12-19T13:12:00+08:00",
   "verified_live": {
-    "503000591": [
-      "003",
-      "神户胜利",
-      "横滨水手",
-      "2026-12-19 14:00",
-      "2026-12-19T14:00:00+08:00"
-    ],
     "503000587": [
       "004",
       "川崎前锋",
@@ -403,9 +382,14 @@
         "019"
       ],
       "mirror_open": [],
+      "rejections": [
+        {
+          "number": "003",
+          "reason": "SALE_BOARD_CLOSED"
+        }
+      ],
       "board_available": true,
       "board_open": [
-        "003",
         "004",
         "005",
         "006",
@@ -578,7 +562,6 @@
         "007"
       ],
       "eligible_missing": [
-        "003",
         "004",
         "005",
         "007"
@@ -594,7 +577,6 @@
         "007"
       ],
       "eligible_missing": [
-        "003",
         "004",
         "005",
         "007"
@@ -610,7 +592,6 @@
         "007"
       ],
       "eligible_missing": [
-        "003",
         "004",
         "005",
         "007"
@@ -626,7 +607,6 @@
         "007"
       ],
       "eligible_missing": [
-        "003",
         "004",
         "005",
         "007"
@@ -1040,7 +1020,30 @@
       "accepted": true,
       "source_event": "external_tick",
       "requested": "2026-12-19:003,004,005,007",
-      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/50450624146"
+      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/50450624146",
+      "result": {
+        "run_id": "50450624146",
+        "sale_day": "2026-12-19",
+        "requested": "2026-12-19:003,004,005,007",
+        "selected": [
+          "003",
+          "004",
+          "005",
+          "007"
+        ],
+        "verified": [],
+        "recovered_in_main": [],
+        "schedule_http_status": null,
+        "browser_fixture_checks": 4,
+        "outcomes": {
+          "003": "source_market_missing",
+          "004": "source_market_missing",
+          "005": "fixture_mapping_unavailable",
+          "007": "fixture_mapping_unavailable"
+        }
+      },
+      "recovered_in_pages": [],
+      "lost_between_main_and_pages": []
     }
   ],
   "cycles": {
@@ -1606,15 +1609,5 @@
     }
   },
   "decision": "held",
-  "blocked_code_test_run": null,
-  "betfair_repair": {
-    "kind": "betfair",
-    "slot": "2026-12-19T13:12:00+08:00",
-    "checked_at": "2026-12-19T13:45:38.938475+08:00",
-    "run_id": "50450544598",
-    "accepted": true,
-    "source_event": "external_tick",
-    "requested": "2026-12-19:003,004,005,007",
-    "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/50450624146"
-  }
+  "blocked_code_test_run": null
 }
