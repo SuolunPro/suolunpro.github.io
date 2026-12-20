@@ -317,7 +317,7 @@ const createIntel=function createIntel(){
   const list=n('div','intel-work-list'),overview=n('div','intel-overview'),filters=n('div','intel-filter'),entries=n('div','intel-entries'),detail=n('div','intel-detail-view'),notice=n('p','intel-disclaimer','赛前情报仅供参考。');
   const phaseNames={upcoming:'未开赛',started:'进行中 / 待核验',finished:'已完赛'};
   const buttons={},counts={},metricValues={};
-  for(const [k,title] of [['total','赛事总数'],['basic','基本面收录'],['intel','文字情报']]){const cell=n('div','intel-overview-cell'),v=n('strong','','0');metricValues[k]=v;cell.append(v,n('span','',title));overview.append(cell)}
+  for(const [k,title] of [['total','赛事总数'],['basic','基本面收录'],['intel','文字情报']]){const cell=n('div','intel-overview-cell'),v=n('strong','','—');metricValues[k]=v;cell.append(v,n('span','',title));overview.append(cell)}
   for(const [k,title] of Object.entries(phaseNames)){const b=n('button','intel-filter-button');b.type='button';const number=n('span','intel-filter-count');counts[k]=number;b.append(n('span','',title),number);b.onclick=()=>{filter=k;showList();go(0)};buttons[k]=b;filters.append(b)}
   const pregameNotice=n('aside','intel-pregame-notice');
   pregameNotice.append(n('strong','','赛前说明'),n('p','','比赛日 12:00（北京时间）起，赛前情报分批更新，赛后冻结存档。'));
@@ -349,7 +349,7 @@ const createIntel=function createIntel(){
   function syncList(){
    const stats=coverage(rows),phases={upcoming:[],started:[],finished:[]},now=clock();
    for(const r of rows)phases[fixturePhase(r.match,now)].push(r);
-   for(const k of Object.keys(metricValues))metricValues[k].textContent=String(stats[k]);
+   for(const k of Object.keys(metricValues))metricValues[k].textContent=k==='basic'&&stats.total>0&&stats.basic===0?'待补充':String(stats[k]);
    for(const k of Object.keys(buttons)){counts[k].textContent=String(phases[k].length);buttons[k].setAttribute('aria-pressed',String(k===filter));buttons[k].classList.toggle('selected',k===filter)}
    const desired=[];
    for(const r of phases[filter]){
