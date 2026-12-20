@@ -4,7 +4,7 @@ const createIntel=function createIntel(){
  const iso=v=>typeof v==='string'&&Number.isFinite(Date.parse(v)),str=v=>typeof v==='string'&&!!v.trim(),dayOk=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||''),kick=v=>String(v??'').replace('T',' ').slice(0,16);
  const endpointOk=v=>typeof v==='string'&&/^https:\/\/zssourkgabcxibggwhqm\.supabase\.co\/functions\/v1\/[a-z0-9-]+$/.test(v);
  // Only explicit, verified aliases for the same competition are interchangeable.
- const leagueKey=v=>v==='欧罗巴'||v==='欧罗巴杯'?'欧罗巴杯':v;
+ const leagueKey=v=>v==='欧罗巴'||v==='欧罗巴杯'?'欧罗巴杯':v==='澳洲甲'?'澳超':v;
 
  const factorNames=['交锋','状态','主客','阵容','指数','人气'];
  // Accept only the server's display contract. No factor scoring or weights run in the browser.
