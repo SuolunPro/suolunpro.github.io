@@ -201,8 +201,8 @@
       }
     }
   },
-  "run_id": "50604900773",
-  "checked_at": "2026-12-20T17:00:44.050492+08:00",
+  "run_id": "50605886489",
+  "checked_at": "2026-12-20T17:10:54.427067+08:00",
   "slot": "2026-12-20T16:12:00+08:00",
   "verified_live": {
     "502996246": [
@@ -304,7 +304,7 @@
       "2026-12-20T23:00:00+08:00"
     ]
   },
-  "source_event": "external_tick",
+  "source_event": "schedule",
   "probe_checkpoint": null,
   "missing_forecasts": {
     "latest": [],
@@ -441,36 +441,13 @@
       "duplicates": [],
       "missing": [],
       "pending": []
-    },
-    "pages/sales/2026-12-20": {
-      "numbers": [
-        "001",
-        "002",
-        "003",
-        "004",
-        "005",
-        "006",
-        "007",
-        "008",
-        "009",
-        "010",
-        "011",
-        "012",
-        "013",
-        "014",
-        "015"
-      ],
-      "ordered": true,
-      "duplicates": [],
-      "missing": [],
-      "pending": []
     }
   },
   "sale_status": "sale_open",
   "new_sale_snapshot_missing": false,
   "prediction_covered": true,
-  "covered": true,
-  "publication_status": "verified",
+  "covered": false,
+  "publication_status": "pages_pending",
   "snapshot_issues": {},
   "busy": false,
   "active_runs": [],
@@ -496,12 +473,6 @@
         "001"
       ],
       "eligible_missing": []
-    },
-    "pages/sales/2026-12-20": {
-      "missing": [
-        "001"
-      ],
-      "eligible_missing": []
     }
   },
   "public_repository": {
@@ -509,10 +480,11 @@
     "sales/2026-12-20": "2026-12-20T08:23:57.105388+00:00"
   },
   "pages": {
-    "latest": "2026-12-20T08:23:57.105388+00:00",
-    "sales/2026-12-20": "2026-12-20T08:23:57.105388+00:00"
+    "latest": "2026-12-20T08:23:57.105388+00:00"
   },
-  "pages_errors": {},
+  "pages_errors": {
+    "sales/2026-12-20": "HTTP Error 503: Service Unavailable"
+  },
   "fresh_forecasts": [
     "002",
     "003",
@@ -961,6 +933,14 @@
       "accepted": true,
       "source_event": "external_tick",
       "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/50600796421"
+    },
+    {
+      "kind": "pages",
+      "slot": "2026-12-20T16:12:00+08:00",
+      "checked_at": "2026-12-20T17:10:54.427067+08:00",
+      "run_id": "50605886489",
+      "accepted": null,
+      "source_event": "schedule"
     }
   ],
   "cycles": {
