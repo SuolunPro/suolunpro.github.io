@@ -5,28 +5,28 @@
         "predicted_at": "2026-12-21T10:48:16.543891+00:00",
         "collection_checked_at": "2026-12-21T10:47:33.497879+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       },
       "003": {
         "predicted_at": "2026-12-21T10:48:59.694208+00:00",
         "collection_checked_at": "2026-12-21T10:48:16.569907+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       },
       "004": {
         "predicted_at": "2026-12-21T10:49:42.249633+00:00",
         "collection_checked_at": "2026-12-21T10:48:59.708753+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       },
       "005": {
         "predicted_at": "2026-12-21T10:50:25.028131+00:00",
         "collection_checked_at": "2026-12-21T10:49:42.264436+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       }
     },
@@ -35,35 +35,35 @@
         "predicted_at": "2026-12-21T10:48:16.543891+00:00",
         "collection_checked_at": "2026-12-21T10:47:33.497879+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       },
       "003": {
         "predicted_at": "2026-12-21T10:48:59.694208+00:00",
         "collection_checked_at": "2026-12-21T10:48:16.569907+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       },
       "004": {
         "predicted_at": "2026-12-21T10:49:42.249633+00:00",
         "collection_checked_at": "2026-12-21T10:48:59.708753+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       },
       "005": {
         "predicted_at": "2026-12-21T10:50:25.028131+00:00",
         "collection_checked_at": "2026-12-21T10:49:42.264436+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       }
     }
   },
-  "run_id": "50785773268",
-  "checked_at": "2026-12-21T19:00:51.254887+08:00",
-  "slot": "2026-12-21T18:42:00+08:00",
+  "run_id": "50788369145",
+  "checked_at": "2026-12-21T19:15:34.770545+08:00",
+  "slot": "2026-12-21T19:12:00+08:00",
   "verified_live": {
     "503023563": [
       "002",
@@ -97,8 +97,18 @@
   "source_event": "external_tick",
   "probe_checkpoint": null,
   "missing_forecasts": {
-    "latest": [],
-    "sales/2026-12-21": []
+    "latest": [
+      "002",
+      "003",
+      "004",
+      "005"
+    ],
+    "sales/2026-12-21": [
+      "002",
+      "003",
+      "004",
+      "005"
+    ]
   },
   "omitted_qualified": {
     "latest": [],
@@ -188,9 +198,9 @@
   },
   "sale_status": "sale_open",
   "new_sale_snapshot_missing": false,
-  "prediction_covered": true,
-  "covered": true,
-  "publication_status": "verified",
+  "prediction_covered": false,
+  "covered": false,
+  "publication_status": "prediction_pending",
   "snapshot_issues": {},
   "busy": false,
   "active_runs": [],
@@ -245,12 +255,7 @@
     "sales/2026-12-21": "2026-12-21T10:50:51.217071+00:00"
   },
   "pages_errors": {},
-  "fresh_forecasts": [
-    "002",
-    "003",
-    "004",
-    "005"
-  ],
+  "fresh_forecasts": [],
   "build": {
     "run_id": "50783459921",
     "sale_day": "2026-12-21",
@@ -678,7 +683,32 @@
       "accepted": true,
       "source_event": "external_tick",
       "requested": "2026-12-21:005",
-      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/50785909794"
+      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/50785909794",
+      "result": {
+        "run_id": "50785909794",
+        "sale_day": "2026-12-21",
+        "requested": "2026-12-21:005",
+        "selected": [
+          "005"
+        ],
+        "verified": [],
+        "recovered_in_main": [],
+        "schedule_http_status": 200,
+        "browser_fixture_checks": 1,
+        "outcomes": {
+          "005": "fixture_mapping_unavailable"
+        }
+      },
+      "recovered_in_pages": [],
+      "lost_between_main_and_pages": []
+    },
+    {
+      "kind": "forecast",
+      "slot": "2026-12-21T19:12:00+08:00",
+      "checked_at": "2026-12-21T19:15:34.770545+08:00",
+      "run_id": "50788369145",
+      "accepted": null,
+      "source_event": "external_tick"
     }
   ],
   "cycles": {
@@ -1696,15 +1726,5 @@
     }
   },
   "decision": "held",
-  "blocked_code_test_run": null,
-  "betfair_repair": {
-    "kind": "betfair",
-    "slot": "2026-12-21T18:42:00+08:00",
-    "checked_at": "2026-12-21T19:00:51.254887+08:00",
-    "run_id": "50785773268",
-    "accepted": true,
-    "source_event": "external_tick",
-    "requested": "2026-12-21:005",
-    "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/50785909794"
-  }
+  "blocked_code_test_run": null
 }
