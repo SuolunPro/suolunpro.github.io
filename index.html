@@ -1790,7 +1790,7 @@
         fixture(card,match);
         const grid=el('div','triplet pair'), analysis=el('div','analysis');
         const handicap=el('div','datum primary');
-        handicap.append(el('span','','官方让球'),el('b','',line>0?'主受让 '+line+' 球':'主让 '+Math.abs(line)+' 球'));
+        handicap.append(el('span','','官方让球'),el('b','','主'+(line>0?'+':'')+line));
         const pick=el('div','datum'+(hit===true?' hit':''));
         pick.append(el('span','','参考方向'),el('b','',direction));grid.append(handicap,pick);
         analysis.append(grid);card.append(analysis);
