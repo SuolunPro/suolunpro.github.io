@@ -1424,11 +1424,11 @@
       note.style.cssText='font-size:12px;font-weight:600;margin-top:9px;color:'+color+';';
       return note;
     }
-    // Presentation only: a live reference, not a formal selection or a result.
-    function showFtHandicapLossReference(match,now=Date.now()){
+    // Presentation only: live reference and a labeled replay of pre-launch archives.
+    function showFtHandicapLossReference(match,now=Date.now(),archive=false){
       if(match.prediction?.status!=='PREDICTED'||match.early_sale_preview||
-        match.collection_status==='PENDING_DATA'||match.settlement||match.supabase_verified_score||
-        match.frozen||match.frozen_at)return false;
+        match.collection_status==='PENDING_DATA'||(!archive&&(match.settlement||match.supabase_verified_score||
+        match.frozen||match.frozen_at)))return false;
       const modules=match.prediction.modules||{};
       const ft=modules['胜平负'],rq=modules['让球'];
       const isWinLoss=p=>Array.isArray(p)&&p.length===2&&p.includes('胜')&&p.includes('负');
@@ -1455,10 +1455,14 @@
       return now<cutoff&&current<=now&&ftPrevious<current&&rqPrevious<current;
     }
     function appendFtHandicapLossReference(card,match){
-      if(!showFtHandicapLossReference(match))return;
+      const day=report?.sale_day,ko=sevenGoalDate(match.kickoff);
+      const archive=typeof day==='string'&&day>='2026-11-06'&&day<'2026-12-21'&&
+        (!match.sale_day||match.sale_day===day)&&match.result_verification?.status==='VERIFIED'&&
+        match.settlement?.scope==='90min_regular_ft'&&ko<Date.now();
+      if(!showFtHandicapLossReference(match,archive?sevenGoalDate(match.predicted_at):Date.now(),archive))return;
       const note=el('div','v4-handicap-loss-reference');
       note.style.cssText='margin-top:9px;padding:8px 10px;border:1px solid #e4e9ef;border-radius:8px;background:#f7f9fc;color:#344054;font-size:12px;line-height:1.55;';
-      note.append(el('strong','','让负参考（主让 1 球）'));
+      note.append(el('strong','',archive?'让负参考（主让 1 球） · 历史回看':'让负参考（主让 1 球）'));
       card.append(note);
     }
     function ftHandicapRiskNote(card,match){
