@@ -1458,8 +1458,7 @@
       if(!showFtHandicapLossReference(match))return;
       const note=el('div','v4-handicap-loss-reference');
       note.style.cssText='margin-top:9px;padding:8px 10px;border:1px solid #e4e9ef;border-radius:8px;background:#f7f9fc;color:#344054;font-size:12px;line-height:1.55;';
-      note.append(el('strong','','胜负概率接近｜让负参考（主让 1 球）'),
-        el('div','','平局概率上升，且让负概率未下降。仅供参考。'));
+      note.append(el('strong','','让负参考（主让 1 球）'));
       card.append(note);
     }
     function ftHandicapRiskNote(card,match){
