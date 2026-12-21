@@ -1773,14 +1773,16 @@
       $('rolling-hit-rate').hidden=true;
       const updateNotice=$('review-update-notice');if(updateNotice)updateNotice.style.display='none';
       for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
-      $('hit-rate-label').textContent='当日正式命中率';
+      const historicalDay=report.sale_day<'2026-12-21';
+      $('hit-rate-label').textContent=historicalDay?'当日历史命中率':'当日正式命中率';
       const rows=matchesByNumber(report.matches).map(match=>fiveChannelHandicapPick(match,report.sale_day)).filter(Boolean);
-      const official=rows.filter(row=>row.official), done=official.filter(row=>row.hit!==null);
+      const cohort=historicalDay?rows.filter(row=>!row.official):rows.filter(row=>row.official);
+      const done=cohort.filter(row=>row.hit!==null);
       const hits=done.filter(row=>row.hit).length;
       $('hit-rate').textContent=done.length?(100*hits/done.length).toFixed(1)+'%':'—';
       $('hit-count').textContent=done.length?hits+'/'+done.length:'—';
-      $('pending').textContent=official.length-done.length;
-      $('pool-count').textContent=official.length||!rows.length?'当天入选 '+official.length+' 场':'历史评测 '+rows.length+' 场';
+      $('pending').textContent=cohort.length-done.length;
+      $('pool-count').textContent=(historicalDay?'历史评测 ':'当天入选 ')+cohort.length+' 场';
       const cards=document.createDocumentFragment();
       if(!rows.length)cards.append(el('div','empty','所选日期暂无让球单选场次'));
       for(const {match,line,direction,hit,official} of rows){
