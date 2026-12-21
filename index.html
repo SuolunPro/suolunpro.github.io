@@ -576,10 +576,10 @@
       ['胜平负','胜平负'],['让球','全场让球'],['分差研判','分差研判'],['半全场','半全场'],
       ['比分','全场比分'],['总进球','泊松进球'],['7+进球雷达','7+进球雷达'],
       ['大小球研判','大小球研判'],
-      ['冷门预警','冷门预警'],['反热门双选','反热门双选'],['绿色场次','绿色场次'],['高赔挑战','高赔挑战'],['赛前深度情报','赛前深度情报'],['让球单选','让球单选'],['胜平负精选','胜平负精选']
+      ['冷门预警','冷门预警'],['反热门双选','反热门双选'],['绿色场次','绿色场次'],['高赔挑战','高赔挑战'],['赛前深度情报','赛前深度情报'],['让球单选','让球单选'],['双平雷达','双平雷达'],['胜平负精选','胜平负精选']
     ];
     // Enable each customer-facing tab only after its preview is approved.
-    const customerPickTabs=Object.freeze({'让球单选':true,'胜平负精选':false});
+    const customerPickTabs=Object.freeze({'让球单选':true,'双平雷达':true,'胜平负精选':false});
     function canSeePickTab(name){
       return canSeePrivateReadModules()||(customerPickTabs[name]===true&&
         parseExpiry(vipMember?.expires_at).getTime()>Date.now());
@@ -1802,6 +1802,108 @@
       }
       $('matches').replaceChildren(cards);
     }
+
+    const DOUBLE_DRAW_START=Date.parse('2026-12-21T08:05:00Z');
+    function radarDrawProbability(values){
+      if(!Array.isArray(values)||values.length!==3||
+        !values.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>1))return null;
+      const weights=values.map(v=>1/v);
+      return weights[1]/(weights[0]+weights[1]+weights[2]);
+    }
+    function radarMacauLine(raw){
+      if(typeof raw!=='string')return null;
+      const [left,line,right,...rest]=raw.trim().split(/\s+/);
+      if(rest.length||!/^[-+]?\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?)?$/.test(line||''))return null;
+      const home=Number(left),away=Number(right);
+      if(!Number.isFinite(home)||!Number.isFinite(away)||home<=0||away<=0)return null;
+      const parts=line.replace(/^[-+]/,'').split('/').map(Number);
+      return {line:(line.startsWith('-')?-1:1)*parts.reduce((a,b)=>a+b,0)/parts.length,home,away};
+    }
+    function radarMacauWeak(match,cutoff,now){
+      const data=match.market?.asia?.['澳门'],ts=sevenGoalDate(match.market?.captured_at);
+      if(!(ts<=now&&ts<cutoff))return false;
+      const a=radarMacauLine(data?.initial),b=radarMacauLine(data?.current);
+      if(!a||!b||a.line===0)return false;
+      if(a.line*b.line>=0&&Math.abs(b.line)<Math.abs(a.line))return true;
+      return a.line===b.line&&(a.line>0?b.home>a.home&&b.away<a.away:b.away>a.away&&b.home<a.home);
+    }
+    function doubleDrawRadarPick(match,day,now=Date.now()){
+      if(typeof day!=='string'||day<'2026-11-06'||(match.sale_day&&match.sale_day!==day)||
+        !match.source_id||match.handicap_conflict||/PENDING|CONFLICT/i.test(match.identity_status||'')||
+        match.prediction?.status!=='PREDICTED'||match.early_sale_preview||
+        match.collection_status==='PENDING_DATA')return null;
+      const mh=match.prediction?.modules?.['让球']?.handicap;
+      const line=Number(match.handicap??mh);
+      if(!Number.isSafeInteger(line)||!line||(mh!=null&&Number(mh)!==line))return null;
+      const ko=sevenGoalDate(match.kickoff),pred=sevenGoalDate(match.predicted_at);
+      const cutoff=Math.min(ko,...['sale_end','sale_end_at','stop_sale_at']
+        .filter(k=>match[k]).map(k=>sevenGoalDate(match[k])));
+      if(!(pred<=now&&pred<cutoff))return null;
+      for(const key of ['spf','rqspf']){
+        const quote=match.sp_evidence?.[key];
+        if(/CONFLICT|PENDING|NOT_ON_SALE|STALE/i.test(quote?.reason||''))return null;
+        if(quote?.captured_at){
+          const time=sevenGoalDate(quote.captured_at);
+          if(!(time<cutoff&&time<=now))return null;
+        }
+      }
+      const p=radarDrawProbability(match.spf),q=radarDrawProbability(match.rqspf);
+      if(p===null||q===null)return null;
+      const channel=q>.29?1:(p>=.29&&radarMacauWeak(match,cutoff,now)?2:0);
+      if(!channel)return null;
+      const score=typeof match.settlement?.ft==='string'?/^(\d+)\s*[:：]\s*(\d+)$/.exec(match.settlement.ft):null;
+      const verified=now>=ko&&match.result_verification?.status==='VERIFIED'&&
+        match.settlement?.scope==='90min_regular_ft'&&score!==null;
+      const margin=verified?Number(score[1])-Number(score[2]):null;
+      const actual=!verified?null:margin===0?'平':margin+line===0?'让平':'其他';
+      return {match,line,channel,official:pred>=DOUBLE_DRAW_START,actual,
+        hit:actual===null?null:actual!=='其他'};
+    }
+    function doubleDrawRadarRows(matches,day,now=Date.now()){
+      const matchesById=new Map();
+      for(const match of matchesByNumber(matches)){
+        if(!match.source_id)continue;
+        const key=String(match.source_id),old=matchesById.get(key);
+        if(!old||sevenGoalDate(match.predicted_at)>sevenGoalDate(old.predicted_at))matchesById.set(key,match);
+      }
+      return [...matchesById.values()].map(m=>doubleDrawRadarPick(m,day,now)).filter(Boolean);
+    }
+    function renderDoubleDrawRadar(){
+      const day=report.sale_day;
+      $('section-title').textContent='双平雷达';
+      $('fixture-explanation').textContent='入选场次同时参考「平」和「让平」，任一项打出即为评测成功。上线前的场次为历史评测，不计正式战绩。';
+      $('sale-day').textContent='赛事日期 '+day;
+      $('prediction-updated').textContent='';
+      $('rolling-hit-rate').hidden=true;
+      const updateNotice=$('review-update-notice');if(updateNotice)updateNotice.style.display='none';
+      const rows=doubleDrawRadarRows(report.matches,day);
+      const history=day<'2026-12-21'||(rows.length>0&&rows.every(row=>!row.official)&&day!==latestDashboardDay);
+      const cohort=rows.filter(row=>history?!row.official:row.official);
+      const done=cohort.filter(row=>row.hit!==null);
+      const hits=done.filter(row=>row.hit).length;
+      $('hit-rate-label').textContent=history?'当日历史命中率':'当日正式命中率';
+      $('hit-rate').textContent=done.length?(100*hits/done.length).toFixed(1)+'%':'—';
+      $('hit-count').textContent=done.length?hits+'/'+done.length:'—';
+      $('pending').textContent=cohort.length-done.length;
+      $('pool-count').textContent=(history?'历史评测 ':'当天入选 ')+cohort.length+' 场';
+      const cards=document.createDocumentFragment();
+      if(!rows.length)cards.append(el('div','empty','所选日期暂无双平雷达场次'));
+      for(const {match,line,hit,actual,official} of rows){
+        const card=el('article','card');fixture(card,match);
+        const grid=el('div','triplet pair'),analysis=el('div','analysis');
+        const plain=el('div','datum primary'+(actual==='平'?' hit':''));
+        plain.append(el('span','','胜平负'),el('b','','平'));
+        const adjusted=el('div','datum'+(actual==='让平'?' hit':''));
+        adjusted.append(el('span','','让球 · 主'+(line>0?'+':'')+line),el('b','','让平'));
+        grid.append(plain,adjusted);analysis.append(grid);card.append(analysis);
+        if(!official)card.append(el('div','v4-note','历史评测'));
+        const verdict=el('div','v4-verdict'+(hit===true?' hit':hit===false?' miss':''));
+        if(hit===null)verdict.textContent='等待赛果';
+        else verdict.append(el('b','',hit?'评测成功':'评测失败'));
+        card.append(verdict);cards.append(card);
+      }
+      $('matches').replaceChildren(cards);
+    }
     async function renderHandicapSingle(){
       const day=report.sale_day,sequence=++handicapAdminRequest;
       const current=()=>sequence===handicapAdminRequest&&active==='让球单选'&&report?.sale_day===day
@@ -2182,7 +2284,7 @@
       const panel=$('rolling-hit-rate');
       const row=rollingSummary?.as_of===saleDateFormat.format(new Date())?rollingSummary.modules?.[active]:null;
       const valid=Number.isSafeInteger(row?.total)&&row.total>0&&Number.isSafeInteger(row.hit)&&row.hit>=0&&row.hit<=row.total;
-      panel.hidden=!isLatestDashboardDay()||!valid||active==='赛前深度情报'||active==='冷门预警'||active==='让球单选'||(active==='分差研判'&&!canSeeMargin());
+      panel.hidden=!isLatestDashboardDay()||!valid||active==='赛前深度情报'||active==='冷门预警'||active==='让球单选'||active==='双平雷达'||(active==='分差研判'&&!canSeeMargin());
       if(panel.hidden)return;
       const pct=hit=>(100*hit/row.total).toFixed(2)+'%';
       $('rolling-hit-value').textContent=pct(row.hit);
@@ -2220,6 +2322,7 @@
       if(Object.hasOwn(customerPickTabs,active)){
         if(canSeePickTab(active)){
           if(active==='胜平负精选')renderFeatured();
+          else if(active==='双平雷达')renderDoubleDrawRadar();
           else renderFiveChannelHandicap();
           return;
         }
