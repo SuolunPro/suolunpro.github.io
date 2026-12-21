@@ -579,7 +579,7 @@
       ['冷门预警','冷门预警'],['反热门双选','反热门双选'],['绿色场次','绿色场次'],['高赔挑战','高赔挑战'],['赛前深度情报','赛前深度情报'],['让球单选','让球单选'],['胜平负精选','胜平负精选']
     ];
     // Enable each customer-facing tab only after its preview is approved.
-    const customerPickTabs=Object.freeze({'让球单选':false,'胜平负精选':false});
+    const customerPickTabs=Object.freeze({'让球单选':true,'胜平负精选':false});
     function canSeePickTab(name){
       return canSeePrivateReadModules()||(customerPickTabs[name]===true&&
         parseExpiry(vipMember?.expires_at).getTime()>Date.now());
@@ -1693,6 +1693,113 @@
       const margin=home+row.handicap-away;
       return margin>0?'让胜':margin<0?'让负':'让平';
     }
+    function ftDeepHandicapReference(match,now,archive){
+      const line=match.handicap??match.prediction?.modules?.['让球']?.handicap;
+      const moduleLine=match.prediction?.modules?.['让球']?.handicap;
+      if(![-2,'-2'].includes(line)||(moduleLine!=null&&![-2,'-2'].includes(moduleLine))||
+        match.handicap_conflict||/PENDING|CONFLICT/i.test(match.identity_status||'')||
+        match.prediction?.status!=='PREDICTED'||match.early_sale_preview||
+        match.collection_status==='PENDING_DATA'||(!archive&&(match.settlement||match.supabase_verified_score||
+        match.frozen||match.frozen_at)))return false;
+      const ko=sevenGoalDate(match.kickoff),pred=sevenGoalDate(match.predicted_at);
+      const cutoff=Math.min(ko,...['sale_end','sale_end_at','stop_sale_at']
+        .filter(k=>match[k]).map(k=>sevenGoalDate(match[k])));
+      if(!(pred<=now&&now<cutoff))return false;
+      const retained=match.module_retention?.['让球'];
+      if(retained&&(retained.status==='EXPIRED'||(retained.expires_at&&!(sevenGoalDate(retained.expires_at)>now))))return false;
+      const raw=match.rqspf;
+      const sp=Array.isArray(raw)&&raw.length===3?raw.map(Number):[];
+      const quote=match.sp_evidence?.rqspf;
+      const usableSp=sp.length===3&&sp.every(v=>Number.isFinite(v)&&v>1)&&
+        !/CONFLICT|PENDING|NOT_ON_SALE|STALE/i.test(quote?.reason||'');
+      if(usableSp&&sp[2]<Math.min(sp[0],sp[1]))return true;
+      const macau=match.market?.asia?.['澳门'],capture=sevenGoalDate(match.market?.captured_at);
+      if(!(capture<cutoff&&(archive||capture<=now)))return false;
+      const parse=value=>{
+        if(typeof value!=='string')return null;
+        const q=value.trim().split(/\s+/);
+        // Positive home-giving lines; don't treat away-giving or malformed lines as retreat.
+        if(q.length!==3||!/^\+?\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?)?$/.test(q[1]))return null;
+        const [home,away]=[Number(q[0]),Number(q[2])];
+        if(!Number.isFinite(home)||!Number.isFinite(away)||home<=0||away<=0)return null;
+        const parts=q[1].split('/').map(Number);
+        return {line:parts.reduce((a,b)=>a+b,0)/parts.length,away};
+      };
+      const initial=parse(macau?.initial),current=parse(macau?.current);
+      return !!(initial&&current&&initial.line>0&&
+        (current.line<initial.line||(current.line===initial.line&&current.away<initial.away)));
+    }
+    const FIVE_CHANNEL_HANDICAP_LAUNCH=Date.parse('2026-12-21T06:28:00Z');
+    function fiveChannelHandicapPick(match,day,now=Date.now()){
+      if(typeof day!=='string'||day<'2026-11-06'||(match.sale_day&&match.sale_day!==day)||
+        match.handicap_conflict||/PENDING|CONFLICT/i.test(match.identity_status||''))return null;
+      const mh=match.prediction?.modules?.['让球']?.handicap;
+      const line=Number(match.handicap??mh);
+      if(![-2,-1,1].includes(line)||(mh!=null&&Number(mh)!==line))return null;
+      const cutoff=Math.min(sevenGoalDate(match.kickoff),...['sale_end','sale_end_at','stop_sale_at']
+        .filter(k=>match[k]).map(k=>sevenGoalDate(match[k])));
+      const pred=sevenGoalDate(match.predicted_at);
+      const score=typeof match.settlement?.ft==='string'?/^(\d+)\s*[:：]\s*(\d+)$/.exec(match.settlement.ft):null;
+      const evaluated=match.result_verification?.status==='VERIFIED'&&
+        match.settlement?.scope==='90min_regular_ft'&&score!==null&&sevenGoalDate(match.kickoff)<now;
+      const at=evaluated?pred:now;
+      if(!(pred<=at&&at<cutoff)||
+        match.prediction?.status!=='PREDICTED'||match.early_sale_preview||match.collection_status==='PENDING_DATA'||
+        (!evaluated&&(match.settlement||match.supabase_verified_score||match.frozen||match.frozen_at)))return null;
+      const retained=match.module_retention?.['让球'];
+      if(retained&&(retained.status==='EXPIRED'||(retained.expires_at&&!(sevenGoalDate(retained.expires_at)>at))))return null;
+      let direction=line===-2?(ftDeepHandicapReference(match,at,evaluated)?'让负':null):
+        ftHandicapReferenceDirection(match,at,evaluated);
+      if(!direction&&line!==-2){
+        const w=match.prediction.modules?.['冷门预警'];
+        const trigger=w?.first_trigger_at??w?.evaluated_at;
+        const by=line===-1?['A','E3']:['E2','E3'];
+        if(isFormalColdWarning(w)&&w.direction===(line===-1?'主队不胜':'主队不败')&&
+          Array.isArray(w.channels)&&by.some(c=>w.channels.includes(c))&&
+          (!trigger||(sevenGoalDate(trigger)<cutoff&&sevenGoalDate(trigger)<=now))){
+          direction=line===-1?'让负':'让胜';
+        }
+      }
+      if(!direction)return null;
+      const margin=evaluated?Number(score[1])+line-Number(score[2]):null;
+      return {match,line,direction,official:pred>=FIVE_CHANNEL_HANDICAP_LAUNCH,
+        hit:evaluated?(direction==='让负'?margin<0:margin>0):null};
+    }
+    function renderFiveChannelHandicap(){
+      $('section-title').textContent='让球单选';
+      $('fixture-explanation').textContent='正式战绩从上线开始统计。上线前的场次仅作历史评测。';
+      $('sale-day').textContent='赛事日期 '+report.sale_day;
+      $('prediction-updated').textContent='';
+      $('rolling-hit-rate').hidden=true;
+      const updateNotice=$('review-update-notice');if(updateNotice)updateNotice.style.display='none';
+      for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
+      $('hit-rate-label').textContent='当日正式命中率';
+      const rows=matchesByNumber(report.matches).map(match=>fiveChannelHandicapPick(match,report.sale_day)).filter(Boolean);
+      const official=rows.filter(row=>row.official), done=official.filter(row=>row.hit!==null);
+      const hits=done.filter(row=>row.hit).length;
+      $('hit-rate').textContent=done.length?(100*hits/done.length).toFixed(1)+'%':'—';
+      $('hit-count').textContent=done.length?hits+'/'+done.length:'—';
+      $('pending').textContent=official.length-done.length;
+      $('pool-count').textContent=official.length||!rows.length?'当天入选 '+official.length+' 场':'历史评测 '+rows.length+' 场';
+      const cards=document.createDocumentFragment();
+      if(!rows.length)cards.append(el('div','empty','所选日期暂无让球单选场次'));
+      for(const {match,line,direction,hit,official} of rows){
+        const card=el('article','card');
+        fixture(card,match);
+        const grid=el('div','triplet pair'), analysis=el('div','analysis');
+        const handicap=el('div','datum primary');
+        handicap.append(el('span','','官方让球'),el('b','',line>0?'主受让 '+line+' 球':'主让 '+Math.abs(line)+' 球'));
+        const pick=el('div','datum'+(hit===true?' hit':''));
+        pick.append(el('span','','参考方向'),el('b','',direction));grid.append(handicap,pick);
+        analysis.append(grid);card.append(analysis);
+        const verdict=el('div','v4-verdict'+(hit===true?' hit':hit===false?' miss':''));
+        if(hit===null)verdict.textContent='等待赛果';
+        else verdict.append(el('b','',hit?'评测成功':'评测失败'));
+        if(!official)card.append(el('div','v4-note','历史评测'));
+        card.append(verdict);cards.append(card);
+      }
+      $('matches').replaceChildren(cards);
+    }
     async function renderHandicapSingle(){
       const day=report.sale_day,sequence=++handicapAdminRequest;
       const current=()=>sequence===handicapAdminRequest&&active==='让球单选'&&report?.sale_day===day
@@ -2073,7 +2180,7 @@
       const panel=$('rolling-hit-rate');
       const row=rollingSummary?.as_of===saleDateFormat.format(new Date())?rollingSummary.modules?.[active]:null;
       const valid=Number.isSafeInteger(row?.total)&&row.total>0&&Number.isSafeInteger(row.hit)&&row.hit>=0&&row.hit<=row.total;
-      panel.hidden=!isLatestDashboardDay()||!valid||active==='赛前深度情报'||active==='冷门预警'||(active==='分差研判'&&!canSeeMargin());
+      panel.hidden=!isLatestDashboardDay()||!valid||active==='赛前深度情报'||active==='冷门预警'||active==='让球单选'||(active==='分差研判'&&!canSeeMargin());
       if(panel.hidden)return;
       const pct=hit=>(100*hit/row.total).toFixed(2)+'%';
       $('rolling-hit-value').textContent=pct(row.hit);
@@ -2111,7 +2218,7 @@
       if(Object.hasOwn(customerPickTabs,active)){
         if(canSeePickTab(active)){
           if(active==='胜平负精选')renderFeatured();
-          else renderHandicapSingle();
+          else renderFiveChannelHandicap();
           return;
         }
         active='胜平负';navigation();
