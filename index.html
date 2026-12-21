@@ -1424,7 +1424,7 @@
       note.style.cssText='font-size:12px;font-weight:600;margin-top:9px;color:'+color+';';
       return note;
     }
-    // Presentation only: live reference and a labeled replay of pre-launch archives.
+    // Presentation only: live reference and an evaluation of archived pre-match data.
     function showFtHandicapLossReference(match,now=Date.now(),archive=false){
       if(match.prediction?.status!=='PREDICTED'||match.early_sale_preview||
         match.collection_status==='PENDING_DATA'||(!archive&&(match.settlement||match.supabase_verified_score||
@@ -1456,13 +1456,21 @@
     }
     function appendFtHandicapLossReference(card,match){
       const day=report?.sale_day,ko=sevenGoalDate(match.kickoff);
-      const archive=typeof day==='string'&&day>='2026-11-06'&&day<'2026-12-21'&&
+      const score=typeof match.settlement?.ft==='string'
+        ?/^(\d+)\s*[:：]\s*(\d+)$/.exec(match.settlement.ft):null;
+      const evaluated=typeof day==='string'&&day>='2026-11-06'&&
         (!match.sale_day||match.sale_day===day)&&match.result_verification?.status==='VERIFIED'&&
-        match.settlement?.scope==='90min_regular_ft'&&ko<Date.now();
-      if(!showFtHandicapLossReference(match,archive?sevenGoalDate(match.predicted_at):Date.now(),archive))return;
+        match.settlement?.scope==='90min_regular_ft'&&score!==null&&ko<Date.now();
+      if(!showFtHandicapLossReference(match,evaluated?sevenGoalDate(match.predicted_at):Date.now(),evaluated))return;
       const note=el('div','v4-handicap-loss-reference');
-      note.style.cssText='margin-top:9px;padding:8px 10px;border:1px solid #e4e9ef;border-radius:8px;background:#f7f9fc;color:#344054;font-size:12px;line-height:1.55;';
-      note.append(el('strong','',archive?'让负参考（主让 1 球） · 历史回看':'让负参考（主让 1 球）'));
+      note.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:9px;padding:9px 11px;border:1px solid #e4e9ef;border-radius:8px;background:#f7f9fc;color:#344054;font-size:16px;line-height:1.45;';
+      note.append(el('strong','','让负参考（主让 1 球）'));
+      if(evaluated){
+        const hit=Number(score[1])<=Number(score[2]);
+        const result=el('strong','v4-handicap-loss-evaluation',hit?'评测成功':'评测未命中');
+        result.style.color=hit?'#18764b':'#76535a';
+        note.append(result);
+      }
       card.append(note);
     }
     function ftHandicapRiskNote(card,match){
