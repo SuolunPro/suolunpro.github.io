@@ -976,7 +976,8 @@
           {homeSide:false,label:'客队最多输 1 球',probability:probabilities?.away}
         ].filter(pick=>Number.isFinite(pick.probability)&&pick.probability>=0.85&&pick.probability<=1);
       }
-      const rates=[score.home_expected_goals,score.away_expected_goals];
+      const marginBasis=score.selection_rule==='UNIFIED_TOTAL_DC_TOP4_V1'?(score.legacy_score_reference||score):score;
+      const rates=[marginBasis.home_expected_goals,marginBasis.away_expected_goals];
       if(!rates.every(rate=>Number.isFinite(rate)&&rate>=0&&rate<=20))return [];
 
       // Same normalized 0–12 grid and unrounded cutoff as the frozen-archive replay.
@@ -2239,7 +2240,9 @@
           const warning=mod['冷门预警']||{};
           const formalA=warning.triggered===true && warning.status==='TRIGGERED' && Array.isArray(warning.channels) && warning.channels.includes('A');
           const watch=archived?r?.level==='priority':warning.status==='WATCH';
-          const scores=archived&&watch?r.top4:mod['比分']?.top4,h=archived&&watch?r.handicap:m.handicap;
+          const scoreModule=mod['比分'];
+          const radarScores=scoreModule?.selection_rule==='UNIFIED_TOTAL_DC_TOP4_V1'?scoreModule.legacy_score_reference?.top4:scoreModule?.top4;
+          const scores=archived&&watch?r.top4:radarScores,h=archived&&watch?r.handicap:m.handicap;
           const radarHandicap=mod['让球']?.shadow_model||mod['让球'];
           const handicapProbs=Object.values(radarHandicap?.probabilities||{}).map(Number);
           const handicapTop1=handicapProbs.length===3&&handicapProbs.every(Number.isFinite)?Math.max(...handicapProbs):NaN;

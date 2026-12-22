@@ -476,6 +476,80 @@ def apply_g1_shadow(row):
     modules["冷门预警"] = group_e.shadow_g1(warning)
 
 
+SCORE_TOP4_VERSION = "UNIFIED_TOTAL_DC_TOP4_V1"
+SCORE_TOP4_LAUNCH_AT = datetime(2026, 12, 22, 11, 27, tzinfo=BJT)
+
+
+def apply_unified_score_top4(row, old, day, now):
+    """Re-rank only new, verified SP/O/U score forecasts; never touch a locked row.
+
+    The score model supplies the team-rate ratio, the existing O/U module
+    supplies the combined rate. Use the existing DC rho and 0..10 grid,
+    without the legacy fourth-place outcome bonus. Keep the base inputs for
+    existing margin/admin radar rules without modifying those modules.
+    """
+    if (locked(row, day, now) or row.get("early_sale_preview")
+            or row.get("identity_status") in {"PENDING_VERIFICATION", "IDENTITY_CONFLICT", "CONFLICT"}
+            or row.get("identity_retention") or row.get("market_retention")
+            or row.get("predicted_at") == old.get("predicted_at")
+            or {"比分", "总进球"} & set(row.get("module_retention") or {})):
+        return
+    prediction = row.get("prediction") or {}
+    modules = prediction.get("modules") or {}
+    score, goals = modules.get("比分") or {}, modules.get("总进球") or {}
+    if (prediction.get("status") != "PREDICTED" or score.get("legacy_method") != "HJ38_SCORE_TOP4_COMPAT_V1"
+            or score.get("source") != "SP" or score.get("xg_status") == "AVAILABLE"
+            or score.get("selection_rule") or goals.get("source") != "O/U"
+            or goals.get("market_calibration_version") != "OU-v2-two-sided-no-vig"
+            or (row.get("data_quality") or {}).get("spf") is not True):
+        return
+    sp = row.get("spf")
+    if not isinstance(sp, list) or len(sp) != 3 or not all(
+            type(v) in (int, float) and math.isfinite(v) and v > 1 for v in sp):
+        return
+    try:
+        predicted = local(row["predicted_at"])
+        if predicted < SCORE_TOP4_LAUNCH_AT or predicted > now or locked(row, day, predicted):
+            return
+        for timestamp in (goals.get("quote_captured_at"),
+                          ((row.get("sp_evidence") or {}).get("spf") or {}).get("captured_at")):
+            if timestamp and local(timestamp) > predicted:
+                return
+    except (KeyError, TypeError, ValueError):
+        return
+    h0, a0, total = (score.get("home_expected_goals"), score.get("away_expected_goals"),
+                     goals.get("estimated_total_goals"))
+    if not all(type(v) in (int, float) and math.isfinite(v) and 0 < v <= 9 for v in (h0, a0, total)):
+        return
+    if not isinstance(score.get("top4"), list) or len(score["top4"]) != 4:
+        return
+    h, a = total * h0 / (h0 + a0), total * a0 / (h0 + a0)
+    rho = -0.08
+    matrix = []
+    for i in range(11):
+        for j in range(11):
+            p = math.exp(-h) * h**i / math.factorial(i)
+            p *= math.exp(-a) * a**j / math.factorial(j)
+            weight = (1 - h*a*rho if (i,j) == (0,0) else 1 + h*rho if (i,j) == (0,1)
+                      else 1 + a*rho if (i,j) == (1,0) else 1 - rho if (i,j) == (1,1) else 1)
+            matrix.append((i, j, p * weight))
+    mass = sum(p for _, _, p in matrix)
+    if not math.isfinite(mass) or mass <= 0:
+        return
+    selected = sorted(matrix, key=lambda z: (-z[2], z[0]+z[1], z[0], z[1]))[:4]
+    picks = [f"{i}:{j}" for i,j,_ in selected]
+    base = {"home_expected_goals": h0, "away_expected_goals": a0, "top4": score["top4"][:]}
+    display_h = round(h, 3)
+    score.update(top4=picks, top3=picks[:3], selection_rule=SCORE_TOP4_VERSION,
+                 legacy_score_reference=base, dc_rho=rho,
+                 method="赛前总进球统一；主客比例保持；比分概率排序",
+                 home_expected_goals=display_h, away_expected_goals=round(total-display_h, 3),
+                 estimated_total_goals=total,
+                 probabilities={f"{i}:{j}": round(p/mass, 6) for i,j,p in selected})
+    score.pop("legacy_method", None)
+    score.pop("legacy_input", None)
+
+
 def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), dynamic_mode=False, e_launch=None, g1_formal=True, legacy_g1_mode=False):
     """Apply forecast changes without accepting settlement data from the engine."""
     day = incoming["sale_day"]
@@ -517,6 +591,7 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
                 apply_dynamic_warning(row, old, day, now, e_launch, g1_formal)
             preserve_failed_modules(row, candidates, day, now)
             preserve_market_and_warning(row, candidates, day, now, dynamic_mode)
+            apply_unified_score_top4(row, old, day, now)
             reuse_unchanged(row, old)
     for number, row in current.items():
         old = prior.get(number, {})
@@ -527,6 +602,8 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
                 prepare_legacy_warning(row, {}, day, now, g1_formal, conflicts)
             else:
                 apply_dynamic_warning(row, {}, day, now, e_launch, g1_formal)
+        if number not in prior and (eligible is None or number in eligible):
+            apply_unified_score_top4(row, {}, day, now)
         for field in RESULT_FIELDS:
             if field in old:
                 row[field] = old[field]

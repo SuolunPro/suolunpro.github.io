@@ -6,6 +6,58 @@ from publish_engine4_forecast import BJT, prepare_forecast, verify
 
 
 class ForecastPublicationTests(unittest.TestCase):
+    def test_unified_score_only_changes_new_score_module(self):
+        from publish_engine4_forecast import apply_unified_score_top4, SCORE_TOP4_VERSION
+        day = "2026-12-22"
+        now = datetime(2026, 12, 22, 12, tzinfo=BJT)
+        score = dict(source="SP", legacy_method="HJ38_SCORE_TOP4_COMPAT_V1",
+                     xg_status="UNAVAILABLE", home_expected_goals=1.330,
+                     away_expected_goals=.795, top3=["1:0", "1:1", "0:0"],
+                     top4=["1:0", "1:1", "0:0", "2:0"])
+        goals = dict(source="O/U", market_calibration_version="OU-v2-two-sided-no-vig",
+                     estimated_total_goals=3.111, top3=[3,2,4])
+        row = dict(match_no="001", source_id="123", home="A", away="B", sale_day=day,
+                   kickoff=f"{day} 19:00", predicted_at=f"{day}T11:50:00+08:00",
+                   data_quality={"spf": True}, spf=[1.8,3.4,4.0],
+                   prediction={"status":"PREDICTED", "modules":{"比分":score, "总进球":goals,
+                       "胜平负":{"top2":["胜","平"]},"让球":{"top2":["让负","让平"]},
+                       "半全场":{"top3":["胜-胜","平-胜","平-平"]}}})
+        original = copy.deepcopy(row)
+        apply_unified_score_top4(row, {}, day, now)
+        result = row["prediction"]["modules"]["比分"]
+        self.assertEqual(result["selection_rule"], SCORE_TOP4_VERSION)
+        self.assertEqual(result["top3"], ["1:1","2:1","2:0"])
+        self.assertEqual(result["top4"][:3], result["top3"])
+        self.assertEqual(len(set(result["top4"])), 4)
+        self.assertEqual(list(result["probabilities"].values()), sorted(result["probabilities"].values(), reverse=True))
+        self.assertAlmostEqual(result["home_expected_goals"]+result["away_expected_goals"], 3.111)
+        self.assertEqual(result["legacy_score_reference"]["top4"], original["prediction"]["modules"]["比分"]["top4"])
+        self.assertEqual(result["legacy_score_reference"]["home_expected_goals"], 1.330)
+        all_other = copy.deepcopy(row)
+        all_other["prediction"]["modules"]["比分"] = original["prediction"]["modules"]["比分"]
+        self.assertEqual(all_other, original)
+        again = copy.deepcopy(row)
+        apply_unified_score_top4(row, {}, day, now)
+        self.assertEqual(row, again)
+        for key,val in [("settlement", {"ft":"2:1"}), ("early_sale_preview", True),
+                        ("identity_status", "PENDING_VERIFICATION"), ("module_retention", {"比分":{}}),
+                        ("predicted_at", f"{day}T11:20:00+08:00"), ("spf", None)]:
+            bad = copy.deepcopy(original)
+            bad[key] = val
+            expected = copy.deepcopy(bad)
+            apply_unified_score_top4(bad, {}, day, now)
+            self.assertEqual(bad, expected, key)
+        backup = copy.deepcopy(original)
+        backup["prediction"]["modules"]["比分"]["selection_rule"] = "WILLIAM_OU_SCORE_B_V1"
+        expected = copy.deepcopy(backup)
+        apply_unified_score_top4(backup, {}, day, now)
+        self.assertEqual(backup, expected)
+        frozen = copy.deepcopy(original)
+        frozen["settlement"] = {"ft": "0:0"}
+        incoming = {"sale_day": day, "matches":[copy.deepcopy(original)]}
+        prepared = prepare_forecast(incoming, {"sale_day": day, "matches":[frozen]}, now, {"001"}, set())
+        self.assertEqual(prepared["matches"][0], frozen)
+
     def test_concurrent_verified_results_survive_forecast_publication(self):
         day = "2026-11-29"
         now = datetime(2026, 11, 29, 17, tzinfo=BJT)
