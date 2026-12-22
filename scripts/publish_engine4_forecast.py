@@ -675,6 +675,152 @@ def apply_handicap_ou_score_fallback(row, old, day, now):
         "handicap":line, "xg_status":"UNAVAILABLE"}
 
 
+
+# Prospective formal ranking: retain the original input for independently
+# calibrated alert modules. Never modify settled or pre-launch predictions.
+FUSION_LAUNCH = datetime(2026, 12, 22, 21, 37, tzinfo=BJT)
+FUSION_VERSION = "ASIAN_FUSION_25_V1"
+NATURAL_VERSION = "JC_SP_NATURAL_V1"
+
+def fusion_fair(sp):
+    if not isinstance(sp, list) or len(sp) != 3 or not all(type(x) in (int,float) and math.isfinite(x) and x > 1 for x in sp):
+        raise ValueError("invalid SP")
+    odds = [1/x for x in sp]
+    return [v/sum(odds) for v in odds]
+
+def fusion_asian(quote):
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s+([+-]?\d+(?:\.\d+)?(?:/\d+(?:\.\d+)?)?)\s+(\d+(?:\.\d+)?)", quote.strip())
+    if not m:
+        raise ValueError("invalid Asian line")
+    a, b = float(m[1]), float(m[3])
+    sign = -1 if m[2].startswith("-") else 1
+    lines = [sign*float(v) for v in m[2].lstrip("+-").split("/")]
+    if not (0 < a < 10 and 0 < b < 10 and all(math.isfinite(x) and abs(x)<=8 and x*2 == int(x*2) for x in lines)):
+        raise ValueError("invalid water or line")
+    return a,b,lines
+
+def fusion_fresh_age(value):
+    return isinstance(value,str) and bool(re.fullmatch(r"(?:刚刚|\d{1,2}分钟前|(?:[0-9]|1[0-9]|2[0-3])小时前)",value))
+
+def fusion_margin_dist(total, home):
+    aa, bb = [math.exp(-home)], [math.exp(-(total-home))]
+    for i in range(1,19):
+        aa.append(aa[-1]*home/i)
+        bb.append(bb[-1]*(total-home)/i)
+    d = [0.0]*37
+    for i,a in enumerate(aa):
+        for j,b in enumerate(bb):
+            d[18+i-j] += a*b
+    return d
+
+def fusion_win_share(d, lines):
+    win = loss = 0.0
+    for i,p in enumerate(d):
+        for line in lines:
+            margin = i-18-line
+            if margin>0: win+=p
+            elif margin<0: loss+=p
+    return win/(win+loss)
+
+def fusion_market_marginals(total, quote, handicap):
+    a,b,lines = fusion_asian(quote)
+    target = (1+b)/(2+a+b)
+    lo,hi = .00001,total-.00001
+    if not fusion_win_share(fusion_margin_dist(total,lo),lines)<=target<=fusion_win_share(fusion_margin_dist(total,hi),lines):
+        raise ValueError("no feasible Asian fit")
+    for _ in range(36):
+        mid=(lo+hi)/2
+        if fusion_win_share(fusion_margin_dist(total,mid),lines)<target:
+            lo=mid
+        else:
+            hi=mid
+    marg=fusion_margin_dist(total,(lo+hi)/2)
+    wp,hp=[0.0]*3,[0.0]*3
+    for i,p in enumerate(marg):
+        g=i-18; h=g+handicap
+        wp[0 if g>0 else 1 if g==0 else 2]+=p
+        hp[0 if h>0 else 1 if h==0 else 2]+=p
+    return wp,hp
+
+
+
+def apply_formal_market_ranking(row, day, now):
+    if now < FUSION_LAUNCH or locked(row, day, now):
+        return
+    if (not row.get("source_id") or not row.get("match_no") or
+            row.get("sale_day", day) != day or
+            any(row.get(k) for k in ("early_sale_preview", "handicap_conflict",
+                "identity_retention", "market_retention", "supabase_verified_score")) or
+            re.search("CONFLICT|PENDING", str(row.get("identity_status", "")), re.I) or
+            row.get("collection_status") == "PENDING_DATA"):
+        return
+    try:
+        pred = local(row["predicted_at"])
+        if not FUSION_LAUNCH <= pred <= now or now-pred > timedelta(minutes=95):
+            return
+    except (KeyError, TypeError, ValueError):
+        return
+    prediction = row.get("prediction") or {}
+    if prediction.get("status") != "PREDICTED":
+        return
+    modules = prediction.get("modules") or {}
+    retained = row.get("module_retention") or {}
+    specs = (("胜平负", "spf", ("胜","平","负")),
+             ("让球", "rqspf", ("让胜","让平","让负")))
+    bases = {}
+    for name, key, labels in specs:
+        module = modules.get(name) or {}
+        if name in retained or (row.get("data_quality") or {}).get(key) is not True:
+            continue
+        if module.get("ranking_rule") in (FUSION_VERSION, NATURAL_VERSION):
+            continue
+        if not module.get("top2") or module.get("status") in ("NOT_ON_SALE", "INSUFFICIENT_DATA"):
+            continue
+        if name == "让球" and (type(row.get("handicap")) is not int or
+                module.get("handicap") != row["handicap"]):
+            continue
+        evidence = (row.get("sp_evidence") or {}).get(key) or {}
+        try:
+            capture = local(evidence["captured_at"])
+            if evidence.get("reason") not in ("PRIMARY","BACKUP") or not capture <= pred or pred-capture > timedelta(minutes=30):
+                continue
+            bases[name] = fusion_fair(row[key])
+        except (KeyError, TypeError, ValueError):
+            continue
+    projected = {}
+    if len(bases) == 2 and "总进球" not in retained and row["handicap"] != 0:
+        try:
+            market = row["market"]
+            capture = local(market["captured_at"])
+            quote = market["asia"]["澳门"]
+            total = modules["总进球"]
+            t = total["estimated_total_goals"]
+            if (capture<=pred and pred-capture<=timedelta(minutes=30) and
+                    fusion_fresh_age(quote.get("time")) and
+                    total.get("source") in ("O/U","FotMob+O/U") and
+                    total.get("market_calibration_version")=="OU-v2-two-sided-no-vig" and
+                    type(t) in (int,float) and 0<t<8):
+                w,h = fusion_market_marginals(t, quote["current"], row["handicap"])
+                projected = {"胜平负":w,"让球":h}
+        except (KeyError, TypeError, ValueError, AttributeError, ZeroDivisionError):
+            pass
+    for name, key, labels in specs:
+        if name not in bases:
+            continue
+        module=modules[name]
+        base=bases[name]
+        # Fallback is the natural JC ranking, not a forced handicap draw.
+        # No overseas quote is used for an unopened market.
+        probabilities=([.75*x+.25*y for x,y in zip(base,projected[name])]
+                       if name in projected else base)
+        probabilities=[v/sum(probabilities) for v in probabilities]
+        values={k:round(v,6) for k,v in zip(labels,probabilities)}
+        ranked=sorted(labels,key=lambda k:-values[k])
+        module["ranking_reference"]={k:module[k] for k in ("top1","top2","probabilities") if k in module}
+        module.update(top1=ranked[0],top2=ranked[:2],probabilities=values,
+                      ranking_rule=FUSION_VERSION if name in projected else NATURAL_VERSION)
+        # Preserve the existing source/market-probability fields as input evidence.
+
 def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), dynamic_mode=False, e_launch=None, g1_formal=True, legacy_g1_mode=False):
     """Apply forecast changes without accepting settlement data from the engine."""
     day = incoming["sale_day"]
@@ -718,6 +864,7 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
             preserve_market_and_warning(row, candidates, day, now, dynamic_mode)
             apply_unified_score_top4(row, old, day, now)
             apply_handicap_ou_score_fallback(row, old, day, now)
+            apply_formal_market_ranking(row, day, now)
             reuse_unchanged(row, old)
     for number, row in current.items():
         old = prior.get(number, {})
@@ -731,6 +878,7 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
         if number not in prior and (eligible is None or number in eligible):
             apply_unified_score_top4(row, {}, day, now)
             apply_handicap_ou_score_fallback(row, {}, day, now)
+            apply_formal_market_ranking(row, day, now)
         for field in RESULT_FIELDS:
             if field in old:
                 row[field] = old[field]
@@ -882,6 +1030,10 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     if any((latest[n].get("predicted_at"), latest[n].get("bifa")) !=
            (dated[n].get("predicted_at"), dated[n].get("bifa")) for n in latest):
         raise ValueError("Latest and sales prediction or Betfair evidence differs")
+    if any((latest[n].get("prediction") or {}).get("modules",{}).get(name) !=
+           (dated[n].get("prediction") or {}).get("modules",{}).get(name)
+           for n in latest for name in ("胜平负","让球")):
+        raise ValueError("Latest and sales market ranking differs")
     if dynamic_mode and any(((latest[n].get("prediction") or {}).get("modules") or {}).get("冷门预警") !=
                             ((dated[n].get("prediction") or {}).get("modules") or {}).get("冷门预警") for n in latest):
         raise ValueError("Latest and sales dynamic cold-warning state differs")

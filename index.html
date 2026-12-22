@@ -1358,13 +1358,15 @@
       }
       if((active==='胜平负'||active==='让球')&&items.length===2){
         const delta=match.pair_probability_change?.[active];
-        const valid=delta&&Array.isArray(delta.picks)&&items.every((p,i)=>p===delta.picks[i]);
+        const marketRanking=match.prediction?.modules?.[active]?.ranking_rule;
+        const trendItems=marketRanking&&Array.isArray(delta?.picks)?delta.picks:items;
+        const valid=delta&&Array.isArray(delta.picks)&&trendItems.every((p,i)=>p===delta.picks[i]);
         const trend=el('div','v4-pair-trend');
         trend.style.cssText='margin-top:12px;';
-        const title=el('div','', '赛前概率变化');
+        const title=el('div','', marketRanking?'赛前市场变化':'赛前概率变化');
         title.style.cssText='font-size:12px;color:#737b87;margin-bottom:7px;font-weight:600;';
         trend.append(title);
-        const validNumbers=valid&&items.every(p=>Number.isFinite(delta.delta?.[p]))&&Number.isFinite(delta.total_delta);
+        const validNumbers=valid&&trendItems.every(p=>Number.isFinite(delta.delta?.[p]))&&Number.isFinite(delta.total_delta);
         if(validNumbers){
           const row=el('div','');
           row.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;';
@@ -1382,19 +1384,19 @@
             // Three mutually exclusive outcomes share one comparison baseline.
             const all=active==='胜平负'?['胜','平','负']:['让胜','让平','让负'];
             const missing=all.find(p=>!Number.isFinite(delta.delta?.[p]));
-            const third=all.find(p=>!items.includes(p));
-            const thirdDelta=missing===third ? -delta.delta[items[0]]-delta.delta[items[1]] : (missing ? null : delta.delta[third]);
+            const third=all.find(p=>!trendItems.includes(p));
+            const thirdDelta=missing===third ? -delta.delta[trendItems[0]]-delta.delta[trendItems[1]] : (missing ? null : delta.delta[third]);
             if(Number.isFinite(thirdDelta)){
               const changes={...delta.delta,[third]:thirdDelta};
               all.forEach(p=>addCell(label(p)+'变化',changes[p]));
             }else{
-              addCell('Top1 '+label(items[0]),delta.delta[items[0]]);
-              addCell('Top2 '+label(items[1]),delta.delta[items[1]]);
+              addCell('Top1 '+label(trendItems[0]),delta.delta[trendItems[0]]);
+              addCell('Top2 '+label(trendItems[1]),delta.delta[trendItems[1]]);
               addCell('双选合计',delta.total_delta);
             }
           }else{
-            addCell('Top1 '+label(items[0]),delta.delta[items[0]]);
-            addCell('Top2 '+label(items[1]),delta.delta[items[1]]);
+            addCell('Top1 '+label(trendItems[0]),delta.delta[trendItems[0]]);
+            addCell('Top2 '+label(trendItems[1]),delta.delta[trendItems[1]]);
             addCell('双选合计',delta.total_delta);
           }
           trend.append(row);
@@ -1431,7 +1433,7 @@
         match.collection_status==='PENDING_DATA'||(!archive&&(match.settlement||match.supabase_verified_score||
         match.frozen||match.frozen_at)))return false;
       const modules=match.prediction.modules||{};
-      const ft=modules['胜平负'],rq=modules['让球'];
+      const ft=modules['胜平负']?.ranking_reference||modules['胜平负'],rq=modules['让球'];
       const isWinLoss=p=>Array.isArray(p)&&p.length===2&&p.includes('胜')&&p.includes('负');
       const parseLine=v=>[-1,'-1'].includes(v)?-1:[1,'1','+1'].includes(v)?1:null;
       const line=parseLine(match.handicap??rq?.handicap);
@@ -1480,7 +1482,7 @@
     }
     function ftHandicapRiskNote(card,match){
       const modules=match.prediction?.modules||{};
-      const warning=modules['冷门预警']||{},handicap=modules['让球']?.shadow_model||modules['让球']||{};
+      const warning=modules['冷门预警']||{},handicap=modules['让球']?.ranking_rule?modules['让球']:(modules['让球']?.shadow_model||modules['让球']||{});
       // Display-only legacy risk hints: never alter or recompute frozen predictions.
       const ft=modules['胜平负']||{};
       const dirs=['胜','平','负'];

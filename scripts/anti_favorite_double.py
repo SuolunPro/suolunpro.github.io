@@ -38,6 +38,7 @@ def confirmed_inputs(match, *, require_quote_time):
     prediction = obj(match.get("prediction"))
     modules = obj(prediction.get("modules"))
     ordinary = obj(modules.get("胜平负"))
+    ordinary = obj(ordinary.get("ranking_reference")) or ordinary
     top = ordinary.get("top1")
     if prediction.get("status") != "PREDICTED" or top not in DIRECTIONS:
         return None
