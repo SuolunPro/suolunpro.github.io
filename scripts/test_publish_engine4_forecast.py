@@ -6,6 +6,69 @@ from publish_engine4_forecast import BJT, prepare_forecast, verify
 
 
 class ForecastPublicationTests(unittest.TestCase):
+    def test_handicap_ou_fallback_and_automatic_promotion(self):
+        from publish_engine4_forecast import apply_handicap_ou_score_fallback, fresh_predictions
+        day = "2026-12-22"
+        now = datetime(2026, 12, 22, 15, tzinfo=BJT)
+        cap = f"{day}T14:54:00+08:00"
+        row = dict(match_no="003", source_id="503023565", home="A", away="B", sale_day=day,
+                   kickoff="2026-12-23 04:45", predicted_at=f"{day}T14:55:00+08:00",
+                   spf=None, rqspf=[2.14,3.67,2.5], handicap=-2,
+                   data_quality={"spf":False,"rqspf":True},
+                   sp_evidence={"spf":{"reason":"MARKET_NOT_ON_SALE"},
+                                "rqspf":{"reason":"PRIMARY","captured_at":cap}},
+                   market={"source":"qiulaile.vip/match/odds", "captured_at":cap,
+                           "william_audit":{"status":"VERIFIED","match_id":"503023565","captured_at":cap},
+                           "over_under":{n:{"current":"0.93 3.5 0.93","time":"14分钟前"} for n in ("澳门","Bet365")}},
+                   prediction={"status":"PREDICTED","modules":{
+                       "比分":{"status":"INSUFFICIENT_DATA"},"胜平负":{"status":"NOT_ON_SALE"},
+                       "让球":{"handicap":-2,"top2":["让胜","让平"]},
+                       "总进球":{"source":"O/U","market_calibration_version":"OU-v2-two-sided-no-vig",
+                                "estimated_total_goals":3.666,"market_companies":["澳门","Bet365"]}}})
+        original = copy.deepcopy(row)
+        apply_handicap_ou_score_fallback(row, {}, day, now)
+        score = row["prediction"]["modules"]["比分"]
+        self.assertEqual(score["selection_rule"], "HANDICAP_OU_SCORE_V1")
+        self.assertEqual(score["top4"], ["2:0","3:0","4:0","2:1"])
+        self.assertEqual(score["top3"], score["top4"][:3])
+        self.assertAlmostEqual(score["home_expected_goals"]+score["away_expected_goals"],3.666)
+        self.assertEqual(list(score["probabilities"].values()),sorted(score["probabilities"].values(),reverse=True))
+        check = copy.deepcopy(row)
+        check["prediction"]["modules"]["比分"] = original["prediction"]["modules"]["比分"]
+        self.assertEqual(check, original)
+        self.assertEqual(fresh_predictions({"sale_day":day,"matches":[row]}, None, now), ["003"])
+        # Existing normal and approved William score forecasts are never overwritten.
+        for rule in ["WILLIAM_OU_SCORE_B_V1","UNIFIED_TOTAL_DC_TOP4_V1"]:
+            promoted = copy.deepcopy(original)
+            promoted["predicted_at"] = f"{day}T14:56:00+08:00"
+            promoted["prediction"]["modules"]["比分"] = {"status":"PREDICTED","selection_rule":rule,"top4":["1:0","1:1","2:0","2:1"]}
+            expected = copy.deepcopy(promoted)
+            apply_handicap_ou_score_fallback(promoted,row,day,now)
+            self.assertEqual(promoted,expected)
+        for key,val in [("spf",[1.2,5,10]),("handicap_conflict",True),("early_sale_preview",True),
+                        ("identity_status","IDENTITY_CONFLICT"),("market_retention",{"status":"LAST_VERIFIED"}),
+                        ("module_retention",{"让球":{}}),("settlement",{"ft":"1:1"}),("rqspf",None),
+                        ("predicted_at",f"{day}T14:00:00+08:00")]:
+            bad=copy.deepcopy(original)
+            bad[key]=val
+            expected=copy.deepcopy(bad)
+            apply_handicap_ou_score_fallback(bad,{},day,now)
+            self.assertEqual(bad,expected,key)
+        for change in ("stale","conflict","identity","old_ou"):
+            bad=copy.deepcopy(original)
+            if change=="stale": bad["sp_evidence"]["rqspf"]["captured_at"]=f"{day}T13:00:00+08:00"
+            if change=="conflict": bad["sp_evidence"]["spf"]["reason"]="IDENTITY_CONFLICT"
+            if change=="identity": bad["market"]["william_audit"]["match_id"]="999"
+            if change=="old_ou": bad["market"]["over_under"]["澳门"]["time"]="3天前"
+            expected=copy.deepcopy(bad)
+            apply_handicap_ou_score_fallback(bad,{},day,now)
+            self.assertEqual(bad,expected,change)
+        frozen=copy.deepcopy(row)
+        frozen["settlement"]={"ft":"2:0"}
+        prepared=prepare_forecast({"sale_day":day,"matches":[copy.deepcopy(original)]},
+                                  {"sale_day":day,"matches":[frozen]},now,{"003"},set())
+        self.assertEqual(prepared["matches"][0],frozen)
+
     def test_unified_score_only_changes_new_score_module(self):
         from publish_engine4_forecast import apply_unified_score_top4, SCORE_TOP4_VERSION
         day = "2026-12-22"

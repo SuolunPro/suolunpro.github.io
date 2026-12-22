@@ -550,6 +550,131 @@ def apply_unified_score_top4(row, old, day, now):
     score.pop("legacy_input", None)
 
 
+
+HANDICAP_OU_SCORE_VERSION = "HANDICAP_OU_SCORE_V1"
+HANDICAP_OU_SCORE_LAUNCH_AT = datetime(2026, 12, 22, 14, 24, tzinfo=BJT)
+
+
+def handicap_ou_score_inputs(row, day, now):
+    """Only official ordinary-market closure, fresh verified handicap and O/U."""
+    if (locked(row, day, now) or row.get("early_sale_preview")
+            or row.get("identity_status") in {"PENDING_VERIFICATION", "IDENTITY_CONFLICT", "CONFLICT"}
+            or row.get("identity_retention") or row.get("market_retention")
+            or row.get("handicap_conflict")
+            or {"比分", "总进球", "让球"} & set(row.get("module_retention") or {})):
+        return None
+    pred = row.get("prediction") or {}
+    mods = pred.get("modules") or {}
+    goals, hand = mods.get("总进球") or {}, mods.get("让球") or {}
+    sp = row.get("sp_evidence") or {}
+    evidence = sp.get("rqspf") or {}
+    quality = row.get("data_quality") or {}
+    market = row.get("market") or {}
+    audit = market.get("william_audit") or {}
+    prices, line = row.get("rqspf"), row.get("handicap")
+    if (pred.get("status") != "PREDICTED" or row.get("spf") is not None
+            or (sp.get("spf") or {}).get("reason") != "MARKET_NOT_ON_SALE"
+            or (mods.get("胜平负") or {}).get("status") != "NOT_ON_SALE"
+            or quality.get("rqspf") is not True or evidence.get("reason") != "PRIMARY"
+            or type(line) is not int or not 1 <= abs(line) <= 6
+            or hand.get("handicap") != line
+            or not isinstance(prices, list) or len(prices) != 3
+            or not all(type(p) in (int, float) and math.isfinite(p) and p > 1 for p in prices)
+            or goals.get("source") != "O/U"
+            or goals.get("market_calibration_version") != "OU-v2-two-sided-no-vig"
+            or market.get("source") != "qiulaile.vip/match/odds"
+            or audit.get("status") != "VERIFIED"
+            or not row.get("source_id") or str(audit.get("match_id")) != str(row["source_id"])):
+        return None
+    total = goals.get("estimated_total_goals")
+    if type(total) not in (int, float) or not math.isfinite(total) or not .1 <= total <= 9:
+        return None
+    try:
+        predicted = local(row["predicted_at"])
+        if predicted < HANDICAP_OU_SCORE_LAUNCH_AT or predicted > now or locked(row, day, predicted):
+            return None
+        captures = [local(evidence["captured_at"]), local(market["captured_at"]), local(audit["captured_at"])]
+        if not all(timedelta(0) <= predicted - t <= timedelta(minutes=30) for t in captures):
+            return None
+    except (KeyError, TypeError, ValueError):
+        return None
+    # The O/U estimator must have actual current provider quotes, not only a stale snapshot.
+    fresh = 0
+    for name in goals.get("market_companies") or []:
+        quote = (market.get("over_under") or {}).get(name) or {}
+        age = str(quote.get("time") or "").strip()
+        if quote.get("current") and (age == "刚刚"
+                or re.fullmatch(r"\d+\s*分钟前", age)
+                or re.fullmatch(r"(?:[0-9]|1[0-9]|2[0-3])\s*小时前", age)):
+            fresh += 1
+    if fresh < 2:
+        return None
+    return total, line, prices
+
+
+def handicap_ou_score_matrix(total, home):
+    away = total - home
+    rho = -.08
+    hp = [math.exp(-home)]
+    ap = [math.exp(-away)]
+    for n in range(1, 11):
+        hp.append(hp[-1] * home / n)
+        ap.append(ap[-1] * away / n)
+    cells = []
+    for i in range(11):
+        for j in range(11):
+            weight = (1-home*away*rho if (i,j)==(0,0) else 1+home*rho if (i,j)==(0,1)
+                      else 1+away*rho if (i,j)==(1,0) else 1-rho if (i,j)==(1,1) else 1)
+            cells.append((i, j, hp[i]*ap[j]*weight))
+    mass = sum(p for _, _, p in cells)
+    return [(i, j, p/mass) for i, j, p in cells]
+
+
+def apply_handicap_ou_score_fallback(row, old, day, now):
+    """Last-resort score only: normal SP or a valid William score always wins."""
+    if row.get("predicted_at") == old.get("predicted_at"):
+        return
+    modules = (row.get("prediction") or {}).get("modules") or {}
+    score = modules.get("比分") or {}
+    if score.get("status") != "INSUFFICIENT_DATA" or score.get("top4"):
+        return
+    inputs = handicap_ou_score_inputs(row, day, now)
+    if inputs is None:
+        return
+    total, line, prices = inputs
+    raw = [1/p for p in prices]
+    target = [p/sum(raw) for p in raw]
+
+    def loss(home):
+        buckets = [0., 0., 0.]
+        for i, j, p in handicap_ou_score_matrix(total, home):
+            delta = i-j+line
+            buckets[0 if delta>0 else 1 if delta==0 else 2] += p
+        return -sum(t*math.log(max(p, 1e-15)) for t,p in zip(target, buckets))
+
+    lo, hi = .001, total-.001
+    for _ in range(48):
+        a, b = (2*lo+hi)/3, (lo+2*hi)/3
+        if loss(a) <= loss(b):
+            hi = b
+        else:
+            lo = a
+    home = (lo+hi)/2
+    cells = handicap_ou_score_matrix(total, home)
+    top = sorted(cells, key=lambda z: (-z[2], z[0]+z[1], z[0], z[1]))[:4]
+    picks = [f"{i}:{j}" for i,j,_ in top]
+    display_h = round(home, 3)
+    modules["比分"] = {"status":"PREDICTED", "source":"HANDICAP_SP+O/U",
+        "method":"让球与大小球市场推算", "selection_rule":HANDICAP_OU_SCORE_VERSION,
+        "top4":picks, "top3":picks[:3],
+        "probabilities":{f"{i}:{j}":round(p,6) for i,j,p in top},
+        "home_expected_goals":display_h, "away_expected_goals":round(total-display_h,3),
+        "estimated_total_goals":total, "dc_rho":-.08,
+        "market_captured_at":row["market"]["captured_at"],
+        "handicap_captured_at":row["sp_evidence"]["rqspf"]["captured_at"],
+        "handicap":line, "xg_status":"UNAVAILABLE"}
+
+
 def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), dynamic_mode=False, e_launch=None, g1_formal=True, legacy_g1_mode=False):
     """Apply forecast changes without accepting settlement data from the engine."""
     day = incoming["sale_day"]
@@ -592,6 +717,7 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
             preserve_failed_modules(row, candidates, day, now)
             preserve_market_and_warning(row, candidates, day, now, dynamic_mode)
             apply_unified_score_top4(row, old, day, now)
+            apply_handicap_ou_score_fallback(row, old, day, now)
             reuse_unchanged(row, old)
     for number, row in current.items():
         old = prior.get(number, {})
@@ -604,6 +730,7 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
                 apply_dynamic_warning(row, {}, day, now, e_launch, g1_formal)
         if number not in prior and (eligible is None or number in eligible):
             apply_unified_score_top4(row, {}, day, now)
+            apply_handicap_ou_score_fallback(row, {}, day, now)
         for field in RESULT_FIELDS:
             if field in old:
                 row[field] = old[field]
@@ -695,6 +822,15 @@ def fresh_predictions(doc, previous, now):
                     or not local(score['market_captured_at']) <= stamp
                     or not local(score['william_captured_at']) <= stamp):
                 raise ValueError(f"Invalid William O/U score forecast for {number}")
+        if score.get('selection_rule') == HANDICAP_OU_SCORE_VERSION:
+            if handicap_ou_score_inputs(row, doc['sale_day'], now) is None:
+                raise ValueError(f'Invalid handicap/O/U score evidence for {number}')
+            picks, probs = score.get('top4') or [], score.get('probabilities') or {}
+            if (len(picks) != 4 or len(set(picks)) != 4 or set(picks) != set(probs)
+                    or score.get('top3') != picks[:3] or not all(0 < p <= 1 for p in probs.values())
+                    or score.get('market_captured_at') != row['market']['captured_at']
+                    or score.get('handicap_captured_at') != row['sp_evidence']['rqspf']['captured_at']):
+                raise ValueError(f'Invalid handicap/O/U score payload for {number}')
         fresh.append(number)
     return fresh
 

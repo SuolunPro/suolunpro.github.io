@@ -962,7 +962,7 @@
     function marginPrediction(match){
       const prediction=match.prediction;
       const score=prediction?.modules?.['比分'];
-      if(prediction?.status!=='PREDICTED'||!score)return [];
+      if(prediction?.status!=='PREDICTED'||!score||score.selection_rule==='HANDICAP_OU_SCORE_V1')return [];
       const predicted=marginTime(match.predicted_at),kickoff=marginTime(match.kickoff);
       if(!(predicted<kickoff)||(match.sale_end&&!(predicted<=marginTime(match.sale_end))))return [];
       if(score.source==='FotMob历史完赛xG'&&
@@ -2241,7 +2241,7 @@
           const formalA=warning.triggered===true && warning.status==='TRIGGERED' && Array.isArray(warning.channels) && warning.channels.includes('A');
           const watch=archived?r?.level==='priority':warning.status==='WATCH';
           const scoreModule=mod['比分'];
-          const radarScores=scoreModule?.selection_rule==='UNIFIED_TOTAL_DC_TOP4_V1'?scoreModule.legacy_score_reference?.top4:scoreModule?.top4;
+          const radarScores=scoreModule?.selection_rule==='HANDICAP_OU_SCORE_V1'?null:scoreModule?.selection_rule==='UNIFIED_TOTAL_DC_TOP4_V1'?scoreModule.legacy_score_reference?.top4:scoreModule?.top4;
           const scores=archived&&watch?r.top4:radarScores,h=archived&&watch?r.handicap:m.handicap;
           const radarHandicap=mod['让球']?.shadow_model||mod['让球'];
           const handicapProbs=Object.values(radarHandicap?.probabilities||{}).map(Number);
