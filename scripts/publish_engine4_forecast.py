@@ -188,7 +188,154 @@ LEGACY_COLD_MODEL = "SOREN_ABCDE_EVIDENCE_V2_PROFIT_AUDIT"
 LEGACY_FORMAL_CHANNELS = frozenset(("A", "B", "C", "D", "E2", "E3", "F", "K", "K2"))
 
 
-def apply_legacy_g1_warning(row, old, day, now, g1_formal=True):
+
+G2_LAUNCH_AT = datetime(2026, 12, 23, 10, 44, 43, tzinfo=BJT)
+G2_VERSION = "G2_EU_ASIAN_CONVERGENCE_V1"
+
+
+def g2_delta_baseline(row, candidates, day, at, previous_at, name):
+    """Compare raw JC probabilities on the same verified historical baseline.
+    Public 75/25 probabilities must not leak into G2's legacy SP movements.
+    """
+    try:
+        previous = local(previous_at)
+        if previous >= at:
+            return None
+    except (ValueError, TypeError):
+        return None
+    sp_key = "spf" if name == "胜平负" else "rqspf"
+    idx = 0 if name == "胜平负" else 2
+    try:
+        cur = fusion_fair(row[sp_key])[idx]
+    except (KeyError, TypeError, ValueError):
+        return None
+    valid_baselines = []
+    for old in candidates:
+        if (not old or sync_engine4.key(row) != sync_engine4.key(old)
+                or old.get("sale_day", day) != day
+                or old.get("identity_retention") or old.get("handicap_conflict")
+                or re.search("CONFLICT|PENDING", str(old.get("identity_status", "")), re.I)
+                or name in (old.get("module_retention") or {})):
+            continue
+        try:
+            stamp = local(old["predicted_at"])
+            if stamp < previous or stamp >= at or locked(
+                    {k:v for k,v in old.items() if k not in ("settlement","frozen","frozen_at")},
+                    day, stamp):
+                continue
+            if name == "让球" and old.get("handicap") != -1:
+                continue
+            if (old.get("data_quality") or {}).get(sp_key) is not True:
+                continue
+            ev = (old.get("sp_evidence") or {}).get(sp_key) or {}
+            cap = local(ev["captured_at"])
+            if ev.get("reason") not in ("PRIMARY", "BACKUP") or not cap <= stamp or stamp-cap > timedelta(minutes=30):
+                continue
+            base = fusion_fair(old[sp_key])[idx]
+            # The original ordinary market stored probabilities at four
+            # decimals; handicap market at six decimals. Match that convention.
+            prec = 4 if name == "胜平负" else 6
+            valid_baselines.append((stamp, round((round(cur,prec)-round(base,prec))*100,2)))
+        except (KeyError, TypeError, ValueError):
+            continue
+    # If the original earliest baseline was pending, use the first verified
+    # later raw quote, never a mixed model or an unverified source.
+    return min(valid_baselines, key=lambda item:item[0]) if valid_baselines else None
+
+
+def evaluate_g2(row, day, at, state, candidates):
+    """Prospective independent G2 alert; fail closed on unavailable evidence."""
+    result = {"version": G2_VERSION, "evaluated_at": row.get("predicted_at"),
+              "qualified": False, "reason": "NOT_MATCHED"}
+    if at < G2_LAUNCH_AT:
+        return None
+    if (not row.get("source_id") or not row.get("match_no")
+            or row.get("sale_day", day) != day or locked(row, day, at)
+            or any(row.get(k) for k in ("early_sale_preview", "handicap_conflict", "identity_retention",
+                    "market_retention", "supabase_verified_score"))
+            or row.get("collection_status") == "PENDING_DATA"
+            or re.search("CONFLICT|PENDING", str(row.get("identity_status", "")), re.I)
+            or set(row.get("module_retention") or {}) & {"胜平负","让球","冷门预警"}):
+        result["reason"] = "UNVERIFIED_FIXTURE"
+        return result
+    prediction = row.get("prediction") or {}
+    mods = prediction.get("modules") or {}
+    wdl, handicap = mods.get("胜平负") or {}, mods.get("让球") or {}
+    if (prediction.get("status") != "PREDICTED" or wdl.get("top1") != "胜"
+            or type(row.get("handicap")) is not int or row["handicap"] != -1
+            or handicap.get("handicap") != -1):
+        result["reason"] = "NOT_HOME_FAVORITE_MINUS_ONE"
+        return result
+    quote = state.get("g1_quote") or {}
+    if (state.get("streak", 0) < 2 or (state.get("evidence") or {}).get("g1") is not True
+            or quote.get("ordinary_top1") != "胜" or quote.get("predicted_at") != row["predicted_at"]):
+        result["reason"] = "G1_NOT_CONFIRMED"
+        return result
+    try:
+        for key in ("spf","rqspf"):
+            ev = (row.get("sp_evidence") or {})[key]
+            cap = local(ev["captured_at"])
+            if ((row.get("data_quality") or {}).get(key) is not True or
+                    ev.get("reason") not in ("PRIMARY","BACKUP") or not cap <= at or at-cap > timedelta(minutes=30)):
+                raise ValueError("SP")
+            fusion_fair(row[key])
+        raw = fusion_fair(row["spf"])
+        if raw[0] < max(raw[1:]):
+            raise ValueError("favorite")
+        market = row["market"]
+        market_at = local(market["captured_at"])
+        if not market_at <= at or at-market_at > timedelta(minutes=30) or market.get("requests_succeeded") == 0:
+            raise ValueError("market")
+        audit = market.get("william_audit") or {}
+        audit_id, fixture_id = str(audit.get("match_id") or ""), str(row["source_id"])
+        verified_alias = fixture_id == f"sale-board:{day}:{row['match_no']}" and audit_id.isdigit()
+        if audit.get("status") != "VERIFIED" or not (audit_id == fixture_id or verified_alias):
+            raise ValueError("identity")
+        william = dict(market["william"], captured_at=audit.get("captured_at") or market["captured_at"])
+        before, after = group_e.quote_pair(william, market["captured_at"], at, local) or (None,None)
+        parse_sp = lambda v: [float(x.strip()) for x in v.split("/")]
+        initial, current = parse_sp(before), parse_sp(after)
+        fi, fc = fusion_fair(initial), fusion_fair(current)
+        if not (current[0] > initial[0] and current[2] < initial[2] and fc[0] < fi[0] and fc[2] > fi[2]):
+            result["reason"] = "WILLIAM_NOT_CONVERGENT"
+            return result
+        retreats = []
+        for company, item in (market.get("asia") or {}).items():
+            if company == "澳门":
+                continue
+            opening, closing = group_e.asian_pair(item, market["captured_at"], at, local)
+            if opening and closing and opening[1]-closing[1] >= .249999:
+                retreats.append(company)
+        if not retreats:
+            result["reason"] = "NO_OTHER_RETREAT"
+            return result
+        moves = row.get("pair_probability_change") or {}
+        ft = moves["胜平负"]
+        rq = moves["让球"]
+        w_at = ft["previous_at"]
+        h_at = rq.get("market_previous_at") or rq["previous_at"]
+        w_base = g2_delta_baseline(row, candidates, day, at, w_at, "胜平负")
+        h_base = g2_delta_baseline(row, candidates, day, at, h_at, "让球")
+        if w_base is None or h_base is None:
+            result["reason"] = "RAW_SP_BASELINE_UNVERIFIED"
+            return result
+        w_stamp, w_move = w_base
+        h_stamp, h_move = h_base
+        if not (w_move < 0 and h_move > 0):
+            result["reason"] = "SP_MOVEMENT_NOT_CONVERGENT"
+            return result
+    except (KeyError, TypeError, ValueError, AttributeError, ZeroDivisionError):
+        result["reason"] = "MARKET_EVIDENCE_UNAVAILABLE"
+        return result
+    result.update(qualified=True, reason="MATCHED", direction="主队不胜",
+                  g1_streak=state["streak"], market_captured_at=market["captured_at"],
+                  william_captured_at=william["captured_at"], retreat_companies=retreats,
+                  ordinary_baseline_at=w_stamp.isoformat(), handicap_baseline_at=h_stamp.isoformat(),
+                  ordinary_home_delta=w_move, handicap_loss_delta=h_move,
+                  william_initial=before, william_current=after)
+    return result
+
+def apply_legacy_g1_warning(row, old, day, now, g1_formal=True, g2_candidates=()):
     """Combine original frozen legacy gates with the original two-quote G1 confirmation.
 
     A and the precision model's A are never conflated: only the original engine
@@ -231,8 +378,14 @@ def apply_legacy_g1_warning(row, old, day, now, g1_formal=True):
                     and legacy_direction != g1_direction)
     channels = list(dict.fromkeys(legacy_channels +
                                   (["G1"] if g1_formal and g1_quote and g1_direction and not conflict else [])))
+    g2 = evaluate_g2(row, day, at, state, g2_candidates) if now >= G2_LAUNCH_AT and not locked(row, day, now) else None
+    if g2 and g2["qualified"]:
+        if legacy_direction and legacy_direction != "主队不胜":
+            g2.update(qualified=False, reason="LEGACY_DIRECTION_CONFLICT")
+        else:
+            channels = list(dict.fromkeys(channels + ["G2"]))
     active = bool(channels)
-    direction = (legacy_direction or g1_direction) if active else None
+    direction = (legacy_direction or ("主队不胜" if "G2" in channels else g1_direction)) if active else None
     status = ("TRIGGERED" if active else
               "WATCH" if current.get("status") == "WATCH" else "NOT_TRIGGERED")
     event_history = list(prior_group.get("events") or []) if previous.get("model") == LEGACY_G1_VERSION else []
@@ -259,6 +412,11 @@ def apply_legacy_g1_warning(row, old, day, now, g1_formal=True):
                    e_group=state)
     if "G1" in channels:
         warning["evidence"] = list(current.get("evidence") or []) + ["G1：连续两次独立盘口快照确认"]
+    if g2 is not None:
+        warning["g2_audit"] = g2
+    if "G2" in channels:
+        warning["channel_evidence"]["G2"] = g2
+        warning["evidence"] = list(warning.get("evidence") or []) + ["赛前市场风险信号共振"]
     modules["冷门预警"] = warning
     apply_legacy_featured_gate(row, old, active)
 
@@ -281,13 +439,13 @@ def apply_legacy_featured_gate(row, old, active=False, unavailable=False):
                                        selection=None, candidate=None, top2=[], reason=reason)
 
 
-def prepare_legacy_warning(row, old, day, now, g1_formal, conflicts):
+def prepare_legacy_warning(row, old, day, now, g1_formal, conflicts, g2_candidates=()):
     modules = (row.get("prediction") or {}).get("modules") or {}
     if not modules or locked(row, day, now):
         return
     current = modules.get("冷门预警")
     if isinstance(current, dict) and current.get("model") == LEGACY_COLD_MODEL:
-        apply_legacy_g1_warning(row, old, day, now, g1_formal)
+        apply_legacy_g1_warning(row, old, day, now, g1_formal, g2_candidates)
         return
 
     # The engine can carry a previously published row forward after a failed
@@ -300,7 +458,7 @@ def prepare_legacy_warning(row, old, day, now, g1_formal, conflicts):
         previous.get("model") == LEGACY_G1_VERSION
         and (previous.get("legacy_shadow") or {}).get("model") == LEGACY_COLD_MODEL
         and previous.get("status") in {"TRIGGERED", "WATCH", "NOT_TRIGGERED"}
-        and set(previous.get("channels") or ()) <= LEGACY_FORMAL_CHANNELS | ({"G1"} if g1_formal else set())
+        and set(previous.get("channels") or ()) <= LEGACY_FORMAL_CHANNELS | ({"G1"} if g1_formal else set()) | {"G2"}
     )
     conflicts.add((day, str(row["match_no"]), "cold_warning_unverified_engine_output"))
     print("Cold warning isolated: " + json.dumps({
@@ -857,7 +1015,7 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
         elif eligible is None or number in eligible:
             candidates = [old, *(m for m in archive if m.get("match_no") == number)]
             if dynamic_mode and legacy_g1_mode:
-                prepare_legacy_warning(row, old, day, now, g1_formal, conflicts)
+                prepare_legacy_warning(row, old, day, now, g1_formal, conflicts, candidates)
             elif dynamic_mode:
                 apply_dynamic_warning(row, old, day, now, e_launch, g1_formal)
             preserve_failed_modules(row, candidates, day, now)
@@ -872,7 +1030,7 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
             continue
         if dynamic_mode and number not in prior and not locked(row, day, now):
             if legacy_g1_mode:
-                prepare_legacy_warning(row, {}, day, now, g1_formal, conflicts)
+                prepare_legacy_warning(row, {}, day, now, g1_formal, conflicts, tuple(m for m in archive if m.get("match_no")==number))
             else:
                 apply_dynamic_warning(row, {}, day, now, e_launch, g1_formal)
         if number not in prior and (eligible is None or number in eligible):
@@ -1005,7 +1163,9 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     previous = {name: sync_engine4.read(site / name) for name in names}
     conflicts = set()
     archives = []
-    for history_file in sorted((site / "history").glob(day.replace("-", "") + "T*.json"), reverse=True):
+    for history_file in sorted((site / "history").glob("*.json"), reverse=True):
+        if history_file.name[:8] < (now.date() - timedelta(days=2)).strftime("%Y%m%d"):
+            continue
         snapshot = sync_engine4.read(history_file)
         if snapshot and snapshot.get("sale_day") == day:
             archives.extend(snapshot.get("matches", []))
