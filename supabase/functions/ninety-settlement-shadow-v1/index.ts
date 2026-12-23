@@ -1,5 +1,23 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.95.0";
+// A published, fully verified Qiulaile result can close a stale attempt even when
+// GitHub recovered it directly and never created a Supabase staging row.
+// This only reconciles retry metadata; it never publishes or changes a score.
+function canReconcilePublished(day:string, match:any, uniqueNumber:boolean, staged:any, stagingReadFailed:boolean, now:number):boolean {
+ if(stagingReadFailed || !uniqueNumber || match.result_verification?.status!=="VERIFIED" || match.settlement?.scope!=="90min_regular_ft")return false;
+ const final=match.settlement;
+ if(staged)return staged.independent_verified===true && staged.ft===final.ft && (staged.ht==null || staged.ht===final.ht);
+ if(match.sale_day!==day || final.halftime_pending===true || typeof final.ft!=="string" || typeof final.ht!=="string" || !/^\d+:\d+$/.test(final.ft) || !/^\d+:\d+$/.test(final.ht))return false;
+ const source=match.result_verification.source, id=String(final.qiulaile_id??"");
+ if(!/^[1-9]\d*$/.test(id) || final.source_url!=="https://qiulaile.vip/api/matches?matchType=0&mode=full")return false;
+ const number=String(match.match_no);
+ if(!/^\d{3}$/.test(number) || !String(match.home??"").trim() || !String(match.away??"").trim())return false;
+ if(source==="qiulaile_frozen_fixture"){if(String(match.source_id)!==id)return false;}
+ else if(source==="qiulaile_lottery_identity"){if(String(match.source_id)!=="sale-board:"+day+":"+number)return false;}
+ else return false;
+ const kickoff=Date.parse(String(match.kickoff??"").replace(" ","T")+"+08:00"), verified=Date.parse(String(final.verified_at??"")), checked=Date.parse(String(match.result_verification.checked_at??""));
+ return Number.isFinite(kickoff)&&Number.isFinite(verified)&&Number.isFinite(checked)&&verified>=kickoff&&checked>=kickoff&&verified<=now&&checked<=now;
+}
 Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return Response.json({ok:false,error:"POST_REQUIRED"},{status:405});
  const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||Deno.env.get("SUPABASE_SECRET_KEY");
@@ -40,18 +58,17 @@ Deno.serve(async(req:Request)=>{
   const row=held.get(doc.sale_day+"/"+String(match.match_no));
   return row && !["MATCHES_PUBLISHED","OFFICIAL_VOID","OFFICIAL_CANCELLED"].includes(row.status) &&
    match.result_verification?.status==="VERIFIED" && match.settlement?.scope==="90min_regular_ft"
-   ? [{day:doc.sale_day,match,row}] : [];
+   ? [{day:doc.sale_day,match,row,uniqueNumber:doc.matches.filter((m:any)=>String(m.match_no)===String(match.match_no)).length===1}] : [];
  }));
  if(publicationCandidates.length){
   const days=[...new Set(publicationCandidates.map(candidate=>candidate.day))];
   const staged=await sb.schema("ninety_core").from("engine4_settlement_staging")
-   .select("sale_day,match_no,ft,ht").in("sale_day",days).eq("independent_verified",true);
+   .select("sale_day,match_no,ft,ht,independent_verified").in("sale_day",days);
   if(staged.error)publicationErrors.push("STAGING_READ_FAILED");
   const indexed=new Map((staged.data??[]).map(row=>[row.sale_day+"/"+row.match_no,row]));
-  for(const {day,match,row} of publicationCandidates){
+  for(const {day,match,row,uniqueNumber} of publicationCandidates){
    const verified=indexed.get(day+"/"+match.match_no);
-   if(!verified || verified.ft!==match.settlement.ft ||
-      (verified.ht!=null && verified.ht!==match.settlement.ht))continue;
+   if(!canReconcilePublished(day,match,uniqueNumber,verified,!!staged.error,now))continue;
    const result=await sb.schema("ninety_core").from("engine4_result_attempts")
     .update({status:"MATCHES_PUBLISHED"}).eq("sale_day",day).eq("match_no",String(match.match_no))
     .eq("status",row.status).eq("last_checked_at",row.last_checked_at).select("match_no");
