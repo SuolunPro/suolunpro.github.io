@@ -1143,8 +1143,9 @@ def fresh_predictions(doc, previous, now):
 
 def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     now = datetime.now(BJT)
-    day = now.date().isoformat()
+    today = now.date().isoformat()
     newest = sync_engine4.read(raw_root / "latest.json")
+    day = newest["sale_day"]
     site = site_root / "data/engine4"
     prior = sync_engine4.read(site / "latest.json")
     warning_config = sync_engine4.read(site / "cold-warning-v1-1.json") or {}
@@ -1152,15 +1153,22 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     e_launch = warning_config.get("eGroupLaunchedAt") if warning_config.get("eGroupEnabled") is True else None
     g1_formal = warning_config.get("g1FormalEnabled", True) is True
     legacy_g1_mode = warning_config.get("mode") == "legacy_g1"
-    if newest["sale_day"] != day or not local(newest["generated_at"]) <= now:
+    # Future dates are accepted only for regular verified-sale builds.
+    if not today <= day <= (now.date() + timedelta(days=2)).isoformat() or (repair and day != today) or not local(newest["generated_at"]) <= now:
         raise ValueError("Wrong sale day or future generation timestamp")
-    if prior and sync_engine4.stamp(prior.get("generated_at")) >= sync_engine4.stamp(newest["generated_at"]):
+    dated_prior = sync_engine4.read(site / f"sales/{day}.json")
+    keep_earlier = bool(day > today and prior and today <= prior.get("sale_day", "") < day
+                        and any(not locked(row, prior["sale_day"], now) for row in prior.get("matches", [])))
+    comparable = [doc for doc in (dated_prior, prior) if doc and doc.get("sale_day") == day]
+    if any(sync_engine4.stamp(doc.get("generated_at")) >= sync_engine4.stamp(newest["generated_at"]) for doc in comparable):
         raise ValueError("Calculated snapshot is not newer than public main")
     names = ["latest.json", f"sales/{day}.json"]
     tomorrow = f"sales/{(now.date() + timedelta(days=1)).isoformat()}.json"
-    if (raw_root / tomorrow).is_file():
+    if day == today and (raw_root / tomorrow).is_file():
         names.append(tomorrow)
     previous = {name: sync_engine4.read(site / name) for name in names}
+    if day != today:
+        previous["latest.json"] = dated_prior
     conflicts = set()
     archives = []
     for history_file in sorted((site / "history").glob("*.json"), reverse=True):
@@ -1179,9 +1187,14 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
                 baseline = previous[names[1]]
             prepared = prepare_forecast(sync_engine4.read(raw_root / name), baseline,
                                         now, set(expected) if fixture_day else None, conflicts, archives if fixture_day else (), dynamic_mode, e_launch, g1_formal, legacy_g1_mode)
-            (staged / name).write_text(json.dumps(prepared, ensure_ascii=False), encoding="utf-8")
+            if name != "latest.json" or not keep_earlier:
+                (staged / name).write_text(json.dumps(prepared, ensure_ascii=False), encoding="utf-8")
         sync_engine4.main(staged, site)
     docs = {name: sync_engine4.read(site / name) for name in names}
+    if keep_earlier:
+        # Virtual latest is the target report for validation. Never overwrite
+        # an earlier active sale day simply because a later one was refreshed.
+        docs["latest.json"] = json.loads(json.dumps(docs[names[1]]))
     rows = {name: verify(doc, previous[name], now) for name, doc in docs.items()}
     dated = rows[names[1]]
     latest = rows["latest.json"]
@@ -1199,8 +1212,8 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
         raise ValueError("Latest and sales dynamic cold-warning state differs")
     if any(latest[n].get(field) != dated[n].get(field) for n in latest for field in RESULT_FIELDS):
         raise ValueError("Latest and sales settlement evidence differs")
-    fresh = fresh_predictions(docs["latest.json"], prior, now)
-    old_latest = index(prior) if prior and prior.get("sale_day") == day else {}
+    fresh = fresh_predictions(docs["latest.json"], previous["latest.json"], now)
+    old_latest = index(previous["latest.json"]) if previous["latest.json"] and previous["latest.json"].get("sale_day") == day else {}
     rechecked = {
         n: row["collection_checked_at"] for n, row in latest.items()
         if row.get("collection_status") == "REUSED_UNCHANGED" and row.get("collection_checked_at")
@@ -1215,7 +1228,8 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     seven_goal_radar.lock_picks(docs, previous, set(expected), now, locked)
     for name, doc in docs.items():
         sync_engine4.reconcile_metrics(doc)
-        (site / name).write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        if name != "latest.json" or not keep_earlier:
+            (site / name).write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     for fixture_day, number, issue in sorted(conflicts):
         print(f"::warning::Preserved published fixture {fixture_day} {number}: {issue} conflict")
     receipt = {
@@ -1251,7 +1265,8 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     history = site / "history"
     history.mkdir(exist_ok=True)
     stamp = local(newest["generated_at"]).astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    archives = {"latest.json": history / f"{stamp}.json"}
+    archives = {names[1] if keep_earlier else "latest.json":
+                history / (f"{stamp}-sales-{day}.json" if keep_earlier else f"{stamp}.json")}
     if tomorrow in docs and fresh_predictions(docs[tomorrow], previous[tomorrow], now):
         # Preserve the next sales day's first valid forecasts before it becomes today's latest.
         archives[tomorrow] = history / f"{stamp}-sales-{Path(tomorrow).name}"

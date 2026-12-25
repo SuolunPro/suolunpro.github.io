@@ -11,7 +11,7 @@ from tempfile import NamedTemporaryFile
 from urllib.request import Request, urlopen
 
 from engine4_refresh_plan import (fresh_numbers, missing_qualified_numbers, pending_numbers,
-                                  probe_checkpoint, slot_for, slots_for)
+                                  probe_checkpoint, slot_for, slots_for, future_sales, choose_future)
 from publish_engine4_forecast import BJT, local, locked, valid_fixed_htft
 from sync_engine4 import read
 
@@ -437,6 +437,15 @@ def run_audit():
                          sp_candidates=sp["repair_candidates"], new_sale_missing=new_sale_missing,
                          day_actions=actions, external_start=origin == "external_tick",
                          missing_qualified=missing_qualified)
+    # The ordinary audit receipt stays keyed to today's numbers. Future
+    # sale days use their own inventories and only reserve one normal build.
+    future = future_sales(now, DATA, slot) if not kind and not active else {}
+    future_target = choose_future(future, slot, now)
+    if (future_target and not kind and not active and not any(
+            a["kind"] == "forecast" and a.get("future_sale_day") == future_target
+            and now-local(a["checked_at"]) < timedelta(minutes=20)
+            for a in actions)):
+        kind = "forecast"
     # A new slot gets its own code-test attempt. An old failing run cannot
     # indefinitely block unattended recovery after the underlying code is fixed.
     blocked_test_run = failing_code_test_run() if kind in {"sp", "betfair"} else None
@@ -503,6 +512,7 @@ def run_audit():
         "fresh_forecasts": sorted(latest_fresh), "build": source_run,
         "actions": actions, "cycles": cycles, "decision": "held",
         "blocked_code_test_run": blocked_test_run,
+        "future_sales": future,
     }
     if Path(AUDIT).exists():
         receipt["file_sha"] = subprocess.check_output(["git", "hash-object", AUDIT], text=True).strip()
@@ -514,6 +524,8 @@ def run_audit():
     if kind:
         action = {"kind": kind, "slot": slot_id, "checked_at": receipt["checked_at"],
                   "run_id": run, "accepted": None, "source_event": receipt["source_event"]}
+        if kind == "forecast" and future_target:
+            action["future_sale_day"] = future_target
         if kind == "forecast" and new_sale_missing:
             action["reason"] = "early_forecast_pending" if early_missing and not live else "new_sale_snapshot_missing"
         actions.append(action)

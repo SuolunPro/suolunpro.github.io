@@ -6,6 +6,7 @@ on:
       - 'scripts/publish_engine4_forecast.py'
       - 'scripts/cold_warning_dynamic.py'
       - 'scripts/engine4_refresh_plan.py'
+      - 'scripts/calculate_future_sale.py'
       - 'engine4/market_bridge.py'
       - 'data/engine4/cold-warning-v1-1.json'
       - 'scripts/aggregate_engine4_inventory.py'
@@ -75,7 +76,7 @@ jobs:
           test -s engine4/reviewed_fixture_names.py
           cp ../website/data/engine4/latest.json data/engine4/latest.json
           cp ../website/data/engine4/sales/*.json data/engine4/sales/
-          for day in "$(TZ=Asia/Shanghai date +%F)" "$(TZ=Asia/Shanghai date -d tomorrow +%F)"; do
+          for day in "$(TZ=Asia/Shanghai date +%F)" "$(TZ=Asia/Shanghai date -d tomorrow +%F)" "$(TZ=Asia/Shanghai date -d "+2 days" +%F)"; do
             if [[ -f "../website/data/engine4/okooo_research/$day.json" ]]; then
               mkdir -p data/engine4/okooo_research
               cp "../website/data/engine4/okooo_research/$day.json" data/engine4/okooo_research/
@@ -117,7 +118,7 @@ jobs:
           CHROMIUM_CACHE_HIT: ${{ steps.chromium-cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
-          ruby -ryaml -rjson - <<'RUBY'
+          ruby -ryaml -rjson -rfileutils - <<'RUBY'
           config_path = '../website/data/engine4/cold-warning-v1-1.json'
           if File.file?(config_path)
             cold = JSON.parse(File.read(config_path))
@@ -161,9 +162,9 @@ jobs:
             File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') { |f| f.puts "predict=#{!targets.empty?}" }
           elsif repair
             abort 'Betfair repair gate failed' unless system('python', '-m', 'ops.engine4_betfair_repair', 'gate')
-          elsif %w[schedule push].include?(ENV.fetch('GITHUB_EVENT_NAME')) || ENV.fetch('PUBLIC_RECOVERY') == 'true'
+          elsif !repair
             ENV['PYTHONPATH'] = Dir.pwd
-            origin = ENV.fetch('PUBLIC_RECOVERY') == 'true' ? 'public_audit' : ENV.fetch('GITHUB_EVENT_NAME')
+            origin = ENV.fetch('PUBLIC_RECOVERY') == 'true' ? 'public_audit' : ENV.fetch('MANUAL_REFRESH') == 'true' ? 'manual' : ENV.fetch('GITHUB_EVENT_NAME')
             abort 'Public forecast gate failed' unless system(
               'python', '../website/scripts/engine4_refresh_plan.py', '../website/data/engine4',
               ENV.fetch('PUBLIC_PLANNED_SLOT'), origin)
@@ -179,7 +180,17 @@ jobs:
             ENV['ENGINE4_BETFAIR_TARGETS'] = JSON.parse(targets).join(',')
             File.write('/tmp/engine4-betfair-requested.json', targets)
           end
-          ['Refresh Okooo', 'Install browser fallback', 'Recover missing prematch'].each(&run) if sp.empty?
+          target = File.file?('/tmp/engine4-target-day.json') ? JSON.parse(File.read('/tmp/engine4-target-day.json')) : nil
+          future = target && target > Time.now.getlocal('+08:00').strftime('%F')
+          if future
+            abort 'Invalid repair target' if repair || !sp.empty?
+            abort 'Future Okooo collection failed' unless system('python', '-m', 'engine4.okooo_betfair', target)
+            run.call('Install browser fallback')
+            ENV['ENGINE4_TARGET_SALE_DAY'] = target
+            run.call('Recover missing prematch')
+          elsif sp.empty?
+            ['Refresh Okooo', 'Install browser fallback', 'Recover missing prematch'].each(&run)
+          end
           if repair
             abort 'Betfair repair verification failed' unless system('python', '-m', 'ops.engine4_betfair_repair', 'verify')
             File.write('/tmp/engine4-betfair-checked', '')
@@ -188,9 +199,20 @@ jobs:
               exit 0
             end
           end
-          run.call('Refresh today and tomorrow')
+          if future
+            FileUtils.cp('data/engine4/latest.json', '/tmp/engine4-before.json')
+            abort 'Future calculation failed' unless system('python', '../website/scripts/calculate_future_sale.py', target)
+          else
+            run.call('Refresh today and tomorrow')
+          end
           abort 'Failed: aggregate sale-day fixture inventory' unless system(
             {'PYTHONPATH' => Dir.pwd}, 'python', '../website/scripts/aggregate_engine4_inventory.py', '../website')
+          if future
+            latest = JSON.parse(File.read('data/engine4/latest.json'))
+            dated = JSON.parse(File.read("data/engine4/sales/#{target}.json"))
+            dated['historical_metrics'] = latest['historical_metrics']
+            File.write('data/engine4/latest.json', JSON.generate(dated))
+          end
           ['Audit newly generated', 'Verify published market', 'Enforce prematch market'].each(&run)
           if repair
             abort 'Betfair repair output failed validation' unless system('python', '-m', 'ops.engine4_betfair_repair', 'result')

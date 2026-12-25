@@ -20,8 +20,8 @@ def slot_for(now):
     return max((slot for slot in slots_for(now) if slot <= now), default=None)
 
 
-def fresh_numbers(doc, slot, now, on_sale=()):
-    if not slot or doc.get("sale_day") != slot.date().isoformat():
+def fresh_numbers(doc, slot, now, on_sale=(), sale_day=None):
+    if not slot or doc.get("sale_day") != (sale_day or slot.date().isoformat()):
         return set()
     if not slot <= local(doc["generated_at"]) <= now:
         return set()
@@ -74,6 +74,38 @@ def missing_qualified_numbers(doc, day, numbers, quotes, on_sale):
     return set(numbers) - predicted - pending_numbers(doc, quotes, numbers)
 
 
+def future_sales(now, public_data, slot=None):
+    """Future days use the existing verified-sale and qualified-preview gates."""
+    from ops.engine4_live_sale import eligible
+    result = {}
+    for offset in (1, 2):
+        date = now.date() + timedelta(days=offset)
+        day = date.isoformat()
+        sources, quotes = {}, {}
+        live = eligible(now, day=date, evidence=sources, verified_quotes=quotes, allow_early=True)
+        numbers = {str(proof[0]) for proof in live.values()}
+        if not numbers:
+            continue
+        path = public_data / "sales" / f"{day}.json"
+        doc = json.loads(path.read_text()) if path.is_file() else {}
+        open_numbers = numbers - set(sources.get("early_numbers", []))
+        missing = missing_qualified_numbers(doc, day, numbers, quotes, open_numbers)
+        stale = open_numbers - fresh_numbers(doc, slot, now, open_numbers, day) - pending_numbers(doc, quotes, open_numbers)
+        result[day] = {"live": live, "open": sorted(open_numbers), "early": sorted(numbers-open_numbers),
+                       "missing": sorted(missing), "stale": sorted(stale),
+                       "generated_at": doc.get("generated_at", "")}
+    return result
+
+
+def choose_future(sales, slot, now):
+    missing = [d for d, item in sales.items() if item["missing"]]
+    if missing:
+        return min(missing)
+    due = [d for d, item in sales.items() if item["stale"] and slot
+           and timedelta() <= now-slot <= timedelta(minutes=90)]
+    return min(due, key=lambda day: (sales[day]["generated_at"], day)) if due else None
+
+
 def run_gate(public_data, requested_slot, origin):
     from ops.engine4_live_sale import eligible
 
@@ -110,6 +142,17 @@ def run_gate(public_data, requested_slot, origin):
             for row in doc.get("matches", [])
         ) for doc in docs)
         due = due or cutover_pending
+    if numbers and origin == "manual":
+        due = True
+    # Current-sale work remains first. Otherwise pick one open future day,
+    # so overlapping weekend numbers never share an audited calculation.
+    target = day
+    if not due:
+        future = future_sales(now, public_data, slot)
+        chosen = choose_future(future, slot, now)
+        if chosen:
+            target, qualified, due = chosen, future[chosen]["live"], True
+    Path("/tmp/engine4-target-day.json").write_text(json.dumps(target))
     Path("/tmp/live-sale.json").write_text(json.dumps(qualified))
     # A regular refresh must include every eligible fixture. Only the separate
     # SP and Betfair repair entry points may narrow the calculation.
@@ -119,7 +162,7 @@ def run_gate(public_data, requested_slot, origin):
         if slot:
             handle.write(f"planned_slot={slot.isoformat()}\n")
         handle.write(f"forecast_origin={origin}\n")
-    print(f"Public prediction gate: slot={slot}, live={len(numbers)}, due={due}, missing={sorted(missing)}, origin={origin}")
+    print(f"Public prediction gate: slot={slot}, live={len(numbers)}, due={due}, missing={sorted(missing)}, origin={origin}, target={target}")
 
 
 if __name__ == "__main__":
