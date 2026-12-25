@@ -85,7 +85,7 @@ def main(website, now=None):
     read = aggregate.read
     anchors = {}
     sources = {}
-    sale_days = (now.date(), now.date() + timedelta(days=1))
+    sale_days = tuple(now.date() + timedelta(days=i) for i in range(3))
     for day in sale_days:
         name = f"{day}.json"
         local_path = aggregate.SALES / name
