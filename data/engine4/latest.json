@@ -5,10 +5,10 @@
     {
       "match_no": "001",
       "source_id": "503041419",
+      "league": "澳洲甲",
       "home": "西悉尼",
       "away": "纽喷气机",
       "kickoff": "2026-12-26 16:40",
-      "source_url": "https://trade.500.com/jczq/",
       "spf": [
         1.49,
         4.4,
@@ -20,49 +20,49 @@
         2.18
       ],
       "handicap": -1,
+      "handicap_conflict": false,
+      "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
       "data_quality": {
         "spf": true,
         "rqspf": true
       },
-      "sale_end": "2026-12-26T16:40:00+08:00",
-      "league": "澳超",
       "sp_evidence": {
         "spf": {
-          "reason": "FALLBACK",
-          "source": "500",
-          "source_url": "https://trade.500.com/jczq/",
-          "captured_at": "2026-12-25T20:50:17.219723+08:00",
+          "reason": "PRIMARY",
+          "source": "qiulaile",
+          "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+          "captured_at": "2026-12-25T21:19:44.573421+08:00",
           "price_difference": false
         },
         "rqspf": {
-          "reason": "FALLBACK",
-          "source": "500",
-          "source_url": "https://trade.500.com/jczq/",
-          "captured_at": "2026-12-25T20:50:17.219723+08:00",
+          "reason": "PRIMARY",
+          "source": "qiulaile",
+          "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+          "captured_at": "2026-12-25T21:19:44.573421+08:00",
           "price_difference": false
         }
       },
-      "collection_checked_at": "2026-12-25T12:51:04.216615+00:00",
+      "collection_checked_at": "2026-12-25T13:20:13.054774+00:00",
       "bifa": null,
       "bifa_status": "待更新",
       "market": {
         "source": "qiulaile.vip/match/odds",
-        "captured_at": "2026-12-25T12:18:53.498985+00:00",
+        "captured_at": "2026-12-25T13:20:13.056015+00:00",
         "william": {
           "initial": "1.85 / 3.80 / 3.50",
           "current": "1.65 / 4.20 / 4.00",
-          "time": "5小时前"
+          "time": "7小时前"
         },
         "asia": {
           "Bet365": {
             "initial": "0.83 0.5 0.98",
-            "current": "1.00 1 0.80",
-            "time": "1天前"
+            "current": "1.03 1 0.78",
+            "time": "8分钟前"
           },
           "澳门": {
             "initial": "0.88 0.5/1 0.90",
             "current": "0.78 0.5/1 1.00",
-            "time": "18分钟前"
+            "time": "1小时前"
           },
           "皇冠": {
             "initial": "0.92 0.5/1 0.96",
@@ -72,19 +72,19 @@
           "威廉希尔": {
             "initial": "0.83 0.5 0.91",
             "current": "0.73 0.5/1 0.91",
-            "time": "5小时前"
+            "time": "6小时前"
           }
         },
         "over_under": {
           "Bet365": {
             "initial": "0.90 3.5 0.90",
             "current": "1.00 3.75 0.80",
-            "time": "1小时前"
+            "time": "2小时前"
           },
           "澳门": {
             "initial": "0.78 3.5 0.94",
             "current": "0.77 3.5 0.95",
-            "time": "18分钟前"
+            "time": "1小时前"
           },
           "皇冠": {
             "initial": "0.84 3.5 1.02",
@@ -104,14 +104,14 @@
           "match_id": "503041419",
           "attempts": [
             {
-              "match_type": 1,
+              "match_type": 0,
               "reason": "<urlopen error timed out>"
             }
           ],
-          "captured_at": "2026-12-25T12:18:55.240514+00:00",
-          "match_type": 0
+          "captured_at": "2026-12-25T13:20:34.822898+00:00",
+          "match_type": 1
         },
-        "asia_match_type": 0
+        "asia_match_type": 1
       },
       "fotmob_home_team_id": 323834,
       "fotmob_away_team_id": 6454,
@@ -120,18 +120,27 @@
         "reason": "FotMob独立xG采集已暂停",
         "source": "FotMob"
       },
-      "predicted_at": "2026-12-25T12:52:04.478699+00:00",
+      "predicted_at": "2026-12-25T13:20:34.823661+00:00",
       "prediction": {
         "status": "PREDICTED",
         "single_pick_risk_gate": {
-          "status": "BLOCKED",
+          "status": "CANDIDATE",
           "selection": null,
-          "candidate": null,
-          "reason": "威廉即时欧赔缺失；可读亚洲盘口不足两家",
+          "candidate": [
+            "胜",
+            "负"
+          ],
+          "top2": [
+            "胜",
+            "负"
+          ],
+          "reason": "市场筛选候选；缺少赛前必发资金方向，暂不发布正式今日优选",
           "evidence": [
             "原版门槛审计：SP Top1 58.9%（达到旧55%门槛）",
+            "原版赔率区间审计：1.65（位于旧区间）",
             "SP Top1 胜 去水隐含比例 58.9%",
-            "亚洲盘口可读 0 家，退让 0 家"
+            "威廉同方向赔率 1.65",
+            "亚洲盘口可读 4 家，退让 0 家"
           ],
           "missing": [
             "独立赛前模型 A 档/SINGLE/HUR",
@@ -150,23 +159,36 @@
               "负"
             ],
             "probabilities": {
-              "胜": 0.589,
-              "平": 0.1995,
-              "负": 0.2115
+              "胜": 0.586454,
+              "平": 0.198062,
+              "负": 0.215484
             },
-            "source": "500彩票网竞彩SP镜像",
-            "quote_source": "https://trade.500.com/jczq/",
-            "quote_captured_at": "2026-12-25T20:50:17.219723+08:00"
+            "source": "球来了竞彩SP镜像",
+            "quote_source": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+            "quote_captured_at": "2026-12-25T21:19:44.573421+08:00",
+            "ranking_reference": {
+              "top1": "胜",
+              "top2": [
+                "胜",
+                "负"
+              ],
+              "probabilities": {
+                "胜": 0.589,
+                "平": 0.1995,
+                "负": 0.2115
+              }
+            },
+            "ranking_rule": "ASIAN_FUSION_25_V1"
           },
           "让球": {
             "handicap": -1,
-            "source": "500彩票网竞彩SP镜像",
+            "source": "球来了竞彩SP镜像",
             "method": "竞彩让球SP去水",
             "status": "有数据",
             "probabilities": {
-              "让胜": 0.365966,
-              "让平": 0.231136,
-              "让负": 0.402898
+              "让胜": 0.366491,
+              "让平": 0.226009,
+              "让负": 0.4075
             },
             "market_probabilities": {
               "让胜": 0.365966,
@@ -175,7 +197,7 @@
             },
             "top2": [
               "让负",
-              "让平"
+              "让胜"
             ],
             "shadow_model": {
               "handicap": -1,
@@ -200,42 +222,65 @@
               "xg_probabilities": {}
             },
             "top1": "让负",
-            "quote_source": "https://trade.500.com/jczq/",
-            "quote_captured_at": "2026-12-25T20:50:17.219723+08:00",
+            "quote_source": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+            "quote_captured_at": "2026-12-25T21:19:44.573421+08:00",
             "official_sp": {
               "让胜": 2.4,
               "让平": 3.8,
               "让负": 2.18
-            }
+            },
+            "ranking_reference": {
+              "top1": "让负",
+              "top2": [
+                "让负",
+                "让平"
+              ],
+              "probabilities": {
+                "让胜": 0.365966,
+                "让平": 0.231136,
+                "让负": 0.402898
+              }
+            },
+            "ranking_rule": "ASIAN_FUSION_25_V1"
           },
           "比分": {
             "top3": [
               "2:1",
               "1:1",
-              "2:0"
+              "3:1"
             ],
             "top4": [
               "2:1",
               "1:1",
-              "2:0",
-              "3:1"
+              "3:1",
+              "2:0"
             ],
-            "legacy_method": "HJ38_SCORE_TOP4_COMPAT_V1",
             "dc_rho": -0.08,
-            "legacy_input": "体彩SP去水概率（非旧版冻结P-final）",
-            "method": "赛前胜平负 SP 反推的泊松估算；缺少可用FotMob历史xG；旧版HJ3.8比分Top4兼容排序",
+            "method": "赛前总进球统一；主客比例保持；比分概率排序",
             "source": "SP",
             "xg_status": "UNAVAILABLE",
             "xg_missing_reason": "FotMob独立xG采集已暂停",
-            "home_expected_goals": 2.227,
-            "away_expected_goals": 1.277,
+            "home_expected_goals": 2.409,
+            "away_expected_goals": 1.382,
             "xg_samples": null,
             "probabilities": {
-              "2:1": 0.095254,
-              "1:1": 0.092389,
-              "2:0": 0.074615,
-              "3:1": 0.070709
-            }
+              "2:1": 0.090527,
+              "1:1": 0.081157,
+              "3:1": 0.072706,
+              "2:0": 0.065524
+            },
+            "selection_rule": "UNIFIED_TOTAL_DC_TOP4_V1",
+            "legacy_score_reference": {
+              "home_expected_goals": 2.227,
+              "away_expected_goals": 1.277,
+              "top4": [
+                "2:1",
+                "1:1",
+                "2:0",
+                "3:1"
+              ]
+            },
+            "estimated_total_goals": 3.791
           },
           "总进球": {
             "top3": [
@@ -243,29 +288,39 @@
               4,
               2
             ],
-            "estimated_total_goals": 3.504,
-            "home_expected_goals": 2.227,
-            "away_expected_goals": 1.277,
-            "method": "赛前胜平负 SP 反推的泊松估算；缺少可用FotMob历史xG",
-            "source": "SP",
+            "estimated_total_goals": 3.791,
+            "home_expected_goals": 2.409,
+            "away_expected_goals": 1.382,
+            "method": "市场大小球盘口泊松（无独立xG）",
+            "source": "O/U",
             "xg_status": "UNAVAILABLE",
             "xg_missing_reason": "FotMob独立xG采集已暂停",
             "xg_samples": null,
             "probabilities": {
-              "0": 0.03009,
-              "1": 0.105421,
-              "2": 0.184676,
-              "3": 0.215675,
-              "4": 0.188908,
-              "5": 0.132371,
-              "6": 0.077295,
-              "7+": 0.065564
+              "0": 0.022572,
+              "1": 0.085572,
+              "2": 0.162204,
+              "3": 0.204973,
+              "4": 0.194265,
+              "5": 0.147293,
+              "6": 0.093065,
+              "7+": 0.090055
             },
             "top3_probabilities": {
-              "3": 0.215675,
-              "4": 0.188908,
-              "2": 0.184676
-            }
+              "3": 0.204973,
+              "4": 0.194265,
+              "2": 0.162204
+            },
+            "team_goals_basis": "prematch_score_model_ratio",
+            "team_goals_type": "market_implied_not_xg",
+            "market_total_goals": 3.791,
+            "market_companies": [
+              "澳门",
+              "Bet365",
+              "威廉希尔",
+              "皇冠"
+            ],
+            "market_calibration_version": "OU-v2-two-sided-no-vig"
           },
           "半全场": {
             "top3": [
@@ -302,38 +357,60 @@
             "funding_direction": null,
             "hot_cold_index": null,
             "institution_support": null,
-            "market_captured_at": "2026-12-25T12:51:04.218418+00:00",
+            "market_captured_at": "2026-12-25T13:20:13.056015+00:00",
             "missing": [
               "必发资金方向（A/B/C未评估）",
               "严格赛前独立比分（E1未评估）",
-              "威廉初盘与即时盘（D/E2未评估）",
-              "亚洲盘口（D未评估）",
               "必发盈亏/盈亏指数（E3未评估）"
             ],
-            "checked": [],
+            "checked": [
+              "D",
+              "E2",
+              "F"
+            ],
             "model": "LEGACY_G1_COLD_WARNING_V1",
             "precision_shadow": {
               "model": "HIGH_PRECISION_UPSET_V1_1",
-              "status": "NOT_EVALUATED",
+              "status": "NOT_TRIGGERED",
               "triggered": false,
               "direction": null,
               "channels": [],
               "evidence": [],
-              "checked": [],
-              "missing": [
-                "有效赛前时间和赛事身份"
+              "checked": [
+                "4822",
+                "5938"
               ],
-              "level": "数据不足",
-              "evaluated_at": "2026-12-25T12:52:04.478699+00:00"
+              "missing": [
+                "A"
+              ],
+              "level": "未触发",
+              "evaluated_at": "2026-12-25T13:20:34.823661+00:00",
+              "rule_inputs": {
+                "ordinary_top1": "胜",
+                "ordinary_gap": 0.37749999999999995,
+                "handicap_fair_gap": 0.03693232019791476,
+                "handicap_top_sp": 2.18,
+                "asian_no_retreat": true,
+                "macau_total": 3.5,
+                "william_move": 0.057730936198736205,
+                "common_b": false,
+                "market_captured_at": "2026-12-25T13:20:13.056015+00:00",
+                "sp_captured_at": "2026-12-25T21:19:44.573421+08:00",
+                "handicap_sp_captured_at": "2026-12-25T21:19:44.573421+08:00"
+              }
             },
             "trigger_top1": null,
             "first_trigger_at": null,
-            "evaluated_at": "2026-12-25T12:52:04.478699+00:00",
+            "evaluated_at": "2026-12-25T13:20:34.823661+00:00",
             "legacy_shadow": {
               "model": "SOREN_ABCDE_EVIDENCE_V2_PROFIT_AUDIT",
               "channels": [],
-              "checked": [],
-              "market_captured_at": "2026-12-25T12:51:04.218418+00:00"
+              "checked": [
+                "D",
+                "E2",
+                "F"
+              ],
+              "market_captured_at": "2026-12-25T13:20:13.056015+00:00"
             },
             "channel_evidence": {},
             "e_group": {
@@ -343,10 +420,17 @@
               "candidate": false,
               "veto": false,
               "evidence": {
-                "g1": null,
+                "g1": false,
                 "h1": null,
                 "h5": null,
-                "market_at": null
+                "market_at": "2026-12-25T13:20:13.056015+00:00",
+                "ordinary_top1": "胜",
+                "jc_hot_cold": null,
+                "macau_quote": {
+                  "initial": "0.88 0.5/1 0.90",
+                  "current": "0.78 0.5/1 1.00",
+                  "time": "1小时前"
+                }
               },
               "candidate_channels": [],
               "events": [],
@@ -356,9 +440,9 @@
             },
             "g2_audit": {
               "version": "G2_EU_ASIAN_CONVERGENCE_V1",
-              "evaluated_at": "2026-12-25T12:52:04.478699+00:00",
+              "evaluated_at": "2026-12-25T13:20:34.823661+00:00",
               "qualified": false,
-              "reason": "UNVERIFIED_FIXTURE"
+              "reason": "G1_NOT_CONFIRMED"
             }
           }
         },
@@ -369,16 +453,70 @@
         },
         "coverage": {
           "independent_xg": false,
-          "william": false,
-          "macau_asia": false,
+          "william": true,
+          "macau_asia": true,
           "bifa": false
         }
       },
       "sale_day": "2026-12-26",
+      "single_pick": {
+        "status": "SELECTED",
+        "level": "⭐ 高信心单选",
+        "direction": "胜",
+        "origin": "LIVE_PREMATCH",
+        "match_id": "503041419",
+        "sale_day": "2026-12-26",
+        "match_no": "001",
+        "home": "西悉尼",
+        "away": "纽喷气机",
+        "kickoff": "2026-12-26 16:40",
+        "frozen_at": "2026-12-25T13:20:34.823661+00:00",
+        "version": "SINGLE_DUAL_PLAY_V5",
+        "channels": [
+          "EXPANDED"
+        ],
+        "evidence": {
+          "channels": [
+            "EXPANDED"
+          ],
+          "fusion": null,
+          "expanded": {
+            "spf_probabilities": {
+              "胜": 0.589,
+              "平": 0.1995,
+              "负": 0.2115
+            },
+            "score_top4": [
+              "2:1",
+              "1:1",
+              "2:0",
+              "3:1"
+            ],
+            "score_probabilities": {
+              "2:1": 0.095254,
+              "1:1": 0.092389,
+              "2:0": 0.074615,
+              "3:1": 0.070709
+            },
+            "probability_gap": 0.37749999999999995,
+            "score_support_count": 3,
+            "score_support_share": 0.7225280583361114,
+            "score_source": "SP",
+            "xg_status": "UNAVAILABLE",
+            "fotmob_audit": "UNAVAILABLE",
+            "cold_status": "NOT_TRIGGERED",
+            "risk_gate": "CANDIDATE",
+            "bifa_prematch_verified": false
+          },
+          "predicted_at": "2026-12-25T13:20:34.823661+00:00"
+        },
+        "evidence_sha256": "64408ee2e1b86974985309eafcee8aa869dc36b41651699c13618ac767863c39",
+        "play": "胜平负"
+      },
       "single_pick_audit": {
-        "status": "REJECTED",
-        "reason": "胜平负未通过原有资格审核；让球三重验证及比分共识未入选",
-        "checked_at": "2026-12-25T12:58:08.911295+00:00"
+        "status": "SELECTED",
+        "reason": "通过原有资格审核：EXPANDED",
+        "checked_at": "2026-12-25T13:24:41.922746+00:00"
       },
       "pair_probability_change": {
         "胜平负": {
@@ -411,119 +549,15 @@
           },
           "market_previous_at": "2026-12-25T07:01:23.342673+00:00"
         }
-      },
-      "market_retention": {
-        "status": "LAST_VERIFIED",
-        "predicted_at": "2026-12-25T12:19:15.457829+00:00",
-        "captured_at": "2026-12-25T12:18:53.498985+00:00",
-        "latest_attempt": {
-          "source": "qiulaile.vip/match/odds",
-          "captured_at": "2026-12-25T12:51:04.218418+00:00",
-          "william": null,
-          "asia": {},
-          "over_under": {},
-          "requests_succeeded": 0,
-          "william_audit": {
-            "status": "STALE",
-            "source": "qiulaile.vip/match/odds",
-            "match_id": "503041419",
-            "attempts": [
-              {
-                "match_type": 0,
-                "reason": "<urlopen error timed out>"
-              },
-              {
-                "match_type": 1,
-                "reason": "<urlopen error timed out>"
-              },
-              {
-                "match_type": 1,
-                "reason": "<urlopen error timed out>"
-              }
-            ]
-          },
-          "asia_last_good": {
-            "Bet365": {
-              "initial": "0.83 0.5 0.98",
-              "current": "1.00 1 0.80",
-              "time": "1天前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:18:53.498985+00:00"
-            },
-            "澳门": {
-              "initial": "0.88 0.5/1 0.90",
-              "current": "0.78 0.5/1 1.00",
-              "time": "18分钟前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:18:53.498985+00:00"
-            },
-            "皇冠": {
-              "initial": "0.92 0.5/1 0.96",
-              "current": "1.05 1 0.83",
-              "time": "1天前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:18:53.498985+00:00"
-            },
-            "威廉希尔": {
-              "initial": "0.83 0.5 0.91",
-              "current": "0.73 0.5/1 0.91",
-              "time": "5小时前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:18:53.498985+00:00"
-            }
-          },
-          "over_under_last_good": {
-            "Bet365": {
-              "initial": "0.90 3.5 0.90",
-              "current": "1.00 3.75 0.80",
-              "time": "1小时前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:18:53.498985+00:00"
-            },
-            "澳门": {
-              "initial": "0.78 3.5 0.94",
-              "current": "0.77 3.5 0.95",
-              "time": "18分钟前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:18:53.498985+00:00"
-            },
-            "皇冠": {
-              "initial": "0.84 3.5 1.02",
-              "current": "0.84 3.5 1.03",
-              "time": "1天前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:18:53.498985+00:00"
-            },
-            "威廉希尔": {
-              "initial": "0.80 3.5 0.95",
-              "current": "0.73 3.5 1.00",
-              "time": "5天前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:18:53.498985+00:00"
-            }
-          },
-          "william_last_good": {
-            "initial": "1.85 / 3.80 / 3.50",
-            "current": "1.65 / 4.20 / 4.00",
-            "time": "5小时前",
-            "captured_at": "2026-12-25T12:18:55.240514+00:00",
-            "source": "qiulaile.vip/match/odds",
-            "status": "STALE"
-          }
-        }
-      },
-      "identity_retention": {
-        "status": "LAST_VERIFIED",
-        "predicted_at": "2026-12-25T12:19:15.457829+00:00"
       }
     },
     {
       "match_no": "002",
       "source_id": "503004009",
+      "league": "英超",
       "home": "维拉",
       "away": "利兹联",
       "kickoff": "2026-12-26 20:30",
-      "source_url": "https://trade.500.com/jczq/",
       "spf": [
         2.0,
         3.2,
@@ -535,29 +569,29 @@
         1.6
       ],
       "handicap": -1,
+      "handicap_conflict": false,
+      "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
       "data_quality": {
         "spf": true,
         "rqspf": true
       },
-      "sale_end": "2026-12-26T20:30:00+08:00",
-      "league": "英超",
       "sp_evidence": {
         "spf": {
-          "reason": "FALLBACK",
-          "source": "500",
-          "source_url": "https://trade.500.com/jczq/",
-          "captured_at": "2026-12-25T20:50:17.219723+08:00",
+          "reason": "PRIMARY",
+          "source": "qiulaile",
+          "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+          "captured_at": "2026-12-25T21:19:44.573421+08:00",
           "price_difference": false
         },
         "rqspf": {
-          "reason": "FALLBACK",
-          "source": "500",
-          "source_url": "https://trade.500.com/jczq/",
-          "captured_at": "2026-12-25T20:50:17.219723+08:00",
+          "reason": "PRIMARY",
+          "source": "qiulaile",
+          "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+          "captured_at": "2026-12-25T21:19:44.573421+08:00",
           "price_difference": false
         }
       },
-      "collection_checked_at": "2026-12-25T12:52:04.492389+00:00",
+      "collection_checked_at": "2026-12-25T13:20:34.839091+00:00",
       "bifa": null,
       "bifa_status": "待更新",
       "market": {
@@ -630,7 +664,7 @@
         "reason": "FotMob独立xG采集已暂停",
         "source": "FotMob"
       },
-      "predicted_at": "2026-12-25T12:53:05.516398+00:00",
+      "predicted_at": "2026-12-25T13:21:35.647517+00:00",
       "prediction": {
         "status": "PREDICTED",
         "single_pick_risk_gate": {
@@ -664,13 +698,13 @@
               "平": 0.2743,
               "负": 0.2868
             },
-            "source": "500彩票网竞彩SP镜像",
-            "quote_source": "https://trade.500.com/jczq/",
-            "quote_captured_at": "2026-12-25T20:50:17.219723+08:00"
+            "source": "球来了竞彩SP镜像",
+            "quote_source": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+            "quote_captured_at": "2026-12-25T21:19:44.573421+08:00"
           },
           "让球": {
             "handicap": -1,
-            "source": "500彩票网竞彩SP镜像",
+            "source": "球来了竞彩SP镜像",
             "method": "竞彩让球SP去水",
             "status": "有数据",
             "probabilities": {
@@ -710,8 +744,8 @@
               "xg_probabilities": {}
             },
             "top1": "让负",
-            "quote_source": "https://trade.500.com/jczq/",
-            "quote_captured_at": "2026-12-25T20:50:17.219723+08:00",
+            "quote_source": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+            "quote_captured_at": "2026-12-25T21:19:44.573421+08:00",
             "official_sp": {
               "让胜": 4.25,
               "让平": 3.58,
@@ -812,7 +846,7 @@
             "funding_direction": null,
             "hot_cold_index": null,
             "institution_support": null,
-            "market_captured_at": "2026-12-25T12:52:04.492823+00:00",
+            "market_captured_at": "2026-12-25T13:20:34.839578+00:00",
             "missing": [
               "必发资金方向（A/B/C未评估）",
               "严格赛前独立比分（E1未评估）",
@@ -824,26 +858,42 @@
             "model": "LEGACY_G1_COLD_WARNING_V1",
             "precision_shadow": {
               "model": "HIGH_PRECISION_UPSET_V1_1",
-              "status": "NOT_EVALUATED",
+              "status": "NOT_TRIGGERED",
               "triggered": false,
               "direction": null,
               "channels": [],
               "evidence": [],
-              "checked": [],
-              "missing": [
-                "有效赛前时间和赛事身份"
+              "checked": [
+                "4822"
               ],
-              "level": "数据不足",
-              "evaluated_at": "2026-12-25T12:53:05.516398+00:00"
+              "missing": [
+                "A",
+                "5938"
+              ],
+              "level": "未触发",
+              "evaluated_at": "2026-12-25T13:21:35.647517+00:00",
+              "rule_inputs": {
+                "ordinary_top1": "胜",
+                "ordinary_gap": 0.1521,
+                "handicap_fair_gap": 0.30331975633493136,
+                "handicap_top_sp": 1.6,
+                "asian_no_retreat": null,
+                "macau_total": null,
+                "william_move": null,
+                "common_b": false,
+                "market_captured_at": "2026-12-25T13:20:34.839578+00:00",
+                "sp_captured_at": "2026-12-25T21:19:44.573421+08:00",
+                "handicap_sp_captured_at": "2026-12-25T21:19:44.573421+08:00"
+              }
             },
             "trigger_top1": null,
             "first_trigger_at": null,
-            "evaluated_at": "2026-12-25T12:53:05.516398+00:00",
+            "evaluated_at": "2026-12-25T13:21:35.647517+00:00",
             "legacy_shadow": {
               "model": "SOREN_ABCDE_EVIDENCE_V2_PROFIT_AUDIT",
               "channels": [],
               "checked": [],
-              "market_captured_at": "2026-12-25T12:52:04.492823+00:00"
+              "market_captured_at": "2026-12-25T13:20:34.839578+00:00"
             },
             "channel_evidence": {},
             "e_group": {
@@ -856,7 +906,9 @@
                 "g1": null,
                 "h1": null,
                 "h5": null,
-                "market_at": null
+                "market_at": null,
+                "ordinary_top1": "胜",
+                "jc_hot_cold": null
               },
               "candidate_channels": [],
               "events": [],
@@ -866,9 +918,9 @@
             },
             "g2_audit": {
               "version": "G2_EU_ASIAN_CONVERGENCE_V1",
-              "evaluated_at": "2026-12-25T12:53:05.516398+00:00",
+              "evaluated_at": "2026-12-25T13:21:35.647517+00:00",
               "qualified": false,
-              "reason": "UNVERIFIED_FIXTURE"
+              "reason": "G1_NOT_CONFIRMED"
             }
           }
         },
@@ -888,7 +940,7 @@
       "single_pick_audit": {
         "status": "REJECTED",
         "reason": "胜平负未通过原有资格审核；让球三重验证及比分共识未入选",
-        "checked_at": "2026-12-25T12:58:08.911295+00:00"
+        "checked_at": "2026-12-25T13:24:41.922746+00:00"
       },
       "pair_probability_change": {
         "胜平负": {
@@ -928,7 +980,7 @@
         "captured_at": "2026-12-25T12:19:15.476616+00:00",
         "latest_attempt": {
           "source": "qiulaile.vip/match/odds",
-          "captured_at": "2026-12-25T12:52:04.492823+00:00",
+          "captured_at": "2026-12-25T13:20:34.839578+00:00",
           "william": null,
           "asia": {},
           "over_under": {},
@@ -1021,19 +1073,15 @@
             "status": "STALE"
           }
         }
-      },
-      "identity_retention": {
-        "status": "LAST_VERIFIED",
-        "predicted_at": "2026-12-25T12:19:18.755285+00:00"
       }
     },
     {
       "match_no": "005",
       "source_id": "503004012",
+      "league": "英超",
       "home": "埃弗顿",
       "away": "桑德兰",
       "kickoff": "2026-12-26 23:00",
-      "source_url": "https://trade.500.com/jczq/",
       "spf": [
         1.61,
         3.3,
@@ -1045,29 +1093,29 @@
         1.98
       ],
       "handicap": -1,
+      "handicap_conflict": false,
+      "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
       "data_quality": {
         "spf": true,
         "rqspf": true
       },
-      "sale_end": "2026-12-26T23:00:00+08:00",
-      "league": "英超",
       "sp_evidence": {
         "spf": {
-          "reason": "FALLBACK",
-          "source": "500",
-          "source_url": "https://trade.500.com/jczq/",
-          "captured_at": "2026-12-25T20:50:17.219723+08:00",
+          "reason": "PRIMARY",
+          "source": "qiulaile",
+          "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+          "captured_at": "2026-12-25T21:19:44.573421+08:00",
           "price_difference": false
         },
         "rqspf": {
-          "reason": "FALLBACK",
-          "source": "500",
-          "source_url": "https://trade.500.com/jczq/",
-          "captured_at": "2026-12-25T20:50:17.219723+08:00",
+          "reason": "PRIMARY",
+          "source": "qiulaile",
+          "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+          "captured_at": "2026-12-25T21:19:44.573421+08:00",
           "price_difference": false
         }
       },
-      "collection_checked_at": "2026-12-25T12:53:05.528140+00:00",
+      "collection_checked_at": "2026-12-25T13:21:35.660127+00:00",
       "bifa": null,
       "bifa_status": "待更新",
       "market": {
@@ -1140,7 +1188,7 @@
         "reason": "FotMob独立xG采集已暂停",
         "source": "FotMob"
       },
-      "predicted_at": "2026-12-25T12:54:06.212710+00:00",
+      "predicted_at": "2026-12-25T13:22:36.370494+00:00",
       "prediction": {
         "status": "PREDICTED",
         "single_pick_risk_gate": {
@@ -1174,13 +1222,13 @@
               "平": 0.266,
               "负": 0.1888
             },
-            "source": "500彩票网竞彩SP镜像",
-            "quote_source": "https://trade.500.com/jczq/",
-            "quote_captured_at": "2026-12-25T20:50:17.219723+08:00"
+            "source": "球来了竞彩SP镜像",
+            "quote_source": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+            "quote_captured_at": "2026-12-25T21:19:44.573421+08:00"
           },
           "让球": {
             "handicap": -1,
-            "source": "500彩票网竞彩SP镜像",
+            "source": "球来了竞彩SP镜像",
             "method": "竞彩让球SP去水",
             "status": "有数据",
             "probabilities": {
@@ -1220,8 +1268,8 @@
               "xg_probabilities": {}
             },
             "top1": "让负",
-            "quote_source": "https://trade.500.com/jczq/",
-            "quote_captured_at": "2026-12-25T20:50:17.219723+08:00",
+            "quote_source": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+            "quote_captured_at": "2026-12-25T21:19:44.573421+08:00",
             "official_sp": {
               "让胜": 3.22,
               "让平": 3.1,
@@ -1322,7 +1370,7 @@
             "funding_direction": null,
             "hot_cold_index": null,
             "institution_support": null,
-            "market_captured_at": "2026-12-25T12:53:05.528573+00:00",
+            "market_captured_at": "2026-12-25T13:21:35.660607+00:00",
             "missing": [
               "必发资金方向（A/B/C未评估）",
               "严格赛前独立比分（E1未评估）",
@@ -1334,26 +1382,42 @@
             "model": "LEGACY_G1_COLD_WARNING_V1",
             "precision_shadow": {
               "model": "HIGH_PRECISION_UPSET_V1_1",
-              "status": "NOT_EVALUATED",
+              "status": "NOT_TRIGGERED",
               "triggered": false,
               "direction": null,
               "channels": [],
               "evidence": [],
-              "checked": [],
-              "missing": [
-                "有效赛前时间和赛事身份"
+              "checked": [
+                "4822"
               ],
-              "level": "数据不足",
-              "evaluated_at": "2026-12-25T12:54:06.212710+00:00"
+              "missing": [
+                "A",
+                "5938"
+              ],
+              "level": "未触发",
+              "evaluated_at": "2026-12-25T13:22:36.370494+00:00",
+              "rule_inputs": {
+                "ordinary_top1": "胜",
+                "ordinary_gap": 0.2792,
+                "handicap_fair_gap": 0.16031579508881738,
+                "handicap_top_sp": 1.98,
+                "asian_no_retreat": null,
+                "macau_total": null,
+                "william_move": null,
+                "common_b": false,
+                "market_captured_at": "2026-12-25T13:21:35.660607+00:00",
+                "sp_captured_at": "2026-12-25T21:19:44.573421+08:00",
+                "handicap_sp_captured_at": "2026-12-25T21:19:44.573421+08:00"
+              }
             },
             "trigger_top1": null,
             "first_trigger_at": null,
-            "evaluated_at": "2026-12-25T12:54:06.212710+00:00",
+            "evaluated_at": "2026-12-25T13:22:36.370494+00:00",
             "legacy_shadow": {
               "model": "SOREN_ABCDE_EVIDENCE_V2_PROFIT_AUDIT",
               "channels": [],
               "checked": [],
-              "market_captured_at": "2026-12-25T12:53:05.528573+00:00"
+              "market_captured_at": "2026-12-25T13:21:35.660607+00:00"
             },
             "channel_evidence": {},
             "e_group": {
@@ -1366,7 +1430,9 @@
                 "g1": null,
                 "h1": null,
                 "h5": null,
-                "market_at": null
+                "market_at": null,
+                "ordinary_top1": "胜",
+                "jc_hot_cold": null
               },
               "candidate_channels": [],
               "events": [],
@@ -1376,9 +1442,9 @@
             },
             "g2_audit": {
               "version": "G2_EU_ASIAN_CONVERGENCE_V1",
-              "evaluated_at": "2026-12-25T12:54:06.212710+00:00",
+              "evaluated_at": "2026-12-25T13:22:36.370494+00:00",
               "qualified": false,
-              "reason": "UNVERIFIED_FIXTURE"
+              "reason": "G1_NOT_CONFIRMED"
             }
           }
         },
@@ -1398,7 +1464,7 @@
       "single_pick_audit": {
         "status": "REJECTED",
         "reason": "胜平负未通过原有资格审核；让球三重验证及比分共识未入选",
-        "checked_at": "2026-12-25T12:58:08.911295+00:00"
+        "checked_at": "2026-12-25T13:24:41.922746+00:00"
       },
       "pair_probability_change": {
         "胜平负": {
@@ -1438,7 +1504,7 @@
         "captured_at": "2026-12-25T12:19:18.773320+00:00",
         "latest_attempt": {
           "source": "qiulaile.vip/match/odds",
-          "captured_at": "2026-12-25T12:53:05.528573+00:00",
+          "captured_at": "2026-12-25T13:21:35.660607+00:00",
           "william": null,
           "asia": {},
           "over_under": {},
@@ -1531,19 +1597,15 @@
             "status": "STALE"
           }
         }
-      },
-      "identity_retention": {
-        "status": "LAST_VERIFIED",
-        "predicted_at": "2026-12-25T12:19:21.654025+00:00"
       }
     },
     {
       "match_no": "006",
       "source_id": "503004018",
+      "league": "英超",
       "home": "热刺",
       "away": "伯恩茅斯",
       "kickoff": "2026-12-26 23:00",
-      "source_url": "https://trade.500.com/jczq/",
       "spf": [
         2.08,
         3.15,
@@ -1555,34 +1617,34 @@
         1.56
       ],
       "handicap": -1,
+      "handicap_conflict": false,
+      "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
       "data_quality": {
         "spf": true,
         "rqspf": true
       },
-      "sale_end": "2026-12-26T23:00:00+08:00",
-      "league": "英超",
       "sp_evidence": {
         "spf": {
-          "reason": "FALLBACK",
-          "source": "500",
-          "source_url": "https://trade.500.com/jczq/",
-          "captured_at": "2026-12-25T20:50:17.219723+08:00",
+          "reason": "PRIMARY",
+          "source": "qiulaile",
+          "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+          "captured_at": "2026-12-25T21:19:44.573421+08:00",
           "price_difference": false
         },
         "rqspf": {
-          "reason": "FALLBACK",
-          "source": "500",
-          "source_url": "https://trade.500.com/jczq/",
-          "captured_at": "2026-12-25T20:50:17.219723+08:00",
+          "reason": "PRIMARY",
+          "source": "qiulaile",
+          "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+          "captured_at": "2026-12-25T21:19:44.573421+08:00",
           "price_difference": false
         }
       },
-      "collection_checked_at": "2026-12-25T12:54:06.224542+00:00",
+      "collection_checked_at": "2026-12-25T13:22:36.382748+00:00",
       "bifa": null,
       "bifa_status": "待更新",
       "market": {
         "source": "qiulaile.vip/match/odds",
-        "captured_at": "2026-12-25T12:19:21.672624+00:00",
+        "captured_at": "2026-12-25T13:22:36.383235+00:00",
         "william": {
           "initial": "2.15 / 3.40 / 3.10",
           "current": "2.20 / 3.40 / 3.00",
@@ -1592,17 +1654,17 @@
           "Bet365": {
             "initial": "0.90 0/0.5 0.95",
             "current": "0.95 0/0.5 0.90",
-            "time": "2小时前"
+            "time": "3小时前"
           },
           "澳门": {
             "initial": "0.90 0/0.5 0.94",
             "current": "0.94 0/0.5 0.90",
-            "time": "1小时前"
+            "time": "2小时前"
           },
           "皇冠": {
             "initial": "0.92 0/0.5 0.96",
             "current": "0.94 0/0.5 0.94",
-            "time": "3小时前"
+            "time": "4小时前"
           },
           "威廉希尔": {
             "initial": "0.83 0/0.5 0.80",
@@ -1614,17 +1676,17 @@
           "Bet365": {
             "initial": "1.03 2.75 0.83",
             "current": "0.98 2.75 0.88",
-            "time": "6分钟前"
+            "time": "1小时前"
           },
           "澳门": {
             "initial": "0.96 2.75 0.84",
             "current": "0.94 2.75 0.86",
-            "time": "5小时前"
+            "time": "6小时前"
           },
           "皇冠": {
             "initial": "1.01 2.75 0.85",
             "current": "0.97 2.75 0.91",
-            "time": "1小时前"
+            "time": "2小时前"
           },
           "威廉希尔": {
             "initial": "0.73 2.5 1.00",
@@ -1632,14 +1694,19 @@
             "time": "5天前"
           }
         },
-        "requests_succeeded": 2,
+        "requests_succeeded": 1,
         "william_audit": {
           "status": "VERIFIED",
           "source": "qiulaile.vip/match/odds",
           "match_id": "503004018",
-          "attempts": [],
-          "captured_at": "2026-12-25T12:19:22.950321+00:00",
-          "match_type": 0
+          "attempts": [
+            {
+              "match_type": 0,
+              "reason": "<urlopen error timed out>"
+            }
+          ],
+          "captured_at": "2026-12-25T13:22:58.180712+00:00",
+          "match_type": 1
         },
         "asia_match_type": 1
       },
@@ -1650,18 +1717,27 @@
         "reason": "FotMob独立xG采集已暂停",
         "source": "FotMob"
       },
-      "predicted_at": "2026-12-25T12:55:06.784726+00:00",
+      "predicted_at": "2026-12-25T13:22:58.180899+00:00",
       "prediction": {
         "status": "PREDICTED",
         "single_pick_risk_gate": {
-          "status": "BLOCKED",
+          "status": "CANDIDATE",
           "selection": null,
-          "candidate": null,
-          "reason": "威廉即时欧赔缺失；可读亚洲盘口不足两家",
+          "candidate": [
+            "胜",
+            "负"
+          ],
+          "top2": [
+            "胜",
+            "负"
+          ],
+          "reason": "市场筛选候选；缺少赛前必发资金方向，暂不发布正式今日优选",
           "evidence": [
             "原版门槛审计：SP Top1 42.2%（低于旧55%门槛）",
+            "原版赔率区间审计：2.20（超出旧1.45–1.75）",
             "SP Top1 胜 去水隐含比例 42.2%",
-            "亚洲盘口可读 0 家，退让 0 家"
+            "威廉同方向赔率 2.20",
+            "亚洲盘口可读 4 家，退让 0 家"
           ],
           "missing": [
             "独立赛前模型 A 档/SINGLE/HUR",
@@ -1680,23 +1756,36 @@
               "负"
             ],
             "probabilities": {
-              "胜": 0.4219,
-              "平": 0.2786,
-              "负": 0.2995
+              "胜": 0.424844,
+              "平": 0.270711,
+              "负": 0.304446
             },
-            "source": "500彩票网竞彩SP镜像",
-            "quote_source": "https://trade.500.com/jczq/",
-            "quote_captured_at": "2026-12-25T20:50:17.219723+08:00"
+            "source": "球来了竞彩SP镜像",
+            "quote_source": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+            "quote_captured_at": "2026-12-25T21:19:44.573421+08:00",
+            "ranking_reference": {
+              "top1": "胜",
+              "top2": [
+                "胜",
+                "负"
+              ],
+              "probabilities": {
+                "胜": 0.4219,
+                "平": 0.2786,
+                "负": 0.2995
+              }
+            },
+            "ranking_rule": "ASIAN_FUSION_25_V1"
           },
           "让球": {
             "handicap": -1,
-            "source": "500彩票网竞彩SP镜像",
+            "source": "球来了竞彩SP镜像",
             "method": "竞彩让球SP去水",
             "status": "有数据",
             "probabilities": {
-              "让胜": 0.206493,
-              "让平": 0.230946,
-              "让负": 0.562561
+              "让胜": 0.209334,
+              "让平": 0.227162,
+              "让负": 0.563504
             },
             "market_probabilities": {
               "让胜": 0.206493,
@@ -1730,72 +1819,105 @@
               "xg_probabilities": {}
             },
             "top1": "让负",
-            "quote_source": "https://trade.500.com/jczq/",
-            "quote_captured_at": "2026-12-25T20:50:17.219723+08:00",
+            "quote_source": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+            "quote_captured_at": "2026-12-25T21:19:44.573421+08:00",
             "official_sp": {
               "让胜": 4.25,
               "让平": 3.8,
               "让负": 1.56
-            }
+            },
+            "ranking_reference": {
+              "top1": "让负",
+              "top2": [
+                "让负",
+                "让平"
+              ],
+              "probabilities": {
+                "让胜": 0.206493,
+                "让平": 0.230946,
+                "让负": 0.562561
+              }
+            },
+            "ranking_rule": "ASIAN_FUSION_25_V1"
           },
           "比分": {
             "top3": [
               "1:1",
-              "1:0",
-              "0:0"
+              "2:1",
+              "1:0"
             ],
             "top4": [
               "1:1",
+              "2:1",
               "1:0",
-              "0:0",
-              "0:1"
+              "1:2"
             ],
-            "legacy_method": "HJ38_SCORE_TOP4_COMPAT_V1",
             "dc_rho": -0.08,
-            "legacy_input": "体彩SP去水概率（非旧版冻结P-final）",
-            "method": "赛前胜平负 SP 反推的泊松估算；缺少可用FotMob历史xG；旧版HJ3.8比分Top4兼容排序",
+            "method": "赛前总进球统一；主客比例保持；比分概率排序",
             "source": "SP",
             "xg_status": "UNAVAILABLE",
             "xg_missing_reason": "FotMob独立xG采集已暂停",
-            "home_expected_goals": 1.291,
-            "away_expected_goals": 1.041,
+            "home_expected_goals": 1.588,
+            "away_expected_goals": 1.28,
             "xg_samples": null,
             "probabilities": {
-              "1:1": 0.140943,
-              "1:0": 0.114931,
-              "0:0": 0.107564,
-              "0:1": 0.090659
-            }
+              "1:1": 0.124723,
+              "2:1": 0.091679,
+              "1:0": 0.080964,
+              "1:2": 0.073925
+            },
+            "selection_rule": "UNIFIED_TOTAL_DC_TOP4_V1",
+            "legacy_score_reference": {
+              "home_expected_goals": 1.291,
+              "away_expected_goals": 1.041,
+              "top4": [
+                "1:1",
+                "1:0",
+                "0:0",
+                "0:1"
+              ]
+            },
+            "estimated_total_goals": 2.868
           },
           "总进球": {
             "top3": [
               2,
-              1,
-              3
+              3,
+              1
             ],
-            "estimated_total_goals": 2.332,
-            "home_expected_goals": 1.291,
-            "away_expected_goals": 1.041,
-            "method": "赛前胜平负 SP 反推的泊松估算；缺少可用FotMob历史xG",
-            "source": "SP",
+            "estimated_total_goals": 2.868,
+            "home_expected_goals": 1.588,
+            "away_expected_goals": 1.28,
+            "method": "市场大小球盘口泊松（无独立xG）",
+            "source": "O/U",
             "xg_status": "UNAVAILABLE",
             "xg_missing_reason": "FotMob独立xG采集已暂停",
             "xg_samples": null,
             "probabilities": {
-              "0": 0.097124,
-              "1": 0.22647,
-              "2": 0.264038,
-              "3": 0.205225,
-              "4": 0.119635,
-              "5": 0.055792,
-              "6": 0.021682,
-              "7+": 0.010034
+              "0": 0.056817,
+              "1": 0.162946,
+              "2": 0.233658,
+              "3": 0.223372,
+              "4": 0.160153,
+              "5": 0.091862,
+              "6": 0.043909,
+              "7+": 0.027284
             },
             "top3_probabilities": {
-              "2": 0.264038,
-              "1": 0.22647,
-              "3": 0.205225
-            }
+              "2": 0.233658,
+              "3": 0.223372,
+              "1": 0.162946
+            },
+            "team_goals_basis": "prematch_score_model_ratio",
+            "team_goals_type": "market_implied_not_xg",
+            "market_total_goals": 2.868,
+            "market_companies": [
+              "澳门",
+              "Bet365",
+              "威廉希尔",
+              "皇冠"
+            ],
+            "market_calibration_version": "OU-v2-two-sided-no-vig"
           },
           "半全场": {
             "top3": [
@@ -1832,67 +1954,96 @@
             "funding_direction": null,
             "hot_cold_index": null,
             "institution_support": null,
-            "market_captured_at": "2026-12-25T12:54:06.224979+00:00",
+            "market_captured_at": "2026-12-25T13:22:36.383235+00:00",
             "missing": [
               "必发资金方向（A/B/C未评估）",
               "严格赛前独立比分（E1未评估）",
-              "威廉初盘与即时盘（D/E2未评估）",
-              "亚洲盘口（D未评估）",
               "必发盈亏/盈亏指数（E3未评估）"
             ],
-            "checked": [],
+            "checked": [
+              "D",
+              "E2",
+              "F"
+            ],
             "model": "LEGACY_G1_COLD_WARNING_V1",
             "precision_shadow": {
               "model": "HIGH_PRECISION_UPSET_V1_1",
-              "status": "NOT_EVALUATED",
+              "status": "NOT_TRIGGERED",
               "triggered": false,
               "direction": null,
               "channels": [],
               "evidence": [],
-              "checked": [],
-              "missing": [
-                "有效赛前时间和赛事身份"
+              "checked": [
+                "4822",
+                "5938"
               ],
-              "level": "数据不足",
-              "evaluated_at": "2026-12-25T12:55:06.784726+00:00"
+              "missing": [
+                "A"
+              ],
+              "level": "未触发",
+              "evaluated_at": "2026-12-25T13:22:58.180899+00:00",
+              "rule_inputs": {
+                "ordinary_top1": "胜",
+                "ordinary_gap": 0.12240000000000001,
+                "handicap_fair_gap": 0.331614880869444,
+                "handicap_top_sp": 1.56,
+                "asian_no_retreat": true,
+                "macau_total": 2.75,
+                "william_move": null,
+                "common_b": false,
+                "market_captured_at": "2026-12-25T13:22:36.383235+00:00",
+                "sp_captured_at": "2026-12-25T21:19:44.573421+08:00",
+                "handicap_sp_captured_at": "2026-12-25T21:19:44.573421+08:00"
+              }
             },
             "trigger_top1": null,
             "first_trigger_at": null,
-            "evaluated_at": "2026-12-25T12:55:06.784726+00:00",
+            "evaluated_at": "2026-12-25T13:22:58.180899+00:00",
             "legacy_shadow": {
               "model": "SOREN_ABCDE_EVIDENCE_V2_PROFIT_AUDIT",
               "channels": [],
-              "checked": [],
-              "market_captured_at": "2026-12-25T12:54:06.224979+00:00"
+              "checked": [
+                "D",
+                "E2",
+                "F"
+              ],
+              "market_captured_at": "2026-12-25T13:22:36.383235+00:00"
             },
             "channel_evidence": {},
             "e_group": {
-              "streak": 0,
-              "collection": null,
+              "streak": 1,
+              "collection": "2026-12-25T13:22:36.383235+00:00",
               "g1_quote": {
-                "predicted_at": "2026-12-25T12:19:24.283655+00:00",
+                "predicted_at": "2026-12-25T13:22:58.180899+00:00",
                 "ordinary_top1": "胜",
                 "inputs": {
                   "g1": true,
                   "h1": false,
                   "h5": null,
-                  "market_at": "2026-12-25T12:19:21.672624+00:00",
+                  "market_at": "2026-12-25T13:22:36.383235+00:00",
                   "ordinary_top1": "胜",
                   "jc_hot_cold": null,
                   "macau_quote": {
                     "initial": "0.90 0/0.5 0.94",
                     "current": "0.94 0/0.5 0.90",
-                    "time": "1小时前"
+                    "time": "2小时前"
                   }
                 }
               },
               "candidate": false,
               "veto": false,
               "evidence": {
-                "g1": null,
-                "h1": null,
+                "g1": true,
+                "h1": false,
                 "h5": null,
-                "market_at": null
+                "market_at": "2026-12-25T13:22:36.383235+00:00",
+                "ordinary_top1": "胜",
+                "jc_hot_cold": null,
+                "macau_quote": {
+                  "initial": "0.90 0/0.5 0.94",
+                  "current": "0.94 0/0.5 0.90",
+                  "time": "2小时前"
+                }
               },
               "candidate_channels": [],
               "events": [],
@@ -1902,9 +2053,9 @@
             },
             "g2_audit": {
               "version": "G2_EU_ASIAN_CONVERGENCE_V1",
-              "evaluated_at": "2026-12-25T12:55:06.784726+00:00",
+              "evaluated_at": "2026-12-25T13:22:58.180899+00:00",
               "qualified": false,
-              "reason": "UNVERIFIED_FIXTURE"
+              "reason": "G1_NOT_CONFIRMED"
             }
           }
         },
@@ -1915,8 +2066,8 @@
         },
         "coverage": {
           "independent_xg": false,
-          "william": false,
-          "macau_asia": false,
+          "william": true,
+          "macau_asia": true,
           "bifa": false
         }
       },
@@ -1924,7 +2075,7 @@
       "single_pick_audit": {
         "status": "REJECTED",
         "reason": "胜平负未通过原有资格审核；让球三重验证及比分共识未入选",
-        "checked_at": "2026-12-25T12:58:08.911295+00:00"
+        "checked_at": "2026-12-25T13:24:41.922746+00:00"
       },
       "pair_probability_change": {
         "胜平负": {
@@ -1957,119 +2108,15 @@
           },
           "market_previous_at": "2026-12-25T07:03:47.409423+00:00"
         }
-      },
-      "market_retention": {
-        "status": "LAST_VERIFIED",
-        "predicted_at": "2026-12-25T12:19:24.283655+00:00",
-        "captured_at": "2026-12-25T12:19:21.672624+00:00",
-        "latest_attempt": {
-          "source": "qiulaile.vip/match/odds",
-          "captured_at": "2026-12-25T12:54:06.224979+00:00",
-          "william": null,
-          "asia": {},
-          "over_under": {},
-          "requests_succeeded": 0,
-          "william_audit": {
-            "status": "STALE",
-            "source": "qiulaile.vip/match/odds",
-            "match_id": "503004018",
-            "attempts": [
-              {
-                "match_type": 0,
-                "reason": "<urlopen error timed out>"
-              },
-              {
-                "match_type": 1,
-                "reason": "<urlopen error timed out>"
-              },
-              {
-                "match_type": 1,
-                "reason": "<urlopen error timed out>"
-              }
-            ]
-          },
-          "asia_last_good": {
-            "Bet365": {
-              "initial": "0.90 0/0.5 0.95",
-              "current": "0.95 0/0.5 0.90",
-              "time": "2小时前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:21.672624+00:00"
-            },
-            "澳门": {
-              "initial": "0.90 0/0.5 0.94",
-              "current": "0.94 0/0.5 0.90",
-              "time": "1小时前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:21.672624+00:00"
-            },
-            "皇冠": {
-              "initial": "0.92 0/0.5 0.96",
-              "current": "0.94 0/0.5 0.94",
-              "time": "3小时前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:21.672624+00:00"
-            },
-            "威廉希尔": {
-              "initial": "0.83 0/0.5 0.80",
-              "current": "0.85 0/0.5 0.85",
-              "time": "1天前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:21.672624+00:00"
-            }
-          },
-          "over_under_last_good": {
-            "Bet365": {
-              "initial": "1.03 2.75 0.83",
-              "current": "0.98 2.75 0.88",
-              "time": "6分钟前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:21.672624+00:00"
-            },
-            "澳门": {
-              "initial": "0.96 2.75 0.84",
-              "current": "0.94 2.75 0.86",
-              "time": "5小时前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:21.672624+00:00"
-            },
-            "皇冠": {
-              "initial": "1.01 2.75 0.85",
-              "current": "0.97 2.75 0.91",
-              "time": "1小时前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:21.672624+00:00"
-            },
-            "威廉希尔": {
-              "initial": "0.73 2.5 1.00",
-              "current": "0.70 2.5 1.05",
-              "time": "5天前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:21.672624+00:00"
-            }
-          },
-          "william_last_good": {
-            "initial": "2.15 / 3.40 / 3.10",
-            "current": "2.20 / 3.40 / 3.00",
-            "time": "1天前",
-            "captured_at": "2026-12-25T12:19:22.950321+00:00",
-            "source": "qiulaile.vip/match/odds",
-            "status": "STALE"
-          }
-        }
-      },
-      "identity_retention": {
-        "status": "LAST_VERIFIED",
-        "predicted_at": "2026-12-25T12:19:24.283655+00:00"
       }
     },
     {
       "match_no": "007",
       "source_id": "503004015",
+      "league": "英超",
       "home": "伊普斯维奇",
       "away": "布伦特",
       "kickoff": "2026-12-26 23:00",
-      "source_url": "https://trade.500.com/jczq/",
       "spf": [
         4.5,
         3.85,
@@ -2081,29 +2128,29 @@
         2.6
       ],
       "handicap": 1,
+      "handicap_conflict": false,
+      "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
       "data_quality": {
         "spf": true,
         "rqspf": true
       },
-      "sale_end": "2026-12-26T23:00:00+08:00",
-      "league": "英超",
       "sp_evidence": {
         "spf": {
-          "reason": "FALLBACK",
-          "source": "500",
-          "source_url": "https://trade.500.com/jczq/",
-          "captured_at": "2026-12-25T20:50:17.219723+08:00",
+          "reason": "PRIMARY",
+          "source": "qiulaile",
+          "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+          "captured_at": "2026-12-25T21:19:44.573421+08:00",
           "price_difference": false
         },
         "rqspf": {
-          "reason": "FALLBACK",
-          "source": "500",
-          "source_url": "https://trade.500.com/jczq/",
-          "captured_at": "2026-12-25T20:50:17.219723+08:00",
+          "reason": "PRIMARY",
+          "source": "qiulaile",
+          "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+          "captured_at": "2026-12-25T21:19:44.573421+08:00",
           "price_difference": false
         }
       },
-      "collection_checked_at": "2026-12-25T12:55:06.796471+00:00",
+      "collection_checked_at": "2026-12-25T13:22:58.195911+00:00",
       "bifa": null,
       "bifa_status": "待更新",
       "market": {
@@ -2176,7 +2223,7 @@
         "reason": "FotMob独立xG采集已暂停",
         "source": "FotMob"
       },
-      "predicted_at": "2026-12-25T12:56:07.506209+00:00",
+      "predicted_at": "2026-12-25T13:23:58.823755+00:00",
       "prediction": {
         "status": "PREDICTED",
         "single_pick_risk_gate": {
@@ -2210,13 +2257,13 @@
               "平": 0.2279,
               "负": 0.5772
             },
-            "source": "500彩票网竞彩SP镜像",
-            "quote_source": "https://trade.500.com/jczq/",
-            "quote_captured_at": "2026-12-25T20:50:17.219723+08:00"
+            "source": "球来了竞彩SP镜像",
+            "quote_source": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+            "quote_captured_at": "2026-12-25T21:19:44.573421+08:00"
           },
           "让球": {
             "handicap": 1,
-            "source": "500彩票网竞彩SP镜像",
+            "source": "球来了竞彩SP镜像",
             "method": "竞彩让球SP去水",
             "status": "有数据",
             "probabilities": {
@@ -2256,8 +2303,8 @@
               "xg_probabilities": {}
             },
             "top1": "让胜",
-            "quote_source": "https://trade.500.com/jczq/",
-            "quote_captured_at": "2026-12-25T20:50:17.219723+08:00",
+            "quote_source": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+            "quote_captured_at": "2026-12-25T21:19:44.573421+08:00",
             "official_sp": {
               "让胜": 2.15,
               "让平": 3.45,
@@ -2358,7 +2405,7 @@
             "funding_direction": null,
             "hot_cold_index": null,
             "institution_support": null,
-            "market_captured_at": "2026-12-25T12:55:06.796917+00:00",
+            "market_captured_at": "2026-12-25T13:22:58.196384+00:00",
             "missing": [
               "必发资金方向（A/B/C未评估）",
               "严格赛前独立比分（E1未评估）",
@@ -2370,26 +2417,42 @@
             "model": "LEGACY_G1_COLD_WARNING_V1",
             "precision_shadow": {
               "model": "HIGH_PRECISION_UPSET_V1_1",
-              "status": "NOT_EVALUATED",
+              "status": "NOT_TRIGGERED",
               "triggered": false,
               "direction": null,
               "channels": [],
               "evidence": [],
-              "checked": [],
-              "missing": [
-                "有效赛前时间和赛事身份"
+              "checked": [
+                "4822"
               ],
-              "level": "数据不足",
-              "evaluated_at": "2026-12-25T12:56:07.506209+00:00"
+              "missing": [
+                "A",
+                "5938"
+              ],
+              "level": "未触发",
+              "evaluated_at": "2026-12-25T13:23:58.823755+00:00",
+              "rule_inputs": {
+                "ordinary_top1": "负",
+                "ordinary_gap": 0.34930000000000005,
+                "handicap_fair_gap": 0.0706404277101581,
+                "handicap_top_sp": 2.15,
+                "asian_no_retreat": null,
+                "macau_total": null,
+                "william_move": null,
+                "common_b": false,
+                "market_captured_at": "2026-12-25T13:22:58.196384+00:00",
+                "sp_captured_at": "2026-12-25T21:19:44.573421+08:00",
+                "handicap_sp_captured_at": "2026-12-25T21:19:44.573421+08:00"
+              }
             },
             "trigger_top1": null,
             "first_trigger_at": null,
-            "evaluated_at": "2026-12-25T12:56:07.506209+00:00",
+            "evaluated_at": "2026-12-25T13:23:58.823755+00:00",
             "legacy_shadow": {
               "model": "SOREN_ABCDE_EVIDENCE_V2_PROFIT_AUDIT",
               "channels": [],
               "checked": [],
-              "market_captured_at": "2026-12-25T12:55:06.796917+00:00"
+              "market_captured_at": "2026-12-25T13:22:58.196384+00:00"
             },
             "channel_evidence": {},
             "e_group": {
@@ -2402,7 +2465,9 @@
                 "g1": null,
                 "h1": null,
                 "h5": null,
-                "market_at": null
+                "market_at": null,
+                "ordinary_top1": "负",
+                "jc_hot_cold": null
               },
               "candidate_channels": [],
               "events": [],
@@ -2412,9 +2477,9 @@
             },
             "g2_audit": {
               "version": "G2_EU_ASIAN_CONVERGENCE_V1",
-              "evaluated_at": "2026-12-25T12:56:07.506209+00:00",
+              "evaluated_at": "2026-12-25T13:23:58.823755+00:00",
               "qualified": false,
-              "reason": "UNVERIFIED_FIXTURE"
+              "reason": "NOT_HOME_FAVORITE_MINUS_ONE"
             }
           }
         },
@@ -2434,7 +2499,7 @@
       "single_pick_audit": {
         "status": "REJECTED",
         "reason": "胜平负未通过原有资格审核；让球三重验证及比分共识未入选",
-        "checked_at": "2026-12-25T12:58:08.911295+00:00"
+        "checked_at": "2026-12-25T13:24:41.922746+00:00"
       },
       "pair_probability_change": {
         "胜平负": {
@@ -2474,7 +2539,7 @@
         "captured_at": "2026-12-25T12:19:24.302138+00:00",
         "latest_attempt": {
           "source": "qiulaile.vip/match/odds",
-          "captured_at": "2026-12-25T12:55:06.796917+00:00",
+          "captured_at": "2026-12-25T13:22:58.196384+00:00",
           "william": null,
           "asia": {},
           "over_under": {},
@@ -2567,19 +2632,15 @@
             "status": "STALE"
           }
         }
-      },
-      "identity_retention": {
-        "status": "LAST_VERIFIED",
-        "predicted_at": "2026-12-25T12:19:27.236983+00:00"
       }
     },
     {
       "match_no": "016",
       "source_id": "503004014",
+      "league": "英超",
       "home": "赫尔城",
       "away": "利物浦",
       "kickoff": "2026-12-27 01:30",
-      "source_url": "https://trade.500.com/jczq/",
       "spf": [
         5.65,
         4.4,
@@ -2591,34 +2652,34 @@
         2.12
       ],
       "handicap": 1,
+      "handicap_conflict": false,
+      "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
       "data_quality": {
         "spf": true,
         "rqspf": true
       },
-      "sale_end": "2026-12-26T23:00:00+08:00",
-      "league": "英超",
       "sp_evidence": {
         "spf": {
-          "reason": "FALLBACK",
-          "source": "500",
-          "source_url": "https://trade.500.com/jczq/",
-          "captured_at": "2026-12-25T20:50:17.219723+08:00",
+          "reason": "PRIMARY",
+          "source": "qiulaile",
+          "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+          "captured_at": "2026-12-25T21:19:44.573421+08:00",
           "price_difference": false
         },
         "rqspf": {
-          "reason": "FALLBACK",
-          "source": "500",
-          "source_url": "https://trade.500.com/jczq/",
-          "captured_at": "2026-12-25T20:50:17.219723+08:00",
+          "reason": "PRIMARY",
+          "source": "qiulaile",
+          "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+          "captured_at": "2026-12-25T21:19:44.573421+08:00",
           "price_difference": false
         }
       },
-      "collection_checked_at": "2026-12-25T12:56:07.518161+00:00",
+      "collection_checked_at": "2026-12-25T13:23:58.836063+00:00",
       "bifa": null,
       "bifa_status": "待更新",
       "market": {
         "source": "qiulaile.vip/match/odds",
-        "captured_at": "2026-12-25T12:19:27.254923+00:00",
+        "captured_at": "2026-12-25T13:23:58.836549+00:00",
         "william": {
           "initial": "5.50 / 4.33 / 1.50",
           "current": "5.00 / 4.20 / 1.50",
@@ -2628,17 +2689,17 @@
           "Bet365": {
             "initial": "1.00 -1 0.85",
             "current": "0.98 -1 0.88",
-            "time": "22小时前"
+            "time": "23小时前"
           },
           "澳门": {
             "initial": "0.95 -1 0.89",
             "current": "0.98 -1 0.86",
-            "time": "1小时前"
+            "time": "2小时前"
           },
           "皇冠": {
             "initial": "1.00 -1 0.88",
             "current": "0.99 -1 0.89",
-            "time": "22小时前"
+            "time": "23小时前"
           },
           "威廉希尔": {
             "initial": "0.53 -1.5 1.38",
@@ -2650,12 +2711,12 @@
           "Bet365": {
             "initial": "0.93 3 0.93",
             "current": "0.93 3 0.93",
-            "time": "35分钟前"
+            "time": "1小时前"
           },
           "澳门": {
             "initial": "0.98 3 0.82",
             "current": "0.93 3 0.87",
-            "time": "1小时前"
+            "time": "2小时前"
           },
           "皇冠": {
             "initial": "0.94 3 0.92",
@@ -2679,7 +2740,7 @@
               "reason": "<urlopen error timed out>"
             }
           ],
-          "captured_at": "2026-12-25T12:19:48.823918+00:00",
+          "captured_at": "2026-12-25T13:24:20.638855+00:00",
           "match_type": 1
         },
         "asia_match_type": 1
@@ -2691,18 +2752,27 @@
         "reason": "FotMob独立xG采集已暂停",
         "source": "FotMob"
       },
-      "predicted_at": "2026-12-25T12:57:07.991486+00:00",
+      "predicted_at": "2026-12-25T13:24:20.639070+00:00",
       "prediction": {
         "status": "PREDICTED",
         "single_pick_risk_gate": {
-          "status": "BLOCKED",
+          "status": "CANDIDATE",
           "selection": null,
-          "candidate": null,
-          "reason": "威廉即时欧赔缺失；可读亚洲盘口不足两家",
+          "candidate": [
+            "负",
+            "平"
+          ],
+          "top2": [
+            "负",
+            "平"
+          ],
+          "reason": "市场筛选候选；缺少赛前必发资金方向，暂不发布正式今日优选",
           "evidence": [
             "原版门槛审计：SP Top1 64.5%（达到旧55%门槛）",
+            "原版赔率区间审计：1.50（位于旧区间）",
             "SP Top1 负 去水隐含比例 64.5%",
-            "亚洲盘口可读 0 家，退让 0 家"
+            "威廉同方向赔率 1.50",
+            "亚洲盘口可读 4 家，退让 1 家"
           ],
           "missing": [
             "独立赛前模型 A 档/SINGLE/HUR",
@@ -2721,23 +2791,36 @@
               "平"
             ],
             "probabilities": {
-              "胜": 0.1553,
-              "平": 0.1994,
-              "负": 0.6452
+              "胜": 0.159228,
+              "平": 0.199643,
+              "负": 0.641129
             },
-            "source": "500彩票网竞彩SP镜像",
-            "quote_source": "https://trade.500.com/jczq/",
-            "quote_captured_at": "2026-12-25T20:50:17.219723+08:00"
+            "source": "球来了竞彩SP镜像",
+            "quote_source": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+            "quote_captured_at": "2026-12-25T21:19:44.573421+08:00",
+            "ranking_reference": {
+              "top1": "负",
+              "top2": [
+                "负",
+                "平"
+              ],
+              "probabilities": {
+                "胜": 0.1553,
+                "平": 0.1994,
+                "负": 0.6452
+              }
+            },
+            "ranking_rule": "ASIAN_FUSION_25_V1"
           },
           "让球": {
             "handicap": 1,
-            "source": "500彩票网竞彩SP镜像",
+            "source": "球来了竞彩SP镜像",
             "method": "竞彩让球SP去水",
             "status": "有数据",
             "probabilities": {
-              "让胜": 0.345542,
-              "让平": 0.240459,
-              "让负": 0.413999
+              "让胜": 0.351961,
+              "让平": 0.238748,
+              "让负": 0.409291
             },
             "market_probabilities": {
               "让胜": 0.345542,
@@ -2746,7 +2829,7 @@
             },
             "top2": [
               "让负",
-              "让平"
+              "让胜"
             ],
             "shadow_model": {
               "handicap": 1,
@@ -2771,42 +2854,65 @@
               "xg_probabilities": {}
             },
             "top1": "让负",
-            "quote_source": "https://trade.500.com/jczq/",
-            "quote_captured_at": "2026-12-25T20:50:17.219723+08:00",
+            "quote_source": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+            "quote_captured_at": "2026-12-25T21:19:44.573421+08:00",
             "official_sp": {
               "让胜": 2.54,
               "让平": 3.65,
               "让负": 2.12
-            }
+            },
+            "ranking_reference": {
+              "top1": "让负",
+              "top2": [
+                "让负",
+                "让平"
+              ],
+              "probabilities": {
+                "让胜": 0.345542,
+                "让平": 0.240459,
+                "让负": 0.413999
+              }
+            },
+            "ranking_rule": "ASIAN_FUSION_25_V1"
           },
           "比分": {
             "top3": [
               "0:2",
-              "1:1",
-              "1:2"
+              "1:2",
+              "1:1"
             ],
             "top4": [
               "0:2",
-              "1:1",
               "1:2",
+              "1:1",
               "0:1"
             ],
-            "legacy_method": "HJ38_SCORE_TOP4_COMPAT_V1",
             "dc_rho": -0.08,
-            "legacy_input": "体彩SP去水概率（非旧版冻结P-final）",
-            "method": "赛前胜平负 SP 反推的泊松估算；缺少可用FotMob历史xG；旧版HJ3.8比分Top4兼容排序",
+            "method": "赛前总进球统一；主客比例保持；比分概率排序",
             "source": "SP",
             "xg_status": "UNAVAILABLE",
             "xg_missing_reason": "FotMob独立xG采集已暂停",
-            "home_expected_goals": 0.924,
-            "away_expected_goals": 2.104,
+            "home_expected_goals": 0.961,
+            "away_expected_goals": 2.189,
             "xg_samples": null,
             "probabilities": {
-              "0:2": 0.107138,
-              "1:1": 0.101638,
-              "1:2": 0.099014,
-              "0:1": 0.094302
-            }
+              "0:2": 0.102648,
+              "1:2": 0.098668,
+              "1:1": 0.097371,
+              "0:1": 0.086583
+            },
+            "selection_rule": "UNIFIED_TOTAL_DC_TOP4_V1",
+            "legacy_score_reference": {
+              "home_expected_goals": 0.924,
+              "away_expected_goals": 2.104,
+              "top4": [
+                "0:2",
+                "1:1",
+                "1:2",
+                "0:1"
+              ]
+            },
+            "estimated_total_goals": 3.15
           },
           "总进球": {
             "top3": [
@@ -2814,29 +2920,39 @@
               2,
               4
             ],
-            "estimated_total_goals": 3.028,
-            "home_expected_goals": 0.924,
-            "away_expected_goals": 2.104,
-            "method": "赛前胜平负 SP 反推的泊松估算；缺少可用FotMob历史xG",
-            "source": "SP",
+            "estimated_total_goals": 3.15,
+            "home_expected_goals": 0.961,
+            "away_expected_goals": 2.189,
+            "method": "市场大小球盘口泊松（无独立xG）",
+            "source": "O/U",
             "xg_status": "UNAVAILABLE",
             "xg_missing_reason": "FotMob独立xG采集已暂停",
             "xg_samples": null,
             "probabilities": {
-              "0": 0.048393,
-              "1": 0.146553,
-              "2": 0.221911,
-              "3": 0.224012,
-              "4": 0.1696,
-              "5": 0.102723,
-              "6": 0.051848,
-              "7+": 0.034961
+              "0": 0.042842,
+              "1": 0.134962,
+              "2": 0.212582,
+              "3": 0.223228,
+              "4": 0.175805,
+              "5": 0.110765,
+              "6": 0.058156,
+              "7+": 0.04166
             },
             "top3_probabilities": {
-              "3": 0.224012,
-              "2": 0.221911,
-              "4": 0.1696
-            }
+              "3": 0.223228,
+              "2": 0.212582,
+              "4": 0.175805
+            },
+            "team_goals_basis": "prematch_score_model_ratio",
+            "team_goals_type": "market_implied_not_xg",
+            "market_total_goals": 3.15,
+            "market_companies": [
+              "澳门",
+              "Bet365",
+              "威廉希尔",
+              "皇冠"
+            ],
+            "market_calibration_version": "OU-v2-two-sided-no-vig"
           },
           "半全场": {
             "top3": [
@@ -2873,38 +2989,60 @@
             "funding_direction": null,
             "hot_cold_index": null,
             "institution_support": null,
-            "market_captured_at": "2026-12-25T12:56:07.518600+00:00",
+            "market_captured_at": "2026-12-25T13:23:58.836549+00:00",
             "missing": [
               "必发资金方向（A/B/C未评估）",
               "严格赛前独立比分（E1未评估）",
-              "威廉初盘与即时盘（D/E2未评估）",
-              "亚洲盘口（D未评估）",
               "必发盈亏/盈亏指数（E3未评估）"
             ],
-            "checked": [],
+            "checked": [
+              "D",
+              "E2",
+              "F"
+            ],
             "model": "LEGACY_G1_COLD_WARNING_V1",
             "precision_shadow": {
               "model": "HIGH_PRECISION_UPSET_V1_1",
-              "status": "NOT_EVALUATED",
+              "status": "NOT_TRIGGERED",
               "triggered": false,
               "direction": null,
               "channels": [],
               "evidence": [],
-              "checked": [],
-              "missing": [
-                "有效赛前时间和赛事身份"
+              "checked": [
+                "4822",
+                "5938"
               ],
-              "level": "数据不足",
-              "evaluated_at": "2026-12-25T12:57:07.991486+00:00"
+              "missing": [
+                "A"
+              ],
+              "level": "未触发",
+              "evaluated_at": "2026-12-25T13:24:20.639070+00:00",
+              "rule_inputs": {
+                "ordinary_top1": "负",
+                "ordinary_gap": 0.4458,
+                "handicap_fair_gap": 0.0684564477667926,
+                "handicap_top_sp": 2.12,
+                "asian_no_retreat": true,
+                "macau_total": 3.0,
+                "william_move": null,
+                "common_b": false,
+                "market_captured_at": "2026-12-25T13:23:58.836549+00:00",
+                "sp_captured_at": "2026-12-25T21:19:44.573421+08:00",
+                "handicap_sp_captured_at": "2026-12-25T21:19:44.573421+08:00"
+              }
             },
             "trigger_top1": null,
             "first_trigger_at": null,
-            "evaluated_at": "2026-12-25T12:57:07.991486+00:00",
+            "evaluated_at": "2026-12-25T13:24:20.639070+00:00",
             "legacy_shadow": {
               "model": "SOREN_ABCDE_EVIDENCE_V2_PROFIT_AUDIT",
               "channels": [],
-              "checked": [],
-              "market_captured_at": "2026-12-25T12:56:07.518600+00:00"
+              "checked": [
+                "D",
+                "E2",
+                "F"
+              ],
+              "market_captured_at": "2026-12-25T13:23:58.836549+00:00"
             },
             "channel_evidence": {},
             "e_group": {
@@ -2914,10 +3052,17 @@
               "candidate": false,
               "veto": false,
               "evidence": {
-                "g1": null,
+                "g1": false,
                 "h1": null,
                 "h5": null,
-                "market_at": null
+                "market_at": "2026-12-25T13:23:58.836549+00:00",
+                "ordinary_top1": "负",
+                "jc_hot_cold": null,
+                "macau_quote": {
+                  "initial": "0.95 -1 0.89",
+                  "current": "0.98 -1 0.86",
+                  "time": "2小时前"
+                }
               },
               "candidate_channels": [],
               "events": [],
@@ -2927,9 +3072,9 @@
             },
             "g2_audit": {
               "version": "G2_EU_ASIAN_CONVERGENCE_V1",
-              "evaluated_at": "2026-12-25T12:57:07.991486+00:00",
+              "evaluated_at": "2026-12-25T13:24:20.639070+00:00",
               "qualified": false,
-              "reason": "UNVERIFIED_FIXTURE"
+              "reason": "NOT_HOME_FAVORITE_MINUS_ONE"
             }
           }
         },
@@ -2940,8 +3085,8 @@
         },
         "coverage": {
           "independent_xg": false,
-          "william": false,
-          "macau_asia": false,
+          "william": true,
+          "macau_asia": true,
           "bifa": false
         }
       },
@@ -2949,7 +3094,7 @@
       "single_pick_audit": {
         "status": "REJECTED",
         "reason": "胜平负未通过原有资格审核；让球三重验证及比分共识未入选",
-        "checked_at": "2026-12-25T12:58:08.911295+00:00"
+        "checked_at": "2026-12-25T13:24:41.922746+00:00"
       },
       "pair_probability_change": {
         "胜平负": {
@@ -2982,119 +3127,15 @@
           },
           "market_previous_at": "2026-12-25T07:05:11.886420+00:00"
         }
-      },
-      "market_retention": {
-        "status": "LAST_VERIFIED",
-        "predicted_at": "2026-12-25T12:19:48.824104+00:00",
-        "captured_at": "2026-12-25T12:19:27.254923+00:00",
-        "latest_attempt": {
-          "source": "qiulaile.vip/match/odds",
-          "captured_at": "2026-12-25T12:56:07.518600+00:00",
-          "william": null,
-          "asia": {},
-          "over_under": {},
-          "requests_succeeded": 0,
-          "william_audit": {
-            "status": "STALE",
-            "source": "qiulaile.vip/match/odds",
-            "match_id": "503004014",
-            "attempts": [
-              {
-                "match_type": 0,
-                "reason": "<urlopen error timed out>"
-              },
-              {
-                "match_type": 1,
-                "reason": "<urlopen error timed out>"
-              },
-              {
-                "match_type": 1,
-                "reason": "<urlopen error timed out>"
-              }
-            ]
-          },
-          "asia_last_good": {
-            "Bet365": {
-              "initial": "1.00 -1 0.85",
-              "current": "0.98 -1 0.88",
-              "time": "22小时前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:27.254923+00:00"
-            },
-            "澳门": {
-              "initial": "0.95 -1 0.89",
-              "current": "0.98 -1 0.86",
-              "time": "1小时前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:27.254923+00:00"
-            },
-            "皇冠": {
-              "initial": "1.00 -1 0.88",
-              "current": "0.99 -1 0.89",
-              "time": "22小时前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:27.254923+00:00"
-            },
-            "威廉希尔": {
-              "initial": "0.53 -1.5 1.38",
-              "current": "0.83 -1 0.75",
-              "time": "1天前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:27.254923+00:00"
-            }
-          },
-          "over_under_last_good": {
-            "Bet365": {
-              "initial": "0.93 3 0.93",
-              "current": "0.93 3 0.93",
-              "time": "35分钟前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:27.254923+00:00"
-            },
-            "澳门": {
-              "initial": "0.98 3 0.82",
-              "current": "0.93 3 0.87",
-              "time": "1小时前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:27.254923+00:00"
-            },
-            "皇冠": {
-              "initial": "0.94 3 0.92",
-              "current": "0.96 3 0.92",
-              "time": "1天前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:27.254923+00:00"
-            },
-            "威廉希尔": {
-              "initial": "1.30 3.5 0.57",
-              "current": "0.50 2.5 1.50",
-              "time": "1天前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:27.254923+00:00"
-            }
-          },
-          "william_last_good": {
-            "initial": "5.50 / 4.33 / 1.50",
-            "current": "5.00 / 4.20 / 1.50",
-            "time": "2天前",
-            "captured_at": "2026-12-25T12:19:48.823918+00:00",
-            "source": "qiulaile.vip/match/odds",
-            "status": "STALE"
-          }
-        }
-      },
-      "identity_retention": {
-        "status": "LAST_VERIFIED",
-        "predicted_at": "2026-12-25T12:19:48.824104+00:00"
       }
     },
     {
       "match_no": "017",
       "source_id": "503004017",
+      "league": "英超",
       "home": "纽卡斯尔",
       "away": "曼城",
       "kickoff": "2026-12-27 04:00",
-      "source_url": "https://trade.500.com/jczq/",
       "spf": [
         3.86,
         3.8,
@@ -3106,34 +3147,34 @@
         2.85
       ],
       "handicap": 1,
+      "handicap_conflict": false,
+      "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
       "data_quality": {
         "spf": true,
         "rqspf": true
       },
-      "sale_end": "2026-12-26T23:00:00+08:00",
-      "league": "英超",
       "sp_evidence": {
         "spf": {
-          "reason": "FALLBACK",
-          "source": "500",
-          "source_url": "https://trade.500.com/jczq/",
-          "captured_at": "2026-12-25T20:50:17.219723+08:00",
+          "reason": "PRIMARY",
+          "source": "qiulaile",
+          "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+          "captured_at": "2026-12-25T21:19:44.573421+08:00",
           "price_difference": false
         },
         "rqspf": {
-          "reason": "FALLBACK",
-          "source": "500",
-          "source_url": "https://trade.500.com/jczq/",
-          "captured_at": "2026-12-25T20:50:17.219723+08:00",
+          "reason": "PRIMARY",
+          "source": "qiulaile",
+          "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+          "captured_at": "2026-12-25T21:19:44.573421+08:00",
           "price_difference": false
         }
       },
-      "collection_checked_at": "2026-12-25T12:57:08.003342+00:00",
+      "collection_checked_at": "2026-12-25T13:24:20.653868+00:00",
       "bifa": null,
       "bifa_status": "待更新",
       "market": {
         "source": "qiulaile.vip/match/odds",
-        "captured_at": "2026-12-25T12:19:48.842444+00:00",
+        "captured_at": "2026-12-25T13:24:20.654345+00:00",
         "william": {
           "initial": "3.90 / 3.90 / 1.75",
           "current": "3.60 / 3.80 / 1.85",
@@ -3143,7 +3184,7 @@
           "Bet365": {
             "initial": "0.88 -0.5/1 0.98",
             "current": "1.00 -0.5 0.85",
-            "time": "4小时前"
+            "time": "5小时前"
           },
           "澳门": {
             "initial": "0.79 -0.5/1 1.05",
@@ -3165,7 +3206,7 @@
           "Bet365": {
             "initial": "1.00 3.25 0.85",
             "current": "0.85 3 1.00",
-            "time": "6小时前"
+            "time": "7小时前"
           },
           "澳门": {
             "initial": "0.80 3 1.00",
@@ -3175,24 +3216,29 @@
           "皇冠": {
             "initial": "1.01 3.25 0.85",
             "current": "0.87 3 1.01",
-            "time": "1小时前"
+            "time": "2小时前"
           },
           "威廉希尔": {
             "initial": "1.05 3.5 0.70",
             "current": "1.25 3.5 0.60",
-            "time": "23小时前"
+            "time": "1天前"
           }
         },
-        "requests_succeeded": 2,
+        "requests_succeeded": 1,
         "william_audit": {
           "status": "VERIFIED",
           "source": "qiulaile.vip/match/odds",
           "match_id": "503004017",
-          "attempts": [],
-          "captured_at": "2026-12-25T12:19:50.153296+00:00",
+          "attempts": [
+            {
+              "match_type": 1,
+              "reason": "<urlopen error timed out>"
+            }
+          ],
+          "captured_at": "2026-12-25T13:24:21.893756+00:00",
           "match_type": 0
         },
-        "asia_match_type": 1
+        "asia_match_type": 0
       },
       "fotmob_home_team_id": 10261,
       "fotmob_away_team_id": 8456,
@@ -3201,18 +3247,20 @@
         "reason": "FotMob独立xG采集已暂停",
         "source": "FotMob"
       },
-      "predicted_at": "2026-12-25T12:58:08.899474+00:00",
+      "predicted_at": "2026-12-25T13:24:41.907370+00:00",
       "prediction": {
         "status": "PREDICTED",
         "single_pick_risk_gate": {
           "status": "BLOCKED",
           "selection": null,
           "candidate": null,
-          "reason": "威廉即时欧赔缺失；可读亚洲盘口不足两家",
+          "reason": "两家以上亚洲盘口对 Top1 退让：Bet365、澳门、皇冠、威廉希尔",
           "evidence": [
             "原版门槛审计：SP Top1 54.2%（低于旧55%门槛）",
+            "原版赔率区间审计：1.85（超出旧1.45–1.75）",
             "SP Top1 负 去水隐含比例 54.2%",
-            "亚洲盘口可读 0 家，退让 0 家"
+            "威廉同方向赔率 1.85",
+            "亚洲盘口可读 4 家，退让 4 家"
           ],
           "missing": [
             "独立赛前模型 A 档/SINGLE/HUR",
@@ -3231,17 +3279,30 @@
               "平"
             ],
             "probabilities": {
-              "胜": 0.2273,
-              "平": 0.2309,
-              "负": 0.5417
+              "胜": 0.22735,
+              "平": 0.23094,
+              "负": 0.54171
             },
-            "source": "500彩票网竞彩SP镜像",
-            "quote_source": "https://trade.500.com/jczq/",
-            "quote_captured_at": "2026-12-25T20:50:17.219723+08:00"
+            "source": "球来了竞彩SP镜像",
+            "quote_source": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+            "quote_captured_at": "2026-12-25T21:19:44.573421+08:00",
+            "ranking_reference": {
+              "top1": "负",
+              "top2": [
+                "负",
+                "平"
+              ],
+              "probabilities": {
+                "胜": 0.2273,
+                "平": 0.2309,
+                "负": 0.5417
+              }
+            },
+            "ranking_rule": "JC_SP_NATURAL_V1"
           },
           "让球": {
             "handicap": 1,
-            "source": "500彩票网竞彩SP镜像",
+            "source": "球来了竞彩SP镜像",
             "method": "竞彩让球SP去水",
             "status": "有数据",
             "probabilities": {
@@ -3256,7 +3317,7 @@
             },
             "top2": [
               "让胜",
-              "让平"
+              "让负"
             ],
             "shadow_model": {
               "handicap": 1,
@@ -3281,72 +3342,105 @@
               "xg_probabilities": {}
             },
             "top1": "让胜",
-            "quote_source": "https://trade.500.com/jczq/",
-            "quote_captured_at": "2026-12-25T20:50:17.219723+08:00",
+            "quote_source": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+            "quote_captured_at": "2026-12-25T21:19:44.573421+08:00",
             "official_sp": {
               "让胜": 1.96,
               "让平": 3.6,
               "让负": 2.85
-            }
+            },
+            "ranking_reference": {
+              "top1": "让胜",
+              "top2": [
+                "让胜",
+                "让平"
+              ],
+              "probabilities": {
+                "让胜": 0.447996,
+                "让平": 0.243909,
+                "让负": 0.308095
+              }
+            },
+            "ranking_rule": "JC_SP_NATURAL_V1"
           },
           "比分": {
             "top3": [
               "1:1",
               "1:2",
-              "0:1"
+              "0:2"
             ],
             "top4": [
               "1:1",
               "1:2",
-              "0:1",
-              "0:2"
+              "0:2",
+              "0:1"
             ],
-            "legacy_method": "HJ38_SCORE_TOP4_COMPAT_V1",
             "dc_rho": -0.08,
-            "legacy_input": "体彩SP去水概率（非旧版冻结P-final）",
-            "method": "赛前胜平负 SP 反推的泊松估算；缺少可用FotMob历史xG；旧版HJ3.8比分Top4兼容排序",
+            "method": "赛前总进球统一；主客比例保持；比分概率排序",
             "source": "SP",
             "xg_status": "UNAVAILABLE",
             "xg_missing_reason": "FotMob独立xG采集已暂停",
-            "home_expected_goals": 1.086,
-            "away_expected_goals": 1.804,
+            "home_expected_goals": 1.22,
+            "away_expected_goals": 2.027,
             "xg_samples": null,
             "probabilities": {
-              "1:1": 0.11759,
-              "1:2": 0.098208,
-              "0:1": 0.091505,
-              "0:2": 0.090393
-            }
+              "1:1": 0.103874,
+              "1:2": 0.097471,
+              "0:2": 0.079884,
+              "0:1": 0.071132
+            },
+            "selection_rule": "UNIFIED_TOTAL_DC_TOP4_V1",
+            "legacy_score_reference": {
+              "home_expected_goals": 1.086,
+              "away_expected_goals": 1.804,
+              "top4": [
+                "1:1",
+                "1:2",
+                "0:1",
+                "0:2"
+              ]
+            },
+            "estimated_total_goals": 3.247
           },
           "总进球": {
             "top3": [
-              2,
               3,
+              2,
               4
             ],
-            "estimated_total_goals": 2.89,
-            "home_expected_goals": 1.086,
-            "away_expected_goals": 1.804,
-            "method": "赛前胜平负 SP 反推的泊松估算；缺少可用FotMob历史xG",
-            "source": "SP",
+            "estimated_total_goals": 3.247,
+            "home_expected_goals": 1.22,
+            "away_expected_goals": 2.027,
+            "method": "市场大小球盘口泊松（无独立xG）",
+            "source": "O/U",
             "xg_status": "UNAVAILABLE",
             "xg_missing_reason": "FotMob独立xG采集已暂停",
             "xg_samples": null,
             "probabilities": {
-              "0": 0.055552,
-              "1": 0.16057,
-              "2": 0.232058,
-              "3": 0.223583,
-              "4": 0.161563,
-              "5": 0.093397,
-              "6": 0.044993,
-              "7+": 0.028284
+              "0": 0.038895,
+              "1": 0.126288,
+              "2": 0.205021,
+              "3": 0.221894,
+              "4": 0.180116,
+              "5": 0.116964,
+              "6": 0.063295,
+              "7+": 0.047528
             },
             "top3_probabilities": {
-              "2": 0.232058,
-              "3": 0.223583,
-              "4": 0.161563
-            }
+              "3": 0.221894,
+              "2": 0.205021,
+              "4": 0.180116
+            },
+            "team_goals_basis": "prematch_score_model_ratio",
+            "team_goals_type": "market_implied_not_xg",
+            "market_total_goals": 3.247,
+            "market_companies": [
+              "澳门",
+              "Bet365",
+              "威廉希尔",
+              "皇冠"
+            ],
+            "market_calibration_version": "OU-v2-two-sided-no-vig"
           },
           "半全场": {
             "top3": [
@@ -3383,38 +3477,60 @@
             "funding_direction": null,
             "hot_cold_index": null,
             "institution_support": null,
-            "market_captured_at": "2026-12-25T12:57:08.003779+00:00",
+            "market_captured_at": "2026-12-25T13:24:20.654345+00:00",
             "missing": [
               "必发资金方向（A/B/C未评估）",
               "严格赛前独立比分（E1未评估）",
-              "威廉初盘与即时盘（D/E2未评估）",
-              "亚洲盘口（D未评估）",
               "必发盈亏/盈亏指数（E3未评估）"
             ],
-            "checked": [],
+            "checked": [
+              "D",
+              "E2",
+              "F"
+            ],
             "model": "LEGACY_G1_COLD_WARNING_V1",
             "precision_shadow": {
               "model": "HIGH_PRECISION_UPSET_V1_1",
-              "status": "NOT_EVALUATED",
+              "status": "NOT_TRIGGERED",
               "triggered": false,
               "direction": null,
               "channels": [],
               "evidence": [],
-              "checked": [],
-              "missing": [
-                "有效赛前时间和赛事身份"
+              "checked": [
+                "4822"
               ],
-              "level": "数据不足",
-              "evaluated_at": "2026-12-25T12:58:08.899474+00:00"
+              "missing": [
+                "A",
+                "5938"
+              ],
+              "level": "未触发",
+              "evaluated_at": "2026-12-25T13:24:41.907370+00:00",
+              "rule_inputs": {
+                "ordinary_top1": "负",
+                "ordinary_gap": 0.31079999999999997,
+                "handicap_fair_gap": 0.1399004453759497,
+                "handicap_top_sp": 1.96,
+                "asian_no_retreat": null,
+                "macau_total": null,
+                "william_move": null,
+                "common_b": false,
+                "market_captured_at": "2026-12-25T13:24:20.654345+00:00",
+                "sp_captured_at": "2026-12-25T21:19:44.573421+08:00",
+                "handicap_sp_captured_at": "2026-12-25T21:19:44.573421+08:00"
+              }
             },
             "trigger_top1": null,
             "first_trigger_at": null,
-            "evaluated_at": "2026-12-25T12:58:08.899474+00:00",
+            "evaluated_at": "2026-12-25T13:24:41.907370+00:00",
             "legacy_shadow": {
               "model": "SOREN_ABCDE_EVIDENCE_V2_PROFIT_AUDIT",
               "channels": [],
-              "checked": [],
-              "market_captured_at": "2026-12-25T12:57:08.003779+00:00"
+              "checked": [
+                "D",
+                "E2",
+                "F"
+              ],
+              "market_captured_at": "2026-12-25T13:24:20.654345+00:00"
             },
             "channel_evidence": {},
             "e_group": {
@@ -3427,7 +3543,9 @@
                 "g1": null,
                 "h1": null,
                 "h5": null,
-                "market_at": null
+                "market_at": "2026-12-25T13:24:20.654345+00:00",
+                "ordinary_top1": "负",
+                "jc_hot_cold": null
               },
               "candidate_channels": [],
               "events": [],
@@ -3437,9 +3555,9 @@
             },
             "g2_audit": {
               "version": "G2_EU_ASIAN_CONVERGENCE_V1",
-              "evaluated_at": "2026-12-25T12:58:08.899474+00:00",
+              "evaluated_at": "2026-12-25T13:24:41.907370+00:00",
               "qualified": false,
-              "reason": "UNVERIFIED_FIXTURE"
+              "reason": "NOT_HOME_FAVORITE_MINUS_ONE"
             }
           }
         },
@@ -3450,8 +3568,8 @@
         },
         "coverage": {
           "independent_xg": false,
-          "william": false,
-          "macau_asia": false,
+          "william": true,
+          "macau_asia": true,
           "bifa": false
         }
       },
@@ -3459,7 +3577,7 @@
       "single_pick_audit": {
         "status": "REJECTED",
         "reason": "胜平负未通过原有资格审核；让球三重验证及比分共识未入选",
-        "checked_at": "2026-12-25T12:58:08.911295+00:00"
+        "checked_at": "2026-12-25T13:24:41.922746+00:00"
       },
       "pair_probability_change": {
         "胜平负": {
@@ -3492,114 +3610,10 @@
           },
           "market_previous_at": "2026-12-25T07:05:53.498718+00:00"
         }
-      },
-      "market_retention": {
-        "status": "LAST_VERIFIED",
-        "predicted_at": "2026-12-25T12:19:51.676765+00:00",
-        "captured_at": "2026-12-25T12:19:48.842444+00:00",
-        "latest_attempt": {
-          "source": "qiulaile.vip/match/odds",
-          "captured_at": "2026-12-25T12:57:08.003779+00:00",
-          "william": null,
-          "asia": {},
-          "over_under": {},
-          "requests_succeeded": 0,
-          "william_audit": {
-            "status": "STALE",
-            "source": "qiulaile.vip/match/odds",
-            "match_id": "503004017",
-            "attempts": [
-              {
-                "match_type": 0,
-                "reason": "<urlopen error timed out>"
-              },
-              {
-                "match_type": 1,
-                "reason": "<urlopen error timed out>"
-              },
-              {
-                "match_type": 1,
-                "reason": "<urlopen error timed out>"
-              }
-            ]
-          },
-          "asia_last_good": {
-            "Bet365": {
-              "initial": "0.88 -0.5/1 0.98",
-              "current": "1.00 -0.5 0.85",
-              "time": "4小时前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:48.842444+00:00"
-            },
-            "澳门": {
-              "initial": "0.79 -0.5/1 1.05",
-              "current": "1.00 -0.5 0.84",
-              "time": "1天前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:48.842444+00:00"
-            },
-            "皇冠": {
-              "initial": "0.87 -0.5/1 1.01",
-              "current": "1.01 -0.5 0.87",
-              "time": "1天前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:48.842444+00:00"
-            },
-            "威廉希尔": {
-              "initial": "0.80 -0.5/1 0.91",
-              "current": "0.95 -0.5 0.80",
-              "time": "11天前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:48.842444+00:00"
-            }
-          },
-          "over_under_last_good": {
-            "Bet365": {
-              "initial": "1.00 3.25 0.85",
-              "current": "0.85 3 1.00",
-              "time": "6小时前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:48.842444+00:00"
-            },
-            "澳门": {
-              "initial": "0.80 3 1.00",
-              "current": "0.79 3 1.01",
-              "time": "1天前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:48.842444+00:00"
-            },
-            "皇冠": {
-              "initial": "1.01 3.25 0.85",
-              "current": "0.87 3 1.01",
-              "time": "1小时前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:48.842444+00:00"
-            },
-            "威廉希尔": {
-              "initial": "1.05 3.5 0.70",
-              "current": "1.25 3.5 0.60",
-              "time": "23小时前",
-              "status": "STALE",
-              "captured_at": "2026-12-25T12:19:48.842444+00:00"
-            }
-          },
-          "william_last_good": {
-            "initial": "3.90 / 3.90 / 1.75",
-            "current": "3.60 / 3.80 / 1.85",
-            "time": "1天前",
-            "captured_at": "2026-12-25T12:19:50.153296+00:00",
-            "source": "qiulaile.vip/match/odds",
-            "status": "STALE"
-          }
-        }
-      },
-      "identity_retention": {
-        "status": "LAST_VERIFIED",
-        "predicted_at": "2026-12-25T12:19:51.676765+00:00"
       }
     }
   ],
-  "generated_at": "2026-12-25T12:58:08.985783+00:00",
+  "generated_at": "2026-12-25T13:24:42.004600+00:00",
   "metrics": {
     "total": 7,
     "settled": 0,
@@ -3848,9 +3862,9 @@
         }
       },
       "单选精选": {
-        "predicted": 0,
+        "predicted": 1,
         "verified": 0,
-        "pending": 0,
+        "pending": 1,
         "evaluation": {
           "hit": 0,
           "total": 0,
@@ -4114,9 +4128,9 @@
         }
       },
       "单选精选": {
-        "predicted": 154,
+        "predicted": 155,
         "verified": 150,
-        "pending": 4,
+        "pending": 5,
         "evaluation": {
           "hit": 88,
           "total": 150,
