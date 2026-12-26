@@ -1,11 +1,9 @@
-"""Lock 7+ goal alerts from accepted, on-sale forecasts (never replay live alerts)."""
-from datetime import timedelta
-
+"""Lock 6/7+ goal alerts using the existing 7+ threshold (never replay live alerts)."""
 from anti_favorite_double import BJT, fixture, obj, real_number, stamp
 
 KEY = "seven_goal_radar"
-VERSION = 1
-LIVE_FROM = "2026-12-14"
+VERSION = 2
+LIVE_FROM = "2026-12-26"
 MIN_PROBABILITY = .09
 
 
@@ -28,16 +26,6 @@ def select(match, now):
         return None
     alert = {"version": VERSION, "probability": probability,
              "predicted_at": match["predicted_at"], "locked_at": now.isoformat()}
-    # Optional dedicated 7+ quote; ordinary/handicap or Asian totals prices
-    # are not substitutes. Missing evidence does not create a synthetic SP.
-    quote = obj(match.get("total_goals_7plus_quote"))
-    sp = quote.get("sp")
-    captured = stamp(quote.get("captured_at"))
-    if (quote.get("verified") is True and quote.get("selection") == "7+"
-            and str(quote.get("source_id") or "") == match_id and quote.get("on_sale") is True
-            and real_number(sp) and sp > 1 and captured and now-timedelta(hours=2) <= captured <= now):
-        alert["reference_sp"] = sp
-        alert["reference_sp_at"] = quote["captured_at"]
     return alert
 
 
@@ -51,7 +39,7 @@ def lock_picks(docs, previous, expected, now, is_closed):
         if old and old.get("sale_day") == day:
             for match in old["matches"]:
                 pick = obj(match.get(KEY))
-                if pick.get("version") == VERSION and (locked_at := stamp(pick.get("locked_at"))):
+                if pick.get("version") in (1, VERSION) and (locked_at := stamp(pick.get("locked_at"))):
                     identity = fixture(match)
                     if identity not in prior or locked_at < stamp(prior[identity]["locked_at"]):
                         prior[identity] = pick
