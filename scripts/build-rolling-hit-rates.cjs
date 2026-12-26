@@ -64,7 +64,7 @@ function build(asOf) {
   const latest = read(path.join(archive,'latest.json'));
   const corrected = optional(path.join(archive,'rolling-hit-rates-frozen.json')) ?? {};
   const totals = Object.fromEntries(
-    [...Object.keys(ranks),'分差研判','大小球研判','绿色场次','高赔挑战','反热门双选','7+进球雷达'].map(name=>[name,{hit:0,total:0}])
+    [...Object.keys(ranks),'分差研判','大小球研判','绿色场次','高赔挑战','反热门双选','6球／7+进球关注'].map(name=>[name,{hit:0,total:0}])
   );
   totals['高赔挑战'].high_hit=0;
   const seen = new Set();
@@ -110,9 +110,9 @@ function build(asOf) {
       }
 
       const seven=m.seven_goal_radar;
-      if(day>='2026-12-14'&&seven?.version===1&&typeof seven.probability==='number'&&seven.probability>=.09&&seven.probability<=1&&
+      if(day>='2026-12-26'&&seven?.version===2&&typeof seven.probability==='number'&&seven.probability>=.09&&seven.probability<=1&&
          time(seven.predicted_at)<=time(seven.locked_at)&&time(seven.locked_at)<ko){
-        record('7+进球雷达',ft[0]+ft[1]>=7);
+        record('6球／7+进球关注',ft[0]+ft[1]>=6);
       }
 
       const pre=withoutResult(m,manual);
