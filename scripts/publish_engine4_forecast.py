@@ -14,6 +14,7 @@ import cold_warning_dynamic as dynamic
 import cold_warning_e as group_e
 import anti_favorite_double
 import seven_goal_radar
+import intel_cold_warning as intel_cold
 
 BJT = timezone(timedelta(hours=8))
 FROZEN_FIELDS = ("prediction", "predicted_at", "single_pick", "bifa",
@@ -338,7 +339,7 @@ def evaluate_g2(row, day, at, state, candidates):
                   william_initial=before, william_current=after)
     return result
 
-def apply_legacy_g1_warning(row, old, day, now, g1_formal=True, g2_candidates=()):
+def apply_legacy_g1_warning(row, old, day, now, g1_formal=True, g2_candidates=(), intel_feed=None):
     """Combine original frozen legacy gates with the original two-quote G1 confirmation.
 
     A and the precision model's A are never conflated: only the original engine
@@ -394,6 +395,25 @@ def apply_legacy_g1_warning(row, old, day, now, g1_formal=True, g2_candidates=()
     direction = (legacy_direction or ("主队不胜" if "G2" in channels else g1_direction)) if active else None
     status = ("TRIGGERED" if active else
               "WATCH" if paused_channels or current.get("status") == "WATCH" else "NOT_TRIGGERED")
+    # The intelligence gate operates only on the completed market decision.
+    # It cannot bypass an existing formal alert, the historical market veto,
+    # or revive D/K2 observations. No other probability/ranking is altered.
+    intel_audit = intel_cold.evaluate(row, old, g2_candidates, day, at, status, paused_channels, intel_feed)
+    if intel_audit and intel_audit["reason"] == "INTEL_UNAVAILABLE":
+        prior_audit = previous.get("intel_audit") or {}
+        # A failed transport is not a contrary new report. Preserve a previously
+        # verified still-active intelligence alert only for the same favourite.
+        if (previous.get("triggered") is True and len(previous.get("channels") or []) == 1
+                and previous["channels"][0] in intel_cold.CHANNELS
+                and prior_audit.get("version") == intel_cold.VERSION
+                and prior_audit.get("qualified") is True
+                and prior_audit.get("favorite") == intel_audit.get("favorite")
+                and prior_audit.get("direction") == previous.get("direction")
+                and prior_audit.get("evidence_sha256") and prior_audit.get("captured_at")):
+            intel_audit = dict(prior_audit, reason="RETAINED_INTEL_TRANSPORT_FAILURE")
+    if intel_audit and intel_audit.get("qualified") is True:
+        channels = [intel_audit["channel"]]
+        active, status, direction = True, "TRIGGERED", intel_audit["direction"]
     watch_direction = ((current.get("direction") if paused_channels else None)
                        or current.get("watch_direction")) if status == "WATCH" else None
     event_history = list(prior_group.get("events") or []) if previous.get("model") == LEGACY_G1_VERSION else []
@@ -409,7 +429,8 @@ def apply_legacy_g1_warning(row, old, day, now, g1_formal=True, g2_candidates=()
     warning = dict(current, model=LEGACY_G1_VERSION, status=status,
                    triggered=active, level="高" if active else "关注" if status == "WATCH" else "未触发",
                    channels=channels, direction=direction, watch_direction=watch_direction,
-                   trigger_top1=(top if legacy_channels else (g1_quote or {}).get("ordinary_top1")) if active else None,
+                   trigger_top1=(intel_audit["favorite"] if intel_audit and intel_audit.get("qualified") else
+                                  top if legacy_channels else (g1_quote or {}).get("ordinary_top1")) if active else None,
                    first_trigger_at=(first or row["predicted_at"]) if active else None,
                    evaluated_at=row["predicted_at"],
                    legacy_shadow=dict(model=LEGACY_COLD_MODEL,
@@ -425,6 +446,11 @@ def apply_legacy_g1_warning(row, old, day, now, g1_formal=True, g2_candidates=()
         warning["legacy_shadow"]["observation_channels"] = paused_channels
         if status == "WATCH":
             warning["watch"] = [*(current.get("watch") or []), "赛前风险信号仅观察，不构成正式预警"]
+    if intel_audit is not None:
+        warning["intel_audit"] = intel_audit
+        if intel_audit.get("qualified") is True:
+            warning["channel_evidence"][intel_audit["channel"]] = intel_audit
+            warning["evidence"] = list(current.get("evidence") or []) + ["赛前情报风险信号"]
     if "G1" in channels:
         warning["evidence"] = list(current.get("evidence") or []) + ["G1：连续两次独立盘口快照确认"]
     if g2 is not None:
@@ -454,13 +480,13 @@ def apply_legacy_featured_gate(row, old, active=False, unavailable=False):
                                        selection=None, candidate=None, top2=[], reason=reason)
 
 
-def prepare_legacy_warning(row, old, day, now, g1_formal, conflicts, g2_candidates=()):
+def prepare_legacy_warning(row, old, day, now, g1_formal, conflicts, g2_candidates=(), intel_feed=None):
     modules = (row.get("prediction") or {}).get("modules") or {}
     if not modules or locked(row, day, now):
         return
     current = modules.get("冷门预警")
     if isinstance(current, dict) and current.get("model") == LEGACY_COLD_MODEL:
-        apply_legacy_g1_warning(row, old, day, now, g1_formal, g2_candidates)
+        apply_legacy_g1_warning(row, old, day, now, g1_formal, g2_candidates, intel_feed)
         return
 
     # The engine can carry a previously published row forward after a failed
@@ -473,7 +499,7 @@ def prepare_legacy_warning(row, old, day, now, g1_formal, conflicts, g2_candidat
         previous.get("model") == LEGACY_G1_VERSION
         and (previous.get("legacy_shadow") or {}).get("model") == LEGACY_COLD_MODEL
         and previous.get("status") in {"TRIGGERED", "WATCH", "NOT_TRIGGERED"}
-        and set(previous.get("channels") or ()) <= LEGACY_FORMAL_CHANNELS | ({"G1"} if g1_formal else set()) | {"G2"}
+        and set(previous.get("channels") or ()) <= LEGACY_FORMAL_CHANNELS | ({"G1"} if g1_formal else set()) | {"G2"} | intel_cold.CHANNELS
     )
     conflicts.add((day, str(row["match_no"]), "cold_warning_unverified_engine_output"))
     print("Cold warning isolated: " + json.dumps({
@@ -994,7 +1020,7 @@ def apply_formal_market_ranking(row, day, now):
                       ranking_rule=FUSION_VERSION if name in projected else NATURAL_VERSION)
         # Preserve the existing source/market-probability fields as input evidence.
 
-def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), dynamic_mode=False, e_launch=None, g1_formal=True, legacy_g1_mode=False):
+def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), dynamic_mode=False, e_launch=None, g1_formal=True, legacy_g1_mode=False, intel_feed=None):
     """Apply forecast changes without accepting settlement data from the engine."""
     day = incoming["sale_day"]
     current = index(incoming)
@@ -1030,7 +1056,7 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
         elif eligible is None or number in eligible:
             candidates = [old, *(m for m in archive if m.get("match_no") == number)]
             if dynamic_mode and legacy_g1_mode:
-                prepare_legacy_warning(row, old, day, now, g1_formal, conflicts, candidates)
+                prepare_legacy_warning(row, old, day, now, g1_formal, conflicts, candidates, intel_feed)
             elif dynamic_mode:
                 apply_dynamic_warning(row, old, day, now, e_launch, g1_formal)
             preserve_failed_modules(row, candidates, day, now)
@@ -1045,7 +1071,7 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
             continue
         if dynamic_mode and number not in prior and not locked(row, day, now):
             if legacy_g1_mode:
-                prepare_legacy_warning(row, {}, day, now, g1_formal, conflicts, tuple(m for m in archive if m.get("match_no")==number))
+                prepare_legacy_warning(row, {}, day, now, g1_formal, conflicts, tuple(m for m in archive if m.get("match_no")==number), intel_feed)
             else:
                 apply_dynamic_warning(row, {}, day, now, e_launch, g1_formal)
         if number not in prior and (eligible is None or number in eligible):
@@ -1192,6 +1218,7 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
         snapshot = sync_engine4.read(history_file)
         if snapshot and snapshot.get("sale_day") == day:
             archives.extend(snapshot.get("matches", []))
+    intel_feeds = {}
     with tempfile.TemporaryDirectory() as temporary:
         staged = Path(temporary)
         (staged / "sales").mkdir()
@@ -1200,8 +1227,13 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
             baseline = previous[name]
             if name == "latest.json" and (dynamic_mode or not baseline or baseline.get("sale_day") != day):
                 baseline = previous[names[1]]
-            prepared = prepare_forecast(sync_engine4.read(raw_root / name), baseline,
-                                        now, set(expected) if fixture_day else None, conflicts, archives if fixture_day else (), dynamic_mode, e_launch, g1_formal, legacy_g1_mode)
+            incoming = sync_engine4.read(raw_root / name)
+            intel_day = incoming["sale_day"]
+            if (dynamic_mode and legacy_g1_mode and now >= intel_cold.LAUNCHED_AT
+                    and intel_day not in intel_feeds):
+                intel_feeds[intel_day] = intel_cold.fetch_day(intel_day)
+            prepared = prepare_forecast(incoming, baseline,
+                                        now, set(expected) if fixture_day else None, conflicts, archives if fixture_day else (), dynamic_mode, e_launch, g1_formal, legacy_g1_mode, intel_feeds.get(intel_day))
             if name != "latest.json" or not keep_earlier:
                 (staged / name).write_text(json.dumps(prepared, ensure_ascii=False), encoding="utf-8")
         sync_engine4.main(staged, site)
