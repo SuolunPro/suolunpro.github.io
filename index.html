@@ -574,7 +574,7 @@
 
     const modules=[
       ['胜平负','胜平负'],['让球','全场让球'],['分差研判','分差研判'],['半全场','半全场'],
-      ['比分','全场比分'],['总进球','泊松进球'],['6球／7+进球关注','6球／7+进球关注'],
+      ['比分','全场比分'],['总进球','泊松进球'],['6球／7+进球关注','6球以上关注'],
       ['大小球研判','大小球研判'],
       ['冷门预警','冷门预警'],['反热门双选','反热门双选'],['绿色场次','绿色场次'],['高赔挑战','高赔挑战'],['赛前深度情报','赛前深度情报'],['让球单选','让球单选'],['双平雷达','双平雷达'],['胜平负精选','胜平负精选']
     ];
@@ -2164,7 +2164,7 @@
         ?source.matches.map(liveSevenGoal).filter(Boolean).sort((a,b)=>String(a.match.match_no).localeCompare(String(b.match.match_no))):[];
       const settled=rows.filter(r=>sevenGoalCount(r.ft)!==null);
       const hits=settled.filter(r=>sevenGoalCount(r.ft)>=6).length;
-      $('section-title').textContent='6球／7+进球关注 · '+rows.length+'场';
+      $('section-title').textContent='6球以上关注 · '+rows.length+'场';
       $('pool-count').textContent=rows.length+' 场重点关注';
       $('hit-rate-label').textContent='当日评测命中率';
       $('hit-rate').textContent=settled.length?(100*hits/settled.length).toFixed(1)+'%':'—';
@@ -2172,7 +2172,7 @@
       $('pending').textContent=rows.length-settled.length;
       renderRollingHitRate();refreshRollingHitRate();
       const cards=document.createDocumentFragment();
-      if(!rows.length)cards.append(el('div','empty','所选日期暂无6球／7+进球关注'));
+      if(!rows.length)cards.append(el('div','empty','所选日期暂无6球以上关注'));
       for(const r of rows){
         const card=el('article','card'),goals=sevenGoalCount(r.ft),ok=goals!==null&&goals>=6;
         fixture(card,{...r.match,settlement:r.ft?{ft:r.ft,ht:r.ht}:null});
@@ -2446,7 +2446,7 @@
             const alert=el('div','v4-note v4-seven-goal-alert');
             alert.style.cssText='margin:5px 0 8px;font-weight:600;color:#c45120';
             const goals=sevenGoalCount(focus.ft);
-            alert.textContent='6球／7+进球关注'+(goals===null?' · 待评测':(goals>=6?' · ✓评测成功':' · ✕评测失败')+'（'+goals+'球）');
+            alert.textContent='6球以上关注'+(goals===null?' · 待评测':(goals>=6?' · ✓评测成功':' · ✕评测失败')+'（'+goals+'球）');
             card.append(alert);
           }
         }
