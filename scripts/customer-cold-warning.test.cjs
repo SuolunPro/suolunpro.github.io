@@ -127,3 +127,39 @@ test('a draw-opposition formal alert remains visible after a decisive verified r
   assert.equal(report.current.stats['4822'].trueUpsets, 1);
   assert.equal(report.current.stats.A.alerts, 0);
 });
+
+function antiFavoritePage(matches, history=[]) {
+  const app=script.slice(script.indexOf('    let antiFavoriteHistory='),script.indexOf('    let radarArchive,radarRequest='));
+  const make=(tag,cls,textContent='')=>({tag,cls,textContent,children:[],append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x}});
+  const nodes=new Map(), byId=id=>{if(!nodes.has(id))nodes.set(id,make('div',''));return nodes.get(id)};
+  const ctx=vm.createContext({report:{sale_day:'2026-12-26',matches},active:'反热门双选',$:byId,DATA_BASE:'',label:x=>x,el:make,
+    canSeeAntiFavorite:()=>true,renderRollingHitRate(){},refreshRollingHitRate(){},
+    getJson:async()=>({version:1,matches:history}),document:{createDocumentFragment:()=>make('fragment','')},
+    fixture:(card,m)=>card.append(make('head','',m.match_no+' '+m.home+' '+m.away+' '+(m.settlement?.ft??'VS')))});
+  vm.runInContext(app,ctx);
+  return {render:()=>ctx.renderAntiFavorite(),byId,text:()=>visibleText(byId('matches'))};
+}
+const antiPick={version:1,picks:['平','负'],odds:[3.05,2.6],locked_at:'2026-12-26T11:29:03+08:00'};
+const antiSettled={match_no:'008',home:'普雷斯顿',away:'德比郡',kickoff:'2026-12-26 23:00',anti_favorite_double:antiPick,
+  result_verification:{status:'VERIFIED'},settlement:{scope:'90min_regular_ft',ft:'1:1',ht:'0:0'}};
+const antiCancelled={...antiSettled,match_no:'009',home:'斯托克城',away:'雷克瑟姆',anti_favorite_double:{...antiPick,status:'WITHDRAWN'},settlement:{scope:'90min_regular_ft',ft:'1:2',ht:'0:0'}};
+test('反热门双选：有效完赛场次正常展示，取消场次不显示不计战绩',async()=>{
+  const a=antiFavoritePage([antiSettled,antiCancelled]);await a.render();
+  assert.equal(a.byId('pool-count').textContent,'当日有效场次 1 场');
+  assert.equal(a.byId('section-title').textContent,'反热门双选 · 1场');
+  assert.equal(a.byId('hit-count').textContent,'1/1');
+  assert.equal(a.byId('pending').textContent,0);
+  assert.match(a.text(),/普雷斯顿.*德比郡.*1:1/);
+  assert.match(a.text(),/命中 · 普通平局/);
+  assert.doesNotMatch(a.text(),/斯托克城|雷克瑟姆|已发布记录|赛前已取消/);
+});
+test('反热门双选：只有取消场次时显示空池；新增未完赛有效场次保持等待核验',async()=>{
+  const a=antiFavoritePage([antiCancelled]);await a.render();
+  assert.equal(a.byId('hit-count').textContent,'0/0');
+  assert.match(a.text(),/当日暂无有效反热门双选场次/);
+  assert.doesNotMatch(a.text(),/斯托克城/);
+  const b=antiFavoritePage([{...antiSettled,settlement:null,result_verification:null},antiCancelled]);await b.render();
+  assert.equal(b.byId('pool-count').textContent,'当日有效场次 1 场');
+  assert.equal(b.byId('pending').textContent,1);
+  assert.match(b.text(),/等待赛果核验/);
+});
