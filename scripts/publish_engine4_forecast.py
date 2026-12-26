@@ -185,7 +185,10 @@ def prematch_candidates(row, candidates, day, now):
 
 LEGACY_G1_VERSION = "LEGACY_G1_COLD_WARNING_V1"
 LEGACY_COLD_MODEL = "SOREN_ABCDE_EVIDENCE_V2_PROFIT_AUDIT"
+# Keep the historic set for authentic pre-launch and retained records.
 LEGACY_FORMAL_CHANNELS = frozenset(("A", "B", "C", "D", "E2", "E3", "F", "K", "K2"))
+LEGACY_OBSERVATION_CHANNELS = frozenset(("D", "K2"))
+LEGACY_OBSERVATION_LAUNCH_AT = datetime(2026, 12, 27, 2, 32, 46, tzinfo=BJT)
 
 
 
@@ -369,9 +372,12 @@ def apply_legacy_g1_warning(row, old, day, now, g1_formal=True, g2_candidates=()
     state["evidence"] = evidence
     state["veto"] = False
     g1_quote = state.get("g1_quote")
-    legacy_channels = list(dict.fromkeys(
+    raw_legacy_channels = list(dict.fromkeys(
         c for c in (current.get("channels") or [])
         if current.get("triggered") is True and c in LEGACY_FORMAL_CHANNELS))
+    paused_channels = [c for c in raw_legacy_channels
+                       if at >= LEGACY_OBSERVATION_LAUNCH_AT and c in LEGACY_OBSERVATION_CHANNELS]
+    legacy_channels = [c for c in raw_legacy_channels if c not in paused_channels]
     legacy_direction = current.get("direction") if legacy_channels else None
     g1_direction = group_e.DIRECTION.get((g1_quote or {}).get("ordinary_top1"))
     conflict = bool(legacy_direction and g1_direction
@@ -387,7 +393,9 @@ def apply_legacy_g1_warning(row, old, day, now, g1_formal=True, g2_candidates=()
     active = bool(channels)
     direction = (legacy_direction or ("主队不胜" if "G2" in channels else g1_direction)) if active else None
     status = ("TRIGGERED" if active else
-              "WATCH" if current.get("status") == "WATCH" else "NOT_TRIGGERED")
+              "WATCH" if paused_channels or current.get("status") == "WATCH" else "NOT_TRIGGERED")
+    watch_direction = ((current.get("direction") if paused_channels else None)
+                       or current.get("watch_direction")) if status == "WATCH" else None
     event_history = list(prior_group.get("events") or []) if previous.get("model") == LEGACY_G1_VERSION else []
     prior_channels = (previous.get("channels") or []) if previous.get("model") == LEGACY_G1_VERSION else []
     if channels != prior_channels:
@@ -400,16 +408,23 @@ def apply_legacy_g1_warning(row, old, day, now, g1_formal=True, g2_candidates=()
              previous.get("triggered") is True else None)
     warning = dict(current, model=LEGACY_G1_VERSION, status=status,
                    triggered=active, level="高" if active else "关注" if status == "WATCH" else "未触发",
-                   channels=channels, direction=direction,
+                   channels=channels, direction=direction, watch_direction=watch_direction,
                    trigger_top1=(top if legacy_channels else (g1_quote or {}).get("ordinary_top1")) if active else None,
                    first_trigger_at=(first or row["predicted_at"]) if active else None,
                    evaluated_at=row["predicted_at"],
                    legacy_shadow=dict(model=LEGACY_COLD_MODEL,
-                                      channels=legacy_channels,
+                                      channels=raw_legacy_channels,
                                       checked=current.get("checked") or [],
                                       market_captured_at=current.get("market_captured_at")),
                    channel_evidence=({"G1": g1_quote} if "G1" in channels else {}),
                    e_group=state)
+    if paused_channels:
+        warning["paused_channels"] = paused_channels
+        warning["watch_channels"] = list(dict.fromkeys(
+            [*(current.get("watch_channels") or []), *paused_channels]))
+        warning["legacy_shadow"]["observation_channels"] = paused_channels
+        if status == "WATCH":
+            warning["watch"] = [*(current.get("watch") or []), "赛前风险信号仅观察，不构成正式预警"]
     if "G1" in channels:
         warning["evidence"] = list(current.get("evidence") or []) + ["G1：连续两次独立盘口快照确认"]
     if g2 is not None:

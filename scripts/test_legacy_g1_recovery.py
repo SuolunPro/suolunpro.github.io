@@ -51,6 +51,76 @@ class LegacyG1RestorationTests(unittest.TestCase):
         self.assertTrue(row["prediction"]["cold_cycle_featured_excluded"])
         self.assertEqual(row["prediction"]["modules"]["今日优选"]["status"], "BLOCKED")
 
+    def post_pause_fixture(self, channels, direction="主队不胜"):
+        row, old = self.fixture(channels, direction=direction)
+        row.update(sale_day="2026-12-27", predicted_at="2026-12-27T14:00:00+08:00",
+                   kickoff="2026-12-27 20:00")
+        return row, old
+
+    def test_paused_standalone_channels_are_observation_only(self):
+        for channels, direction in ((["K2"], "主队不胜"), (["D"], "主队不败"),
+                                    (["D", "K2"], "主队不胜")):
+            with self.subTest(channels=channels):
+                row, old = self.post_pause_fixture(channels, direction)
+                with patch("publish_engine4_forecast.group_e.evaluate", return_value=self.intelligence()):
+                    apply_legacy_g1_warning(row, old, row["sale_day"],
+                                            datetime(2026, 12, 27, 15, tzinfo=BJT), False)
+                warning = row["prediction"]["modules"]["冷门预警"]
+                self.assertEqual(warning["status"], "WATCH")
+                self.assertEqual(warning["level"], "关注")
+                self.assertFalse(warning["triggered"])
+                self.assertEqual(warning["channels"], [])
+                self.assertIsNone(warning["direction"])
+                self.assertIsNone(warning["first_trigger_at"])
+                self.assertEqual(warning["watch_direction"], direction)
+                self.assertEqual(warning["watch_channels"], channels)
+                self.assertEqual(warning["legacy_shadow"]["channels"], channels)
+                self.assertEqual(warning["legacy_shadow"]["observation_channels"], channels)
+                self.assertNotIn("cold_cycle_featured_excluded", row["prediction"])
+
+    def test_paused_channel_never_blocks_other_formal_channels(self):
+        for channels, expected in ((["D", "E3"], ["E3"]),
+                                   (["K2", "A"], ["A"]),
+                                   (["D", "K2", "F", "K"], ["F", "K"])):
+            with self.subTest(channels=channels):
+                row, old = self.post_pause_fixture(channels)
+                with patch("publish_engine4_forecast.group_e.evaluate", return_value=self.intelligence()):
+                    apply_legacy_g1_warning(row, old, row["sale_day"],
+                                            datetime(2026, 12, 27, 15, tzinfo=BJT), False)
+                warning = row["prediction"]["modules"]["冷门预警"]
+                self.assertTrue(warning["triggered"])
+                self.assertEqual(warning["channels"], expected)
+                self.assertEqual(warning["status"], "TRIGGERED")
+                self.assertEqual(warning["direction"], "主队不胜")
+                self.assertIsNone(warning["watch_direction"])
+                self.assertEqual(warning["legacy_shadow"]["channels"], channels)
+                self.assertTrue(row["prediction"]["cold_cycle_featured_excluded"])
+
+    def test_paused_channel_does_not_veto_g2(self):
+        row, old = self.post_pause_fixture(["D"], "主队不败")
+        g2 = dict(qualified=True, reason="MATCHED", direction="主队不胜")
+        with patch("publish_engine4_forecast.group_e.evaluate", return_value=self.intelligence()), \
+             patch("publish_engine4_forecast.evaluate_g2", return_value=g2):
+            apply_legacy_g1_warning(row, old, row["sale_day"],
+                                    datetime(2026, 12, 27, 15, tzinfo=BJT), False)
+        warning = row["prediction"]["modules"]["冷门预警"]
+        self.assertEqual(warning["channels"], ["G2"])
+        self.assertEqual(warning["direction"], "主队不胜")
+        self.assertEqual(warning["paused_channels"], ["D"])
+
+    def test_pause_preserves_prelaunch_frozen_history(self):
+        old, _ = self.fixture(["D"], "主队不胜")
+        old["frozen"] = True
+        old["settlement"] = {"ft": "1:0"}
+        incoming = copy.deepcopy(old)
+        incoming["prediction"]["modules"]["冷门预警"]["channels"] = []
+        before = copy.deepcopy(old)
+        result = prepare_forecast(dict(sale_day=self.DAY, matches=[incoming]),
+                                  dict(sale_day=self.DAY, matches=[old]),
+                                  datetime(2026, 12, 27, 15, tzinfo=BJT), {"007"}, set(),
+                                  dynamic_mode=True, g1_formal=False, legacy_g1_mode=True)
+        self.assertEqual(result["matches"][0], before)
+
     def test_g1_requires_second_distinct_market_capture_and_ignores_h1_veto(self):
         row, _ = self.fixture()
         old = copy.deepcopy(row)
