@@ -35,6 +35,7 @@ function normalizeTeam(label: string, league: string) {
 
 function normalizeLeague(label: string) {
   const normalized = normalizeLabel(label);
+  if (normalized === "澳超") return "澳洲甲";
   return normalized === "意杯" ? "意大利杯" : normalized;
 }
 
