@@ -119,6 +119,26 @@ test('Qiulaile verifies league-stage matches and rejects extra time, missing pha
  assert.equal(qiulaileResult(asiaDay,fallback,[asiaResult]).source,'qiulaile_lottery_identity');
 });
 
+test('Australia A-League exact lottery fixture accepts 澳超/澳洲甲 aliases but rejects other identity drift',()=>{
+ const saleDay='2026-12-27';
+ const frozen={match_no:'002',source_id:'503041421',source_url:'https://trade.500.com/jczq/',
+  home:'阿德莱德',away:'中央海岸',league:'澳超',kickoff:saleDay+' 17:00'};
+ const row={id:'503041421',matchTypeValue:0,displayNo:'周日 002',dayLabel:'2026 - 12 - 27 周日',
+  home:frozen.home,away:frozen.away,league:'澳洲甲',kickoff:'17:00',state:'finished',
+  statusText:'完',scoreText:'3:0 (1:0)',halfScoreText:'半 1:0',homeScore:3,awayScore:0,overtimeInfo:''};
+ const result=qiulaileResult(saleDay,frozen,[row]);
+ assert.equal(result.ft,'3:0');
+ assert.equal(result.ht,'1:0');
+ assert.equal(result.source,'qiulaile_frozen_fixture');
+ assert.equal(qiulaileResult(saleDay,frozen,[],[row]).ft,'3:0');
+ for(const edit of [{league:'澳女联'},{league:'澳洲乙'},{home:row.away,away:row.home},
+  {id:'503041420'},{displayNo:'周日 001'},{kickoff:'15:00'},{dayLabel:'2026 - 12 - 26 周六'},
+  {state:'live'},{statusText:'中'},{homeScore:2}]){
+  assert.equal(qiulaileResult(saleDay,frozen,[{...row,...edit}]),null);
+ }
+ assert.equal(qiulaileResult(saleDay,frozen,[row,row]),null);
+});
+
 test('official results require unique teams, kickoff and lottery date/number',()=>{
  assert.equal(sportteryResult(asiaDay,asiaMatch,[officialResult]).ht,'2:0');
  for(const rows of [[officialResult,officialResult],[{...officialResult,matchResultStatus:0}],
