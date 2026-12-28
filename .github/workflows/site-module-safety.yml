@@ -12,6 +12,8 @@ on:
       - 'scripts/lazq-admin-ui.test.mjs'
       - 'scripts/customer-cold-warning.test.cjs'
       - 'scripts/seven-goal-radar.test.cjs'
+      - 'scripts/goal-line-selection.test.cjs'
+      - 'scripts/test_goal_line_preservation.py'
       - 'scripts/seven_goal_radar.py'
       - 'scripts/test_seven_goal_radar.py'
       - 'scripts/build-rolling-hit-rates.cjs'
@@ -67,6 +69,10 @@ jobs:
         run: |
           node --test scripts/seven-goal-radar.test.cjs
           python -m unittest discover -s scripts -p 'test_seven_goal_radar.py'
+      - name: Test locked goal-line selection display
+        run: |
+          node --test scripts/goal-line-selection.test.cjs
+          python -m unittest discover -s scripts -p 'test_goal_line_preservation.py'
       - name: Verify private intelligence session and rendering
         run: node --test scripts/lazq-admin-ui.test.mjs scripts/engine4-admin-device.test.mjs
       - name: Test independent VIP intelligence contract

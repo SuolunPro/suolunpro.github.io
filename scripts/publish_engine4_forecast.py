@@ -1273,6 +1273,14 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     verified = [n for n, row in latest.items() if (row.get("bifa") or {}).get("prematch_verified") is True and "必发" not in (row.get("module_retention") or {})]
     anti_favorite_double.lock_picks(docs, previous, set(expected), now, locked)
     seven_goal_radar.lock_picks(docs, previous, set(expected), now, locked)
+    # Selection is computed in the authorized private engine checkout only.
+    # A missing private adapter never fabricates or backfills a selection.
+    try:
+        from engine4 import goal_line_selection
+    except ImportError:
+        goal_line_selection = None
+    if goal_line_selection is not None:
+        goal_line_selection.lock_picks(docs, previous, set(expected), datetime.now(BJT), locked)
     for name, doc in docs.items():
         sync_engine4.reconcile_metrics(doc)
         if name != "latest.json" or not keep_earlier:

@@ -92,6 +92,7 @@ jobs:
           abort 'Unresolved runner expression' if script.include?(36.chr + '{{')
           abort 'Failed: Check code and tests' unless system('bash', '-eo', 'pipefail', '-c', script, out: File::NULL)
           RUBY
+          python -m unittest discover -s tests -p 'test_goal_line_selection.py'
           python -m unittest discover -s ../website/scripts -p 'test_*.py'
       - name: Restore Playwright Chromium
         if: inputs.sp_repair == ''
@@ -226,6 +227,8 @@ jobs:
         working-directory: website
         env:
           PYTHONPATH: ${{ github.workspace }}/source
+          ENGINE4_LAZQ_ANON_KEY: ${{ secrets.ENGINE4_LAZQ_ANON_KEY }}
+          ENGINE4_LAZQ_TOKEN: ${{ secrets.ENGINE4_LAZQ_TOKEN }}
           REPAIR: ${{ inputs.betfair_repair || inputs.sp_repair || '' }}
           ENGINE4_PLANNED_SLOT: ${{ steps.calculate.outputs.planned_slot }}
           ENGINE4_FORECAST_ORIGIN: ${{ steps.calculate.outputs.forecast_origin }}
