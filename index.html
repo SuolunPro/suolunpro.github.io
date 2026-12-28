@@ -2933,6 +2933,33 @@
         && Date.parse(match.kickoff.replace(' ','T')+'+08:00')>Date.now());
       return upcoming.length?{sale_day:today,matches:upcoming}:null;
     }
+    // BEGIN CROSS-DAY DEFAULT — earlier active sale reports retain priority in auto-follow only.
+    function hasUnfinishedSale(report,now){
+      if(!report||!Array.isArray(report.matches))return false;
+      return report.matches.some(match=>{
+        const ko=sevenGoalDate(match?.kickoff);
+        if(!Number.isFinite(ko)||ko>now+24*3600000||now>=ko+4*3600000)return false;
+        const terminal=[match.status,match.match_status,match.result_verification?.status,match.settlement?.status,match.collection_status]
+          .some(value=>/^(?:POSTPONED|CANCELLED|CANCELED|ABANDONED|VOID|延期|取消|腰斩)$/i.test(String(value??'').trim()));
+        if(terminal)return false;
+        const settled=match.result_verification?.status==='VERIFIED'&&match.settlement?.scope==='90min_regular_ft'&&
+          /^\d+:\d+$/.test(match.settlement?.ft??'');
+        return !settled;
+      });
+    }
+    async function chooseAutomaticSale(latest,today,now,readEarlier){
+      if(!/^20\d{2}-\d{2}-\d{2}$/.test(today)||!latest?.sale_day)return latest;
+      const yesterday=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+      // Check only the recent active dates. A long-overdue or postponed result must not pin the homepage.
+      for(const day of [yesterday,today]){
+        if(day>=latest.sale_day)continue;
+        let data=null;
+        try{data=await readEarlier(day);}catch(_){/* A missing archive does not block the latest report. */}
+        if(data?.sale_day===day&&hasUnfinishedSale(data,now))return data;
+      }
+      return latest;
+    }
+    // END CROSS-DAY DEFAULT
     function selectReportDay(day){
       selectedDay=day;
       const selector=$('day-select');
@@ -3112,10 +3139,21 @@
           if(sequence!==loadSequence)return;
           if(!Array.isArray(live.matches))throw Error('最新报告格式错误');
           preview=listed;
-          data=listed&&listed.sale_day>live.sale_day?{sale_day:listed.sale_day,matches:[]}:live;
-          latestDashboardDay=data.sale_day;
-          selectReportDay(data.sale_day);
+          const latest=listed&&listed.sale_day>live.sale_day?{sale_day:listed.sale_day,matches:[]}:live;
+          latestDashboardDay=latest.sale_day;
           dayCache.set(live.sale_day,{data:live,at:Date.now()});
+          data=await chooseAutomaticSale(latest,today,Date.now(),async day=>{
+            if(day===live.sale_day)return live;
+            try{
+              const earlier=await getJson(DATA_BASE+'sales/'+encodeURIComponent(day)+'.json');
+              if(earlier?.sale_day===day&&Array.isArray(earlier.matches))dayCache.set(day,{data:earlier,at:Date.now()});
+              return earlier;
+            }catch(_){
+              return report?.sale_day===day?report:dayCache.get(day)?.data;
+            }
+          });
+          if(sequence!==loadSequence)return;
+          selectReportDay(data.sale_day);
         }else{
           const cached=dayCache.get(dayAtStart);
           // User-driven date switching is instant after the first visit; auto refresh checks the server.
@@ -3178,7 +3216,8 @@
     $('day-select').onchange=e=>{
       if(active==='赛前深度情报'){resetVipIntel();$('matches').replaceChildren()}
       sharedVipIntel?.clear();intelFocusId=null;
-      selectedDay=e.target.value;followLatestDay=selectedDay===latestDashboardDay;
+      // Explicit date selection is pinned until a fresh page visit. It must not be overridden by the cross-day default.
+      selectedDay=e.target.value;followLatestDay=false;
       renderRollingHitRate();load();
     };
     $('refresh').onclick=async()=>{

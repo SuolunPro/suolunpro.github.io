@@ -11,6 +11,7 @@ on:
       - 'assets/engine4-lazq-admin-v1.js'
       - 'scripts/lazq-admin-ui.test.mjs'
       - 'scripts/customer-cold-warning.test.cjs'
+      - 'scripts/cross-day-default.test.cjs'
       - 'scripts/seven-goal-radar.test.cjs'
       - 'scripts/goal-line-selection.test.cjs'
       - 'scripts/btts-selection.test.cjs'
@@ -80,7 +81,7 @@ jobs:
           console.log('PASS: 4.0 shell, hidden daily picks, member code gate, notices');
           JS
       - name: Test customer cold-warning list and statistics
-        run: node --test scripts/customer-cold-warning.test.cjs
+        run: node --test scripts/customer-cold-warning.test.cjs scripts/cross-day-default.test.cjs
       - name: Test 6-goal and 7+ focus, frozen legacy exclusion
         run: |
           node --test scripts/seven-goal-radar.test.cjs
