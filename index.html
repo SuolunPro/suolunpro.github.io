@@ -2071,8 +2071,6 @@
         const evaluation=live.length?live.filter(r=>r.p.status!=='WITHDRAWN'):historical;
         const settled=evaluation.filter(r=>antiFavoriteOutcome(r.ft)!==null);
         const hit=settled.filter(r=>r.p.picks.includes(antiFavoriteOutcome(r.ft))).length;
-        const past=history.filter(r=>antiFavoriteOutcome(r.ft)!==null);
-        const pastHit=past.filter(r=>r.picks.includes(antiFavoriteOutcome(r.ft))).length;
         $('pool-count').textContent='当日有效场次 '+rows.length+' 场';
         $('section-title').textContent='反热门双选 · '+rows.length+'场';
         $('hit-rate-label').textContent=!live.length&&historical.length?'当日历史评测命中率':'当日有效推荐命中率';
@@ -2080,11 +2078,6 @@
         $('hit-count').textContent=hit+'/'+settled.length;
         $('pending').textContent=evaluation.length-settled.length;
         const cards=document.createDocumentFragment();
-        if(past.length){
-          const summary=el('div','intel-summary','历史评测 '+pastHit+'/'+past.length+'（'+(100*pastHit/past.length).toFixed(1)+'%）');
-          summary.append(el('div','v4-note','按上线前的赛前归档和已核验赛果统计，与上线评测分开。'));
-          cards.append(summary);
-        }
         if(!rows.length)cards.append(el('div','empty','当日暂无有效反热门双选场次'));
         for(const r of rows){
           const card=el('article','card'),actual=antiFavoriteOutcome(r.ft);
@@ -2465,13 +2458,13 @@
       const panel=$('rolling-hit-rate');
       const row=rollingSummary?.as_of===saleDateFormat.format(new Date())?rollingSummary.modules?.[active]:null;
       const valid=Number.isSafeInteger(row?.total)&&row.total>0&&Number.isSafeInteger(row.hit)&&row.hit>=0&&row.hit<=row.total;
-      panel.hidden=!isLatestDashboardDay()||!valid||active==='赛前深度情报'||active==='冷门预警'||active==='让球单选'||active==='双平雷达'||(active==='分差研判'&&!canSeeMargin());
+      panel.hidden=!isLatestDashboardDay()||!valid||active==='赛前深度情报'||active==='冷门预警'||active==='反热门双选'||active==='让球单选'||active==='双平雷达'||(active==='分差研判'&&!canSeeMargin());
       if(panel.hidden)return;
       const pct=hit=>(100*hit/row.total).toFixed(2)+'%';
       $('rolling-hit-value').textContent=pct(row.hit);
       const counts=row.hit+'/'+row.total+' 场命中';
       const showHigh=active==='高赔挑战'&&Number.isSafeInteger(row.high_hit)&&row.high_hit>=0&&row.high_hit<=row.total;
-      $('rolling-hit-detail').textContent=active==='6球／7+进球关注'?'近30日上线战绩 · '+counts:['反热门双选','大小球精选','双方是否进球精选','单队进球精选'].includes(active)?'近30日上线评测 · '+counts:showHigh?'双选 '+counts+' · 高赔选项打出率 '+pct(row.high_hit):counts;
+      $('rolling-hit-detail').textContent=active==='6球／7+进球关注'?'近30日上线战绩 · '+counts:['大小球精选','双方是否进球精选','单队进球精选'].includes(active)?'近30日上线评测 · '+counts:showHigh?'双选 '+counts+' · 高赔选项打出率 '+pct(row.high_hit):counts;
     }
     function refreshRollingHitRate(force=false){
       if(!isLatestDashboardDay()||rollingRequest)return;

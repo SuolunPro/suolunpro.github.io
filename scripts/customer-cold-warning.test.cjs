@@ -163,3 +163,21 @@ test('反热门双选：只有取消场次时显示空池；新增未完赛有�
   assert.equal(b.byId('pending').textContent,1);
   assert.match(b.text(),/等待赛果核验/);
 });
+
+test('反热门双选：保留当日战绩和历史记录，但不展示历史累计命中率',async()=>{
+  const history=[{...antiPick,sale_day:'2026-12-20',source_id:'123456789',match_no:'001',home:'H',away:'A',kickoff:'2026-12-20 23:00',ft:'1:1'}];
+  const a=antiFavoritePage([antiSettled],history);await a.render();
+  assert.equal(a.byId('hit-count').textContent,'1/1');
+  assert.match(a.text(),/命中 · 普通平局/);
+  assert.doesNotMatch(a.text(),/历史评测 1\/1|按上线前的赛前归档/);
+});
+
+test('反热门双选：不显示30日上线累计，其他精选模块仍保留',()=>{
+  const app=script.slice(script.indexOf('    function renderRollingHitRate(){'),script.indexOf('    function refreshRollingHitRate('));
+  const nodes=new Map(), byId=id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id)};
+  const ctx=vm.createContext({active:'反热门双选',$:byId,isLatestDashboardDay:()=>true,canSeeMargin:()=>true,
+    saleDateFormat:{format:()=> '2026-12-28'},rollingSummary:{as_of:'2026-12-28',modules:{'反热门双选':{hit:3,total:5},'大小球精选':{hit:1,total:2}}}});
+  vm.runInContext(app,ctx);ctx.renderRollingHitRate();assert.equal(byId('rolling-hit-rate').hidden,true);
+  ctx.active='大小球精选';ctx.renderRollingHitRate();assert.equal(byId('rolling-hit-rate').hidden,false);
+  assert.equal(byId('rolling-hit-value').textContent,'50.00%');
+});
