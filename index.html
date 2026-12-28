@@ -21,6 +21,9 @@
     .models{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;padding:6px 12px 10px;overflow:visible}
     .model{grid-column:span 3;display:flex;align-items:center;justify-content:center;min-width:0;min-height:42px;padding:8px 2px;border:1px solid #ffffff29;border-radius:8px;background:#ffffff17;color:#fff;font-size:clamp(11px,2.9vw,13px);font-weight:600;line-height:1.3;white-space:nowrap;text-align:center;cursor:pointer}
     .model:nth-child(n+5){grid-column:span 3}
+    .models .model-wide{grid-column:span 4}
+    .module-group-label{grid-column:1/-1;color:#fff;font-size:11px;font-weight:700;line-height:1.3;letter-spacing:.04em;padding:3px 2px 0;opacity:.93}
+    .module-group-label:not(:first-child){margin-top:3px;border-top:1px solid #ffffff25;padding-top:7px}
     .single-pick-note{margin:9px 0;font-size:16px;font-weight:800;color:#1c344e}
     .single-pick-meta{font-size:12px;color:#647082;line-height:1.6}
     .model.active{background:#fff;color:var(--deep);border-color:#fff;font-weight:800}
@@ -573,10 +576,11 @@
     }
 
     const modules=[
-      ['胜平负','胜平负'],['让球','全场让球'],['分差研判','分差研判'],['半全场','半全场'],
-      ['比分','全场比分'],['总进球','泊松进球'],['6球／7+进球关注','6球以上关注'],
-      ['大小球研判','大小球研判'],
-      ['冷门预警','冷门预警'],['反热门双选','反热门双选'],['绿色场次','绿色场次'],['高赔挑战','高赔挑战'],['赛前深度情报','赛前深度情报'],['让球单选','让球单选'],['大小球精选','大小球精选'],['双方是否进球精选','双方是否进球精选'],['单队进球精选','单队进球精选'],['双平雷达','双平雷达'],['胜平负精选','胜平负精选']
+      ['胜平负','胜平负','全池研判'],['让球','全场让球','全池研判'],['比分','全场比分','全池研判'],['半全场','半全场','全池研判'],
+      ['总进球','泊松进球','全池研判'],['大小球研判','大小球研判','全池研判'],['分差研判','分差研判','全池研判'],['赛前深度情报','赛前深度情报','全池研判'],
+      ['绿色场次','绿色场次','竞彩精选'],['让球单选','让球单选','竞彩精选'],['双平雷达','双平雷达','竞彩精选'],
+      ['冷门预警','冷门预警','竞彩精选'],['反热门双选','反热门双选','竞彩精选'],['高赔挑战','高赔挑战','竞彩精选'],['胜平负精选','胜平负精选','竞彩精选'],
+      ['大小球精选','大小球精选','进球专项'],['双方是否进球精选','双方是否进球精选','进球专项'],['单队进球精选','单队进球精选','进球专项'],['6球／7+进球关注','6球以上关注','进球专项']
     ];
     // Enable each customer-facing tab only after its preview is approved.
     const customerPickTabs=Object.freeze({'让球单选':true,'大小球精选':true,'双方是否进球精选':true,'单队进球精选':true,'双平雷达':true,'胜平负精选':false});
@@ -749,12 +753,14 @@
       if(active==='分差研判'&&!marginAllowed)active='胜平负';
       if(Object.hasOwn(customerPickTabs,active)&&!canSeePickTab(active))active='胜平负';
       $('margin-shortcut').hidden=!marginAllowed||active!=='让球';
-      for(const [key,name] of modules){
+      let shownGroup=null;
+      for(const [key,name,group] of modules){
         if(['反热门双选','6球／7+进球关注'].includes(key)&&!canSeeAntiFavorite())continue;
         if(key==='赛前深度情报'&&!canSeeVipIntel())continue;
         if(key==='分差研判'&&!marginAllowed)continue;
         if(Object.hasOwn(customerPickTabs,key)&&!canSeePickTab(key))continue;
-        const button=el('button','model'+(key===active?' active':''),name);button.type='button';button.setAttribute('aria-current',key===active?'page':'false');button.onclick=()=>{if(key!==active)resetVipIntel();active=key;navigation();render()};root.append(button)}
+        if(group!==shownGroup){root.append(el('div','module-group-label',group));shownGroup=group;}
+        const button=el('button','model'+(group==='竞彩精选'?' model-wide':'')+(key===active?' active':''),name);button.type='button';button.setAttribute('aria-current',key===active?'page':'false');button.onclick=()=>{if(key!==active)resetVipIntel();active=key;navigation();render()};root.append(button)}
 
     }
 

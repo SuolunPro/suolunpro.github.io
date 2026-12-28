@@ -181,3 +181,26 @@ test('反热门双选：不显示30日上线累计，其他精选模块仍保留
   ctx.active='大小球精选';ctx.renderRollingHitRate();assert.equal(byId('rolling-hit-rate').hidden,false);
   assert.equal(byId('rolling-hit-value').textContent,'50.00%');
 });
+
+test('导航分组完整，客户权限过滤与选中跳转不变',()=>{
+  const source=script.slice(script.indexOf('    const modules=['),script.indexOf('    // Enable each customer-facing tab'));
+  const nav=script.slice(script.indexOf('    function navigation(){'),script.indexOf("    $('margin-shortcut').onclick="));
+  const make=(tag,cls='',textContent='')=>({tag,cls,textContent,children:[],attrs:{},append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x},setAttribute(k,v){this.attrs[k]=v}});
+  const nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,make('div'));return nodes.get(id)};
+  let rendered=0;
+  const ctx=vm.createContext({active:'胜平负',$,el:make,canSeeMargin:()=>true,canSeeAntiFavorite:()=>true,canSeeVipIntel:()=>true,
+    customerPickTabs:{'让球单选':true,'双平雷达':true,'大小球精选':true,'双方是否进球精选':true,'单队进球精选':true,'胜平负精选':false},
+    canSeePickTab:k=>k!=='胜平负精选',resetVipIntel(){},render(){rendered++}});
+  vm.runInContext(source+nav,ctx);ctx.navigation();
+  const visible=$('models').children;
+  assert.deepEqual(visible.filter(n=>n.cls==='module-group-label').map(n=>n.textContent),['全池研判','竞彩精选','进球专项']);
+  assert.equal(visible.filter(n=>n.tag==='button').length,18);
+  assert.equal(new Set(visible.filter(n=>n.tag==='button').map(n=>n.textContent)).size,18);
+  assert.equal(visible.filter(n=>n.cls.includes('model-wide')).length,6);
+  visible.find(n=>n.textContent==='单队进球精选').onclick();assert.equal(ctx.active,'单队进球精选');assert.equal(rendered,1);
+  ctx.canSeePickTab=()=>false;ctx.canSeeMargin=()=>false;ctx.canSeeAntiFavorite=()=>false;ctx.canSeeVipIntel=()=>false;
+  ctx.navigation();assert.equal(ctx.active,'胜平负');
+  const filtered=$('models').children;
+  assert(!filtered.some(n=>n.textContent==='分差研判'||n.textContent==='赛前深度情报'||n.textContent==='单队进球精选'||n.textContent==='反热门双选'));
+  assert(!filtered.some(n=>n.textContent==='进球专项'));
+});
