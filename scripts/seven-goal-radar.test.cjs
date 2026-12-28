@@ -15,7 +15,8 @@ function harness(report) {
   return {ctx,byId,flatten};
 }
 test('new module excludes historical alerts, hides SP and does not show ordinary attention',async()=>{
-  assert(script.includes("['总进球','泊松进球'],['6球／7+进球关注','6球以上关注']"));
+  assert(script.includes("['总进球','泊松进球','全池研判']"));
+  assert(script.includes("['6球／7+进球关注','6球以上关注','进球专项']"));
   assert(!script.includes("'7+关注'"));
   const a=harness({sale_day:'2026-12-05',matches:[]});
   await a.ctx.renderSevenGoal();
