@@ -64,7 +64,7 @@ function build(asOf) {
   const latest = read(path.join(archive,'latest.json'));
   const corrected = optional(path.join(archive,'rolling-hit-rates-frozen.json')) ?? {};
   const totals = Object.fromEntries(
-    [...Object.keys(ranks),'分差研判','大小球研判','绿色场次','高赔挑战','反热门双选','6球／7+进球关注','大小球精选'].map(name=>[name,{hit:0,total:0}])
+    [...Object.keys(ranks),'分差研判','大小球研判','绿色场次','高赔挑战','反热门双选','6球／7+进球关注','大小球精选','双方是否进球精选'].map(name=>[name,{hit:0,total:0}])
   );
   totals['高赔挑战'].high_hit=0;
   const seen = new Set();
@@ -115,6 +115,14 @@ function build(asOf) {
       if(day>='2026-12-28'&&goalLine?.version===1&&['大2.5球','小2.5球'].includes(goalLine.direction)
         && goalLock>=Date.parse('2026-12-28T09:38:59Z')&&goalPred<=goalLock&&goalLock<goalCutoff){
         record('大小球精选',goalLine.direction==='大2.5球'?ft[0]+ft[1]>=3:ft[0]+ft[1]<=2);
+      }
+
+      const btts=m.btts_selection;
+      const bt=time(btts?.locked_at),bp=time(btts?.predicted_at),dow=new Date(day+'T00:00:00Z').getUTCDay();
+      const bEnd=Math.min(goalCutoff,ko-600000,Date.parse(day+'T'+([0,6].includes(dow)?'23':'22')+':00:00+08:00'));
+      if(day>='2026-12-28'&&btts?.version===1&&btts.direction==='双方均有进球'&&bt>=Date.parse('2026-12-28T11:50:00Z')
+         &&bp<=bt&&bt<bEnd&&new Date(bt+8*3600000).toISOString().slice(0,10)===day){
+        record('双方是否进球精选',ft[0]>0&&ft[1]>0);
       }
 
       const seven=m.seven_goal_radar;

@@ -93,6 +93,7 @@ jobs:
           abort 'Failed: Check code and tests' unless system('bash', '-eo', 'pipefail', '-c', script, out: File::NULL)
           RUBY
           python -m unittest discover -s tests -p 'test_goal_line_selection.py'
+          python -m unittest discover -s tests -p 'test_btts_selection.py'
           python -m unittest discover -s ../website/scripts -p 'test_*.py'
       - name: Restore Playwright Chromium
         if: inputs.sp_repair == ''
