@@ -189,20 +189,21 @@ test('导航分组完整，客户权限过滤与选中跳转不变',()=>{
   const nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,make('div'));return nodes.get(id)};
   let rendered=0;
   const ctx=vm.createContext({active:'胜平负',$,el:make,canSeeMargin:()=>true,canSeeAntiFavorite:()=>true,canSeeVipIntel:()=>true,
-    customerPickTabs:{'让球单选':true,'双平雷达':true,'大小球精选':true,'双方是否进球精选':true,'单队进球精选':true,'半场进球精选':true,'总进球双选精选':true,'胜平负精选':false},
+    customerPickTabs:{'让球单选':true,'双平雷达':true,'大小球精选':true,'双方是否进球精选':true,'单队进球精选':true,'半场进球精选':true,'总进球双选精选':true,'半全场双选':true,'胜平负精选':false},
     canSeePickTab:k=>k!=='胜平负精选',resetVipIntel(){},render(){rendered++}});
   vm.runInContext(source+nav,ctx);ctx.navigation();
   const visible=$('models').children;
   assert.deepEqual(visible.filter(n=>n.cls==='module-group-label').map(n=>n.textContent),['全池研判','竞彩精选','进球专项']);
-  assert.equal(visible.filter(n=>n.tag==='button').length,20);
-  assert.equal(new Set(visible.filter(n=>n.tag==='button').map(n=>n.textContent)).size,20);
-  assert.equal(visible.filter(n=>n.cls.includes('model-wide')).length,6);
+  assert.equal(visible.filter(n=>n.tag==='button').length,21);
+  assert.equal(new Set(visible.filter(n=>n.tag==='button').map(n=>n.textContent)).size,21);
+  assert.equal(visible.filter(n=>n.cls.includes('model-wide')).length,7);
   visible.find(n=>n.textContent==='单队进球精选').onclick();assert.equal(ctx.active,'单队进球精选');assert.equal(rendered,1);
   visible.find(n=>n.textContent==='半场进球精选').onclick();assert.equal(ctx.active,'半场进球精选');assert.equal(rendered,2);
   visible.find(n=>n.textContent==='总进球双选精选').onclick();assert.equal(ctx.active,'总进球双选精选');assert.equal(rendered,3);
+  visible.find(n=>n.textContent==='半全场双选').onclick();assert.equal(ctx.active,'半全场双选');assert.equal(rendered,4);
   ctx.canSeePickTab=()=>false;ctx.canSeeMargin=()=>false;ctx.canSeeAntiFavorite=()=>false;ctx.canSeeVipIntel=()=>false;
   ctx.navigation();assert.equal(ctx.active,'胜平负');
   const filtered=$('models').children;
-  assert(!filtered.some(n=>n.textContent==='分差研判'||n.textContent==='赛前深度情报'||n.textContent==='单队进球精选'||n.textContent==='半场进球精选'||n.textContent==='总进球双选精选'||n.textContent==='反热门双选'));
+  assert(!filtered.some(n=>n.textContent==='分差研判'||n.textContent==='赛前深度情报'||n.textContent==='单队进球精选'||n.textContent==='半场进球精选'||n.textContent==='总进球双选精选'||n.textContent==='半全场双选'||n.textContent==='反热门双选'));
   assert(!filtered.some(n=>n.textContent==='进球专项'));
 });
