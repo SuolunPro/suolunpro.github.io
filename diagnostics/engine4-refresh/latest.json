@@ -5,21 +5,21 @@
         "predicted_at": "2026-12-28T08:18:09.903962+00:00",
         "collection_checked_at": "2026-12-28T08:17:28.180835+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       },
       "003": {
         "predicted_at": "2026-12-28T08:18:53.436041+00:00",
         "collection_checked_at": "2026-12-28T08:18:09.914222+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       },
       "004": {
         "predicted_at": "2026-12-28T08:19:35.445201+00:00",
         "collection_checked_at": "2026-12-28T08:18:53.446024+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       }
     },
@@ -28,28 +28,28 @@
         "predicted_at": "2026-12-28T08:18:09.903962+00:00",
         "collection_checked_at": "2026-12-28T08:17:28.180835+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       },
       "003": {
         "predicted_at": "2026-12-28T08:18:53.436041+00:00",
         "collection_checked_at": "2026-12-28T08:18:09.914222+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       },
       "004": {
         "predicted_at": "2026-12-28T08:19:35.445201+00:00",
         "collection_checked_at": "2026-12-28T08:18:53.446024+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       }
     }
   },
-  "run_id": "52261718361",
-  "checked_at": "2026-12-28T17:00:46.651293+08:00",
-  "slot": "2026-12-28T16:12:00+08:00",
+  "run_id": "52264105693",
+  "checked_at": "2026-12-28T17:15:43.930596+08:00",
+  "slot": "2026-12-28T17:12:00+08:00",
   "verified_live": {
     "503023571": [
       "002",
@@ -76,8 +76,16 @@
   "source_event": "external_tick",
   "probe_checkpoint": null,
   "missing_forecasts": {
-    "latest": [],
-    "sales/2026-12-28": []
+    "latest": [
+      "002",
+      "003",
+      "004"
+    ],
+    "sales/2026-12-28": [
+      "002",
+      "003",
+      "004"
+    ]
   },
   "omitted_qualified": {
     "latest": [],
@@ -160,9 +168,9 @@
   },
   "sale_status": "sale_open",
   "new_sale_snapshot_missing": false,
-  "prediction_covered": true,
-  "covered": true,
-  "publication_status": "verified",
+  "prediction_covered": false,
+  "covered": false,
+  "publication_status": "prediction_pending",
   "snapshot_issues": {},
   "busy": false,
   "active_runs": [],
@@ -217,11 +225,7 @@
     "sales/2026-12-28": "2026-12-28T08:20:42.985095+00:00"
   },
   "pages_errors": {},
-  "fresh_forecasts": [
-    "002",
-    "003",
-    "004"
-  ],
+  "fresh_forecasts": [],
   "build": {
     "run_id": "52254971753",
     "sale_day": "2026-12-28",
@@ -564,6 +568,14 @@
       },
       "recovered_in_pages": [],
       "lost_between_main_and_pages": []
+    },
+    {
+      "kind": "forecast",
+      "slot": "2026-12-28T17:12:00+08:00",
+      "checked_at": "2026-12-28T17:15:43.930596+08:00",
+      "run_id": "52264105693",
+      "accepted": null,
+      "source_event": "external_tick"
     }
   ],
   "cycles": {
@@ -1206,24 +1218,5 @@
   },
   "decision": "held",
   "blocked_code_test_run": null,
-  "future_sales": {
-    "2026-12-29": {
-      "live": {
-        "503041423": [
-          "001",
-          "墨胜利",
-          "惠灵顿",
-          "2026-12-29 16:45",
-          "2026-12-29T16:45:00+08:00"
-        ]
-      },
-      "open": [
-        "001"
-      ],
-      "early": [],
-      "missing": [],
-      "stale": [],
-      "generated_at": "2026-12-28T08:20:42.985095+00:00"
-    }
-  }
+  "future_sales": {}
 }
