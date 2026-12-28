@@ -212,11 +212,40 @@ def retain_goal_line_locks(doc, existing):
             row["goal_line_selection"] = copy.deepcopy(pick)
 
 
+def retain_btts_locks(doc, existing):
+    """Preserve exact same-day and fixture lock; never synthesize one."""
+    if not isinstance(existing, dict) or doc.get("sale_day") != existing.get("sale_day"):
+        return
+    import copy
+    day = doc.get("sale_day")
+    previous = {(key(m), str(m.get("match_no"))): m.get("btts_selection")
+                for m in existing.get("matches", [])}
+    tz = timezone(timedelta(hours=8))
+    def local(value):
+        dt = datetime.fromisoformat(str(value))
+        return dt if dt.tzinfo else dt.replace(tzinfo=tz)
+    for row in doc.get("matches", []):
+        p = previous.get((key(row), str(row.get("match_no"))))
+        if not isinstance(p, dict) or p.get("version") != 1 or p.get("direction") != "双方均有进球":
+            continue
+        try:
+            now, pred = local(p["locked_at"]), local(p["predicted_at"])
+            date = local(day)
+            ends = [date.replace(hour=22 if date.weekday()<5 else 23, minute=0, second=0, microsecond=0),
+                    local(row["kickoff"])-timedelta(minutes=10)]
+            ends += [local(row[f]) for f in ("sale_end","sale_end_at","stop_sale_at") if row.get(f)]
+            if not (local("2026-12-28T19:50:00+08:00") <= now < min(ends) and pred <= now and now.astimezone(tz).date().isoformat()==day):
+                continue
+        except (ValueError, TypeError, KeyError):
+            continue
+        row["btts_selection"] = copy.deepcopy({f:p[f] for f in ("version","direction","predicted_at","locked_at")})
+
 def public_snapshot(doc, existing, instant):
     """Freeze the published forecast while allowing verified settlements to advance."""
     if not isinstance(doc, dict) or not isinstance(doc.get("matches"), list):
         return
     retain_goal_line_locks(doc, existing)
+    retain_btts_locks(doc, existing)
     previous = {key(m): m for m in (existing or {}).get("matches", [])}
     tz = timezone(timedelta(hours=8))
     def local(value):
@@ -364,6 +393,7 @@ def main(src, dst):
         before = json.dumps(latest, ensure_ascii=False, sort_keys=True)
         latest = retain_verified_settlements(latest, dated)
         retain_goal_line_locks(latest, dated)
+        retain_btts_locks(latest, dated)
         if json.dumps(latest, ensure_ascii=False, sort_keys=True) != before:
             latest_path.write_text(json.dumps(latest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             count += 1

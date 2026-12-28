@@ -13,6 +13,8 @@ on:
       - 'scripts/customer-cold-warning.test.cjs'
       - 'scripts/seven-goal-radar.test.cjs'
       - 'scripts/goal-line-selection.test.cjs'
+      - 'scripts/btts-selection.test.cjs'
+      - 'scripts/test_btts_preservation.py'
       - 'data/engine4/goal-line-selection-history-v1.json'
       - 'scripts/test_goal_line_preservation.py'
       - 'scripts/seven_goal_radar.py'
@@ -74,6 +76,8 @@ jobs:
         run: |
           node --test scripts/goal-line-selection.test.cjs
           python -m unittest discover -s scripts -p 'test_goal_line_preservation.py'
+          node --test scripts/btts-selection.test.cjs
+          python -m unittest discover -s scripts -p 'test_btts_preservation.py'
       - name: Verify private intelligence session and rendering
         run: node --test scripts/lazq-admin-ui.test.mjs scripts/engine4-admin-device.test.mjs
       - name: Test independent VIP intelligence contract
