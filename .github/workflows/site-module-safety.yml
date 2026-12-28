@@ -16,6 +16,9 @@ on:
       - 'scripts/btts-selection.test.cjs'
       - 'scripts/team-goal-selection.test.cjs'
       - 'scripts/half-goal-selection.test.cjs'
+      - 'scripts/total-goal-double.test.cjs'
+      - 'scripts/test_total_goal_double_preservation.py'
+      - 'data/engine4/total-goal-double-history-v1.json'
       - 'scripts/test_half_goal_preservation.py'
       - 'data/engine4/half-goal-selection-history-v1.json'
       - 'scripts/test_team_goal_preservation.py'
@@ -89,6 +92,8 @@ jobs:
           python -m unittest discover -s scripts -p 'test_team_goal_preservation.py'
           node --test scripts/half-goal-selection.test.cjs
           python -m unittest discover -s scripts -p 'test_half_goal_preservation.py'
+          node --test scripts/total-goal-double.test.cjs
+          python -m unittest discover -s scripts -p 'test_total_goal_double_preservation.py'
       - name: Verify private intelligence session and rendering
         run: node --test scripts/lazq-admin-ui.test.mjs scripts/engine4-admin-device.test.mjs
       - name: Test independent VIP intelligence contract
