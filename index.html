@@ -580,10 +580,10 @@
       ['总进球','泊松进球','全池研判'],['大小球研判','大小球研判','全池研判'],['分差研判','分差研判','全池研判'],['赛前深度情报','赛前深度情报','全池研判'],
       ['绿色场次','绿色场次','竞彩精选'],['让球单选','让球单选','竞彩精选'],['双平雷达','双平雷达','竞彩精选'],
       ['冷门预警','冷门预警','竞彩精选'],['反热门双选','反热门双选','竞彩精选'],['高赔挑战','高赔挑战','竞彩精选'],['胜平负精选','胜平负精选','竞彩精选'],
-      ['大小球精选','大小球精选','进球专项'],['双方是否进球精选','双方是否进球精选','进球专项'],['单队进球精选','单队进球精选','进球专项'],['6球／7+进球关注','6球以上关注','进球专项']
+      ['大小球精选','大小球精选','进球专项'],['双方是否进球精选','双方是否进球精选','进球专项'],['单队进球精选','单队进球精选','进球专项'],['半场进球精选','半场进球精选','进球专项'],['6球／7+进球关注','6球以上关注','进球专项']
     ];
     // Enable each customer-facing tab only after its preview is approved.
-    const customerPickTabs=Object.freeze({'让球单选':true,'大小球精选':true,'双方是否进球精选':true,'单队进球精选':true,'双平雷达':true,'胜平负精选':false});
+    const customerPickTabs=Object.freeze({'让球单选':true,'大小球精选':true,'双方是否进球精选':true,'单队进球精选':true,'半场进球精选':true,'双平雷达':true,'胜平负精选':false});
     function canSeePickTab(name){
       return canSeePrivateReadModules()||(customerPickTabs[name]===true&&
         parseExpiry(vipMember?.expires_at).getTime()>Date.now());
@@ -2344,6 +2344,86 @@
     }
     // END TEAM GOAL SELECTION DISPLAY
 
+    // BEGIN HALF GOAL SELECTION DISPLAY — locked direction only.
+    let halfGoalHistory=null;
+    function lockedHalfGoal(match,day){
+      const p=match.half_goal_selection;
+      const t=sevenGoalDate(p?.locked_at),pred=sevenGoalDate(p?.predicted_at),ko=sevenGoalDate(match.kickoff);
+      const dow=new Date(day+'T00:00:00Z').getUTCDay();
+      const close=Date.parse(day+'T'+([0,6].includes(dow)?'23':'22')+':00:00+08:00');
+      const deadlines=['sale_end','sale_end_at','stop_sale_at'].filter(k=>match[k]).map(k=>sevenGoalDate(match[k]));
+      const end=Math.min(ko-600000,close,...deadlines);
+      if(day<'2026-12-28'||p?.version!==1||!['上半场大0.5球'].includes(p.direction)||
+         !(t>=Date.parse('2026-12-28T14:28:15Z')&&pred>=Date.parse('2026-12-28T14:28:15Z')&&pred<=t&&t<end)||
+         new Date(t+8*3600000).toISOString().slice(0,10)!==day)return null;
+      return evaluateHalfGoal(match,p.direction,false);
+    }
+    function evaluateHalfGoal(match,direction,historical){
+      const ko=sevenGoalDate(match.kickoff),s=match.settlement,ft=typeof s?.ft==='string'?/^(\d+):(\d+)$/.exec(s.ft):null;
+      const ht=typeof s?.ht==='string'?/^(\d+):(\d+)$/.exec(s.ht):null;
+      const verified=match.result_verification?.status==='VERIFIED'&&s?.scope==='90min_regular_ft'&&
+        sevenGoalDate(s.verified_at)>ko&&ft!==null&&ht!==null&&Number(ht[1])<=Number(ft[1])&&Number(ht[2])<=Number(ft[2]);
+      return {match,direction,hit:verified?(Number(ht[1])+Number(ht[2])>=1):null,historical};
+    }
+    function historicalHalfGoal(match,day,manifest){
+      if(day>='2026-12-28'||manifest?.kind!=='HISTORICAL_EVALUATION'||manifest.version!==1||
+         manifest.before!=='2026-12-28'||!Array.isArray(manifest.matches))return null;
+      const picks=manifest.matches.filter(p=>p.sale_day===day&&String(p.match_no)===String(match.match_no)&&
+        String(p.source_id)===String(match.source_id)&&p.home===match.home&&p.away===match.away&&p.kickoff===match.kickoff&&
+        ['上半场大0.5球'].includes(p.direction));
+      if(picks.length!==1)return null;
+      const row=evaluateHalfGoal(match,picks[0].direction,true);
+      return row.hit===null?null:row;
+    }
+    async function renderHalfGoalSelection(){
+      const source=report,day=source.sale_day,historical=day<'2026-12-28';
+      $('section-title').textContent='半场进球精选';
+      $('sale-day').textContent='赛事日期 '+day;
+      $('fixture-explanation').textContent=historical
+        ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
+        :'仅展示赛前正式锁定场次。上半场含补时任一球队进球即评测成功，半场0:0为评测失败。结果仅供参考，不保证命中。';
+      $('prediction-updated').textContent='';
+      $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
+      if(historical&&!halfGoalHistory){
+        $('matches').replaceChildren(el('div','empty','正在读取历史评测…'));
+        for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
+        try{
+          const data=await getJson(DATA_BASE+'half-goal-selection-history-v1.json');
+          if(data?.version!==1||data.kind!=='HISTORICAL_EVALUATION'||data.before!=='2026-12-28'||!Array.isArray(data.matches))throw Error('INVALID_HISTORY');
+          halfGoalHistory=data;
+        }catch(_){
+          if(report===source&&active==='半场进球精选'&&canSeePickTab(active))$('matches').replaceChildren(el('div','empty','历史评测暂时无法读取'));
+          return;
+        }
+        if(report!==source||active!=='半场进球精选'||!canSeePickTab(active))return;
+      }
+      const rows=matchesByNumber(source.matches).map(m=>historical?historicalHalfGoal(m,day,halfGoalHistory):lockedHalfGoal(m,day)).filter(Boolean);
+      const done=rows.filter(r=>r.hit!==null),hits=done.filter(r=>r.hit).length;
+      $('hit-rate').textContent=done.length?(100*hits/done.length).toFixed(1)+'%':'—';
+      $('hit-count').textContent=done.length?hits+'/'+done.length:'—';
+      $('pending').textContent=rows.length-done.length;
+      $('pool-count').textContent=(historical?'历史评测 ':'当天入选 ')+rows.length+' 场';
+      renderRollingHitRate();refreshRollingHitRate();
+      const cards=document.createDocumentFragment();
+      if(!rows.length)cards.append(el('div','empty',historical?'所选日期暂无历史评测场次':'所选日期暂无半场进球精选场次'));
+      for(const row of rows){
+        const card=el('article','card'),analysis=el('div','analysis'),grid=el('div','triplet pair');
+        fixture(card,row.hit===null?{...row.match,settlement:null}:row.match);
+        const line=el('div','datum primary'),direction=el('div','datum'+(row.hit===true?' hit':''));
+        line.append(el('span','','半场进球盘口'),el('b','','0.5球'));
+        direction.append(el('span','','参考方向'),el('b','',row.direction));
+        grid.append(line,direction);analysis.append(grid);card.append(analysis);
+        const verdict=el('div','v4-verdict'+(row.hit===true?' hit':row.hit===false?' miss':''));
+        if(row.hit===null)verdict.textContent='等待赛果核验';
+        else verdict.append(el('b','',row.hit?'评测成功':'评测失败'));
+        card.append(verdict);
+        if(row.historical)card.append(el('div','v4-note','历史评测'));
+        cards.append(card);
+      }
+      $('matches').replaceChildren(cards);
+    }
+    // END HALF GOAL SELECTION DISPLAY
+
 
     let sevenGoalSequence=0;
     function sevenGoalCount(ft){
@@ -2470,7 +2550,7 @@
       $('rolling-hit-value').textContent=pct(row.hit);
       const counts=row.hit+'/'+row.total+' 场命中';
       const showHigh=active==='高赔挑战'&&Number.isSafeInteger(row.high_hit)&&row.high_hit>=0&&row.high_hit<=row.total;
-      $('rolling-hit-detail').textContent=active==='6球／7+进球关注'?'近30日上线战绩 · '+counts:['大小球精选','双方是否进球精选','单队进球精选'].includes(active)?'近30日上线评测 · '+counts:showHigh?'双选 '+counts+' · 高赔选项打出率 '+pct(row.high_hit):counts;
+      $('rolling-hit-detail').textContent=active==='6球／7+进球关注'?'近30日上线战绩 · '+counts:['大小球精选','双方是否进球精选','单队进球精选','半场进球精选'].includes(active)?'近30日上线评测 · '+counts:showHigh?'双选 '+counts+' · 高赔选项打出率 '+pct(row.high_hit):counts;
     }
     function refreshRollingHitRate(force=false){
       if(!isLatestDashboardDay()||rollingRequest)return;
@@ -2506,6 +2586,7 @@
           else if(active==='大小球精选')renderGoalLineSelection();
           else if(active==='双方是否进球精选')renderBttsSelection();
           else if(active==='单队进球精选')renderTeamGoalSelection();
+          else if(active==='半场进球精选')renderHalfGoalSelection();
           else renderFiveChannelHandicap();
           return;
         }
@@ -2675,7 +2756,7 @@
     let followLatestDay=true,reportFingerprint='',loadSequence=0;
     const dayCache=new Map();
     function reportSignature(data){
-      const changes=JSON.stringify(data.matches?.map(m=>[m.pair_probability_change??null,m.anti_favorite_double?.locked_at??null,m.anti_favorite_double?.withdrawn_at??null,m.seven_goal_radar?.locked_at??null,m.goal_line_selection?.locked_at??null,m.btts_selection?.locked_at??null,m.team_goal_selection?.locked_at??null])??[]);
+      const changes=JSON.stringify(data.matches?.map(m=>[m.pair_probability_change??null,m.anti_favorite_double?.locked_at??null,m.anti_favorite_double?.withdrawn_at??null,m.seven_goal_radar?.locked_at??null,m.goal_line_selection?.locked_at??null,m.btts_selection?.locked_at??null,m.team_goal_selection?.locked_at??null,m.half_goal_selection?.locked_at??null])??[]);
       return String(data.sale_day)+'|'+String(data.generated_at||'')+'|'+String(data.matches?.length||0)+'|'+String(data.matches?.filter(m=>m.settlement).length||0)+'|'+changes+'|'+JSON.stringify(data.previewMatches||[]);
     }
     const saleDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
