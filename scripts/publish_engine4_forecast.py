@@ -1287,6 +1287,13 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
         btts_selection = None
     if btts_selection is not None:
         btts_selection.lock_picks(docs, previous, set(expected), datetime.now(BJT), locked)
+    try:
+        from engine4 import team_goal_selection
+    except ImportError:
+        team_goal_selection = None
+    if team_goal_selection is not None:
+        team_goal_selection.lock_picks(docs, previous, set(expected), datetime.now(BJT), locked)
+
 
     for name, doc in docs.items():
         sync_engine4.reconcile_metrics(doc)
