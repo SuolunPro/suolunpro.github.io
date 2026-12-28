@@ -1305,6 +1305,12 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
         total_goal_double = None
     if total_goal_double is not None:
         total_goal_double.lock_picks(docs, previous, set(expected), datetime.now(BJT), locked)
+    try:
+        from engine4 import half_full_double
+    except ImportError:
+        half_full_double = None
+    if half_full_double is not None:
+        half_full_double.lock_picks(docs, previous, set(expected), datetime.now(BJT), locked)
 
 
     for name, doc in docs.items():
