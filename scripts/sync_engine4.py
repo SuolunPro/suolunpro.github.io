@@ -199,10 +199,24 @@ def retain_verified_settlements(incoming, published):
     return reconcile_metrics(incoming)
 
 
+def retain_goal_line_locks(doc, existing):
+    """Preserve only an exact same-day, same-number pre-sale frozen pick."""
+    if not isinstance(existing, dict) or doc.get("sale_day") != existing.get("sale_day"):
+        return
+    import copy
+    previous = {(key(m), str(m.get("match_no"))): m.get("goal_line_selection")
+                for m in existing.get("matches", [])}
+    for row in doc.get("matches", []):
+        pick = previous.get((key(row), str(row.get("match_no"))))
+        if isinstance(pick, dict) and pick.get("version") == 1 and pick.get("direction") in ("大2.5球","小2.5球"):
+            row["goal_line_selection"] = copy.deepcopy(pick)
+
+
 def public_snapshot(doc, existing, instant):
     """Freeze the published forecast while allowing verified settlements to advance."""
     if not isinstance(doc, dict) or not isinstance(doc.get("matches"), list):
         return
+    retain_goal_line_locks(doc, existing)
     previous = {key(m): m for m in (existing or {}).get("matches", [])}
     tz = timezone(timedelta(hours=8))
     def local(value):
@@ -349,6 +363,7 @@ def main(src, dst):
         dated = read(dst / "sales" / (latest["sale_day"] + ".json"))
         before = json.dumps(latest, ensure_ascii=False, sort_keys=True)
         latest = retain_verified_settlements(latest, dated)
+        retain_goal_line_locks(latest, dated)
         if json.dumps(latest, ensure_ascii=False, sort_keys=True) != before:
             latest_path.write_text(json.dumps(latest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             count += 1
