@@ -2188,6 +2188,7 @@
     }
         // END GOAL LINE SELECTION DISPLAY
     // BEGIN BTTS SELECTION DISPLAY — locked direction only.
+    let bttsHistory=null;
     function lockedBtts(match,day){
       const p=match.btts_selection;
       const t=sevenGoalDate(p?.locked_at),pred=sevenGoalDate(p?.predicted_at),ko=sevenGoalDate(match.kickoff);
@@ -2198,27 +2199,55 @@
       if(day<'2026-12-28'||p?.version!==1||p.direction!=='双方均有进球'||
          !(t>=Date.parse('2026-12-28T11:50:00Z')&&pred<=t&&t<end)||
          new Date(t+8*3600000).toISOString().slice(0,10)!==day)return null;
-      const s=match.settlement,ft=typeof s?.ft==='string'?/^(\d+):(\d+)$/.exec(s.ft):null;
+      return evaluateBtts(match,p.direction,false);
+    }
+    function evaluateBtts(match,direction,historical){
+      const ko=sevenGoalDate(match.kickoff),s=match.settlement,ft=typeof s?.ft==='string'?/^(\d+):(\d+)$/.exec(s.ft):null;
       const verified=match.result_verification?.status==='VERIFIED'&&s?.scope==='90min_regular_ft'&&
         sevenGoalDate(s.verified_at)>ko&&ft!==null;
-      return {match,direction:p.direction,hit:verified?Number(ft[1])>0&&Number(ft[2])>0:null};
+      return {match,direction,hit:verified?Number(ft[1])>0&&Number(ft[2])>0:null,historical};
     }
-    function renderBttsSelection(){
-      const source=report,day=source.sale_day;
+    function historicalBtts(match,day,manifest){
+      if(day>='2026-12-28'||manifest?.kind!=='HISTORICAL_EVALUATION'||manifest.version!==1||
+         manifest.before!=='2026-12-28'||!Array.isArray(manifest.matches))return null;
+      const picks=manifest.matches.filter(p=>p.sale_day===day&&String(p.match_no)===String(match.match_no)&&
+        String(p.source_id)===String(match.source_id)&&p.home===match.home&&p.away===match.away&&p.kickoff===match.kickoff&&
+        p.direction==='双方均有进球');
+      if(picks.length!==1)return null;
+      const row=evaluateBtts(match,picks[0].direction,true);
+      return row.hit===null?null:row;
+    }
+    async function renderBttsSelection(){
+      const source=report,day=source.sale_day,historical=day<'2026-12-28';
       $('section-title').textContent='双方是否进球精选';
       $('sale-day').textContent='赛事日期 '+day;
-      $('fixture-explanation').textContent='仅展示赛前正式锁定场次。90分钟含补时内主客双方各至少进一球即评测成功。结果仅供参考，不保证命中。';
+      $('fixture-explanation').textContent=historical
+        ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
+        :'仅展示赛前正式锁定场次。90分钟含补时内主客双方各至少进一球即评测成功。结果仅供参考，不保证命中。';
       $('prediction-updated').textContent='';
-      $('hit-rate-label').textContent='当日正式命中率';
-      const rows=matchesByNumber(source.matches).map(m=>lockedBtts(m,day)).filter(Boolean);
+      $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
+      if(historical&&!bttsHistory){
+        $('matches').replaceChildren(el('div','empty','正在读取历史评测…'));
+        for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
+        try{
+          const data=await getJson(DATA_BASE+'btts-selection-history-v1.json');
+          if(data?.version!==1||data.kind!=='HISTORICAL_EVALUATION'||data.before!=='2026-12-28'||!Array.isArray(data.matches))throw Error('INVALID_HISTORY');
+          bttsHistory=data;
+        }catch(_){
+          if(report===source&&active==='双方是否进球精选'&&canSeePickTab(active))$('matches').replaceChildren(el('div','empty','历史评测暂时无法读取'));
+          return;
+        }
+        if(report!==source||active!=='双方是否进球精选'||!canSeePickTab(active))return;
+      }
+      const rows=matchesByNumber(source.matches).map(m=>historical?historicalBtts(m,day,bttsHistory):lockedBtts(m,day)).filter(Boolean);
       const done=rows.filter(r=>r.hit!==null),hits=done.filter(r=>r.hit).length;
       $('hit-rate').textContent=done.length?(100*hits/done.length).toFixed(1)+'%':'—';
       $('hit-count').textContent=done.length?hits+'/'+done.length:'—';
       $('pending').textContent=rows.length-done.length;
-      $('pool-count').textContent='当天入选 '+rows.length+' 场';
+      $('pool-count').textContent=(historical?'历史评测 ':'当天入选 ')+rows.length+' 场';
       renderRollingHitRate();refreshRollingHitRate();
       const cards=document.createDocumentFragment();
-      if(!rows.length)cards.append(el('div','empty','所选日期暂无双方是否进球精选场次'));
+      if(!rows.length)cards.append(el('div','empty',historical?'所选日期暂无历史评测场次':'所选日期暂无双方是否进球精选场次'));
       for(const row of rows){
         const card=el('article','card'),analysis=el('div','analysis'),grid=el('div','triplet pair');
         fixture(card,row.hit===null?{...row.match,settlement:null}:row.match);
@@ -2229,7 +2258,9 @@
         const verdict=el('div','v4-verdict'+(row.hit===true?' hit':row.hit===false?' miss':''));
         if(row.hit===null)verdict.textContent='等待赛果核验';
         else verdict.append(el('b','',row.hit?'评测成功':'评测失败'));
-        card.append(verdict);cards.append(card);
+        card.append(verdict);
+        if(row.historical)card.append(el('div','v4-note','历史评测'));
+        cards.append(card);
       }
       $('matches').replaceChildren(cards);
     }
