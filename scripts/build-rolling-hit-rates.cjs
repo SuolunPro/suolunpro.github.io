@@ -20,7 +20,19 @@ function productionRules() {
   const start = html.indexOf('    // BEGIN ENGINE4 EVALUATORS\n');
   const end = html.indexOf('    // END ENGINE4 EVALUATORS\n');
   if (start < 0 || end <= start) throw Error('Production evaluator block is missing');
-  const rules = vm.runInNewContext(html.slice(start,end) + '\n({visibleGreenPrediction,greenResult,marginPrediction,marginScore,marginHit,ouPrediction,ouResult,highOddsPicks,highOddsResult,HIGH_ODDS_WARNING_GUARD_START})');
+  const part=(a,b)=>{
+    const first=html.indexOf(a),last=html.indexOf(b,first);
+    if(first<0||last<=first)throw Error('Dashboard evaluator block missing '+a);
+    return html.slice(first,last);
+  };
+  const extra=[
+    part('    function isFormalColdWarning(', '    function isPublishedColdWarning('),
+    part('    function ftHandicapReferenceDirection(', '    function appendFtHandicapReference('),
+    part('    function ftDeepHandicapReference(', '    function renderFiveChannelHandicap('),
+    part('    const DOUBLE_DRAW_START=', '    function doubleDrawRadarRows('),
+    part('    function sevenGoalDate(', '    function liveSevenGoal('),
+  ].join('\n');
+  const rules = vm.runInNewContext(html.slice(start,end) + '\n'+extra+'\n({visibleGreenPrediction,greenResult,marginPrediction,marginScore,marginHit,ouPrediction,ouResult,highOddsPicks,highOddsResult,HIGH_ODDS_WARNING_GUARD_START,isFormalColdWarning,fiveChannelHandicapPick,doubleDrawRadarPick})');
   return rules;
 }
 
@@ -59,6 +71,47 @@ function withoutResult(m,manual) {
   return pre;
 }
 
+// These are the same published historical cohorts that the module pages display.
+// Keep their statistics separate from the production-only modules object.
+const historyFiles={
+  '反热门双选':'anti-favorite-double-history-v1.json',
+  '大小球精选':'goal-line-selection-history-v1.json',
+  '双方是否进球精选':'btts-selection-history-v1.json',
+  '单队进球精选':'team-goal-selection-history-v1.json',
+  '半场进球精选':'half-goal-selection-history-v1.json',
+  '总进球双选精选':'total-goal-double-history-v1.json',
+  '半全场双选':'half-full-double-history-v1.json',
+  '6球／7+进球关注':'seven-goal-radar-history-v1.json'
+};
+function historyMatches(row,m,day,name){
+  // One explicitly verified historical name variant; the figure is matched
+  // against the verified fixture ID, sale day, match number, kickoff and home.
+  const sameAway=row.away===m.away||(name==='6球／7+进球关注'&&day==='2026-12-08'&&
+    String(m.source_id)==='503073131'&&row.away==='布拉格斯拉维亚'&&m.away==='布斯拉维');
+  return row.sale_day===day&&fixtureNo(row)===fixtureNo(m)&&String(row.source_id)===String(m.source_id)&&
+    row.home===m.home&&sameAway&&row.kickoff===m.kickoff;
+}
+function historyHit(name,row,m,ft){
+  const [h,a]=ft,t=h+a,ht=parseScore(m.settlement.ht);
+  const htValid=ht&&ht[0]<=h&&ht[1]<=a;
+  switch(name){
+    case '反热门双选':
+      if(row.status==='WITHDRAWN'||!Array.isArray(row.picks)||row.picks.length!==2||
+        row.picks[0]!=='平'||!['胜','负'].includes(row.picks[1])||
+        !Array.isArray(row.odds)||row.odds.length!==2||!row.odds.every(v=>Number.isFinite(v)&&v>1)||
+        row.ft!==m.settlement.ft||!(time(row.predicted_at)<time(m.kickoff)))return null;
+      return row.picks.includes(outcome(h-a));
+    case '大小球精选':return row.direction==='大2.5球'?t>=3:row.direction==='小2.5球'?t<=2:null;
+    case '双方是否进球精选':return row.direction==='双方均有进球'?h>0&&a>0:null;
+    case '单队进球精选':return row.direction==='主队大1.5球'?h>=2:row.direction==='客队大1.5球'?a>=2:null;
+    case '半场进球精选':return row.direction==='上半场大0.5球'&&htValid?ht[0]+ht[1]>=1:null;
+    case '总进球双选精选':return ['1、2球','2、3球','3、4球'].includes(row.direction)?[Number(row.direction[0]),Number(row.direction[2])].includes(t):null;
+    case '半全场双选':return ['胜胜＋平胜','负负＋平负'].includes(row.direction)&&htValid?row.direction.split('＋').includes(outcome(ht[0]-ht[1])+outcome(h-a)):null;
+    case '6球／7+进球关注':return Number.isFinite(row.probability)&&row.probability>=.09&&row.probability<=1&&row.ft===m.settlement.ft?t>=6:null;
+  }
+  return null;
+}
+
 function build(asOf) {
   const rules = productionRules();
   const latest = read(path.join(archive,'latest.json'));
@@ -67,12 +120,19 @@ function build(asOf) {
     [...Object.keys(ranks),'分差研判','大小球研判','绿色场次','高赔挑战','反热门双选','6球／7+进球关注','大小球精选','双方是否进球精选','单队进球精选','半场进球精选','总进球双选精选','半全场双选'].map(name=>[name,{hit:0,total:0}])
   );
   totals['高赔挑战'].high_hit=0;
+  const dashboardNames=[...Object.keys(totals),'冷门预警','让球单选','双平雷达'];
+  const history=Object.fromEntries(dashboardNames.map(name=>[name,{hit:0,total:0}]));
+  const additional=Object.fromEntries(['冷门预警','让球单选','双平雷达'].map(name=>[name,{hit:0,total:0}]));
+  const manifests=Object.fromEntries(Object.entries(historyFiles).map(([name,file])=>[name,optional(path.join(archive,file))]));
+  const accumulate=(target,name,hit)=>{if(typeof hit==='boolean'){target[name].total++;target[name].hit+=Number(hit)}};
   const seen = new Set();
   const backup = {eligible:0, predicted:0, score_top4:{hit:0,total:0}, margin:{hit:0,total:0}};
+  const includedFormal=new Set();
   function record(name,hit) {
     if (typeof hit !== 'boolean') return;
     totals[name].total++;
     totals[name].hit+=Number(hit);
+    includedFormal.add(name);
   }
 
   const today = new Date(asOf+'T00:00:00Z');
@@ -100,6 +160,7 @@ function build(asOf) {
       if (seen.has(key)) throw Error('Duplicate verified fixture '+key);
       seen.add(key);
 
+      includedFormal.clear();
       const verifiedFrozen=corrected[key];
       const frozen=verifiedFrozen?.source_id===String(m.source_id) ? verifiedFrozen : null;
       for(const [name,count] of Object.entries(ranks)) record(name,rankedHit(m,name,count,ft,frozen?.ranks?.[name]));
@@ -160,6 +221,34 @@ function build(asOf) {
       }
 
       const pre=withoutResult(m,manual);
+      const warning=pre.prediction.modules?.['冷门预警'];
+      const direction=rules.isFormalColdWarning(warning)?warning.direction:
+        pre.manual_cold_warning?.status==='MANUAL_REVIEW_WARNING'?pre.manual_cold_warning.direction:null;
+      const excluded={'主队不胜':'胜','主队不败':'负','分胜负':'平'}[direction];
+      if(excluded)accumulate(additional,'冷门预警',outcome(ft[0]-ft[1])!==excluded);
+
+      const evaluatedAt=time(m.settlement.verified_at)+1;
+      const handicapRow=rules.fiveChannelHandicapPick(m,day,evaluatedAt);
+      if(handicapRow&&(day<'2026-12-21'?!handicapRow.official:handicapRow.official))
+        accumulate(handicapRow.official?additional:history,'让球单选',handicapRow.hit);
+      const drawRow=rules.doubleDrawRadarPick(m,day,evaluatedAt);
+      if(drawRow&&(day<'2026-12-21'?!drawRow.official:drawRow.official))
+        accumulate(drawRow.official?additional:history,'双平雷达',drawRow.hit);
+
+      for(const [name,manifest] of Object.entries(manifests)){
+        if(includedFormal.has(name)||manifest?.version!==1||!Array.isArray(manifest.matches))continue;
+        if(name!=='6球／7+进球关注'&&(!manifest.before||day>=manifest.before))continue;
+        if(name==='6球／7+进球关注'&&seven?.version===2)continue;
+        const found=manifest.matches.filter(row=>historyMatches(row,m,day,name));
+        if(found.length===1)accumulate(history,name,historyHit(name,found[0],m,ft));
+      }
+      const olderSevenHistory=manifests['6球／7+进球关注']?.matches??[];
+      if(seven?.version===1&&typeof seven.probability==='number'&&seven.probability>=.09&&seven.probability<=1&&
+         time(seven.predicted_at)<=time(seven.locked_at)&&time(seven.locked_at)<ko&&
+         !olderSevenHistory.some(row=>historyMatches(row,m,day,'6球／7+进球关注')))
+        accumulate(history,'6球／7+进球关注',ft[0]+ft[1]>=6);
+
+
       const green=frozen && Object.hasOwn(frozen,'green') ? frozen.green : rules.visibleGreenPrediction(pre);
       record('绿色场次',rules.greenResult(m,green)?.hit);
       const ou=frozen && Object.hasOwn(frozen,'ou') ? frozen.ou : rules.ouPrediction(pre);
@@ -187,7 +276,12 @@ function build(asOf) {
       }
     }
   }
-  return {version:1, as_of:asOf, modules:totals, score_margin_backup:backup};
+  const dashboard_modules=Object.fromEntries(dashboardNames.map(name=>{
+    const base=totals[name]??additional[name],past=history[name];
+    return [name,{hit:base.hit+past.hit,total:base.total+past.total,
+      historical_hit:past.hit,historical_total:past.total,verified_hit:base.hit,verified_total:base.total}];
+  }));
+  return {version:1, as_of:asOf, modules:totals, score_margin_backup:backup,dashboard_modules};
 }
 
 if (require.main===module) {
@@ -201,5 +295,5 @@ if (require.main===module) {
   fs.renameSync(temp,destination);
 }
 
-module.exports={build,productionRules,withoutResult};
+module.exports={build,productionRules,withoutResult,historyMatches,historyHit};
 

@@ -185,25 +185,58 @@ test('反热门双选：不显示30日上线累计，其他精选模块仍保留
 test('导航分组完整，客户权限过滤与选中跳转不变',()=>{
   const source=script.slice(script.indexOf('    const modules=['),script.indexOf('    // Enable each customer-facing tab'));
   const nav=script.slice(script.indexOf('    function navigation(){'),script.indexOf("    $('margin-shortcut').onclick="));
+  const stats=script.slice(script.indexOf('    const navigationRateNodes='),script.indexOf('    const label=value'));
   const make=(tag,cls='',textContent='')=>({tag,cls,textContent,children:[],attrs:{},append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x},setAttribute(k,v){this.attrs[k]=v}});
   const nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,make('div'));return nodes.get(id)};
   let rendered=0;
-  const ctx=vm.createContext({active:'胜平负',$,el:make,canSeeMargin:()=>true,canSeeAntiFavorite:()=>true,canSeeVipIntel:()=>true,
+  const ctx=vm.createContext({active:'胜平负',$,el:make,vipMember:{email:'test@example.invalid'},
+    saleDateFormat:{format:()=> '2026-12-29'},rollingSummary:{as_of:'2026-12-29',dashboard_modules:{'胜平负':{hit:3,total:4,historical_hit:0,historical_total:0},'冷门预警':{hit:5,total:8,historical_hit:0,historical_total:0},'单队进球精选':{hit:0,total:0,historical_hit:0,historical_total:0}}},
+    canSeeMargin:()=>true,canSeeAntiFavorite:()=>true,canSeeVipIntel:()=>true,
     customerPickTabs:{'让球单选':true,'双平雷达':true,'大小球精选':true,'双方是否进球精选':true,'单队进球精选':true,'半场进球精选':true,'总进球双选精选':true,'半全场双选':true,'胜平负精选':false},
     canSeePickTab:k=>k!=='胜平负精选',resetVipIntel(){},render(){rendered++}});
-  vm.runInContext(source+nav,ctx);ctx.navigation();
+  vm.runInContext(source+stats+nav,ctx);ctx.navigation();
+  const label=n=>n.children[0]?.textContent||n.textContent;
   const visible=$('models').children;
   assert.deepEqual(visible.filter(n=>n.cls==='module-group-label').map(n=>n.textContent),['全池研判','竞彩精选','进球专项']);
   assert.equal(visible.filter(n=>n.tag==='button').length,21);
-  assert.equal(new Set(visible.filter(n=>n.tag==='button').map(n=>n.textContent)).size,21);
+  assert.equal(new Set(visible.filter(n=>n.tag==='button').map(label)).size,21);
   assert.equal(visible.filter(n=>n.cls.includes('model-wide')).length,7);
-  visible.find(n=>n.textContent==='单队进球精选').onclick();assert.equal(ctx.active,'单队进球精选');assert.equal(rendered,1);
-  visible.find(n=>n.textContent==='半场进球精选').onclick();assert.equal(ctx.active,'半场进球精选');assert.equal(rendered,2);
-  visible.find(n=>n.textContent==='总进球双选精选').onclick();assert.equal(ctx.active,'总进球双选精选');assert.equal(rendered,3);
-  visible.find(n=>n.textContent==='半全场双选').onclick();assert.equal(ctx.active,'半全场双选');assert.equal(rendered,4);
+  visible.find(n=>label(n)==='单队进球精选').onclick();assert.equal(ctx.active,'单队进球精选');assert.equal(rendered,1);
+  visible.find(n=>label(n)==='半场进球精选').onclick();assert.equal(ctx.active,'半场进球精选');assert.equal(rendered,2);
+  visible.find(n=>label(n)==='总进球双选精选').onclick();assert.equal(ctx.active,'总进球双选精选');assert.equal(rendered,3);
+  visible.find(n=>label(n)==='半全场双选').onclick();assert.equal(ctx.active,'半全场双选');assert.equal(rendered,4);
+  assert.match(visible.find(n=>n.cls==='module-stats-heading').textContent,/含历史评测/);
+  assert.deepEqual(visible.find(n=>label(n)==='胜平负').children.map(n=>n.textContent),['胜平负','75.0%','3/4']);
+  assert.deepEqual(visible.find(n=>label(n)==='冷门预警').children.map(n=>n.textContent),['冷门预警','62.5%','5/8']);
+  assert.equal(visible.find(n=>label(n)==='单队进球精选').children[1].textContent,'暂无战绩');
+  assert.equal(visible.find(n=>label(n)==='赛前深度情报').children.length,0);
+  ctx.rollingSummary.as_of='2026-12-28';ctx.renderNavigationRates();
+  assert.equal($('models').children.find(n=>label(n)==='胜平负').children[1].textContent,'待更新');
   ctx.canSeePickTab=()=>false;ctx.canSeeMargin=()=>false;ctx.canSeeAntiFavorite=()=>false;ctx.canSeeVipIntel=()=>false;
   ctx.navigation();assert.equal(ctx.active,'胜平负');
   const filtered=$('models').children;
-  assert(!filtered.some(n=>n.textContent==='分差研判'||n.textContent==='赛前深度情报'||n.textContent==='单队进球精选'||n.textContent==='半场进球精选'||n.textContent==='总进球双选精选'||n.textContent==='半全场双选'||n.textContent==='反热门双选'));
+  assert(!filtered.some(n=>['分差研判','赛前深度情报','单队进球精选','半场进球精选','总进球双选精选','半全场双选','反热门双选'].includes(label(n))));
   assert(!filtered.some(n=>n.textContent==='进球专项'));
+});
+
+test('首页30日统计：历史与正式分开、去重且原有正式统计不被覆盖',()=>{
+  const {build,historyMatches,historyHit}=require('./build-rolling-hit-rates.cjs');
+  const r=build('2026-12-28');
+  for(const [name,row] of Object.entries(r.dashboard_modules)){
+    assert.equal(row.total,row.historical_total+row.verified_total,name);
+    assert.equal(row.hit,row.historical_hit+row.verified_hit,name);
+    assert(row.hit>=0&&row.hit<=row.total,name);
+    if(r.modules[name])assert.equal(row.verified_total,r.modules[name].total,name);
+  }
+  assert(r.dashboard_modules['半场进球精选'].historical_total>0);
+  assert(r.dashboard_modules['半全场双选'].historical_total>0);
+  assert.equal(r.dashboard_modules['冷门预警'].historical_total,0);
+  assert.equal(r.dashboard_modules['赛前深度情报'],undefined);
+  const fixture={match_no:'001',source_id:'123',home:'H',away:'A',kickoff:'2026-12-01 20:00',settlement:{ft:'3:3',ht:'1:1'}};
+  const row={sale_day:'2026-12-01',...fixture,direction:'主队大1.5球'};
+  assert(historyMatches(row,fixture,'2026-12-01','单队进球精选'));
+  assert(!historyMatches({...row,source_id:'wrong'},fixture,'2026-12-01','单队进球精选'));
+  assert(!historyMatches({...row,home:'wrong'},fixture,'2026-12-01','单队进球精选'));
+  assert.equal(historyHit('单队进球精选',row,fixture,[3,3]),true);
+  assert.equal(historyHit('6球／7+进球关注',{probability:.1,ft:'3:3'},fixture,[3,3]),true);
 });
