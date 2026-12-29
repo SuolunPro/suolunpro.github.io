@@ -482,6 +482,7 @@
       vipMember=me;
       navigation();
       if(!scheduleVipExpiry(me.expires_at))return;
+      refreshRollingHitRate(true);
       document.getElementById('tricoreAdminPanel')?.remove();
       // 5.0 research panel paused; do not mount or poll it.
       // iOS Safari can retain the keyboard/input visual zoom after hiding the login form.
@@ -614,9 +615,16 @@
     let report=null,active='胜平负',selectedDay='';
     let latestDashboardDay='',rollingSummary=null,rollingRequest=null,rollingRequestedAt=0;
     const navigationRateNodes=new Map();
+    let navigationStatsHeading=null;
+    function validRollingAsOf(day){
+      if(typeof day!=='string'||!/^20\d{2}-\d{2}-\d{2}$/.test(day)||day>saleDateFormat.format(new Date()))return false;
+      const ms=Date.parse(day+'T00:00:00Z');
+      return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,10)===day;
+    }
     // Rates are verified outcome evaluations, never a probability for the next match.
     function renderNavigationRates(){
-      const data=rollingSummary?.as_of===saleDateFormat.format(new Date())?rollingSummary.dashboard_modules:null;
+      const data=validRollingAsOf(rollingSummary?.as_of)?rollingSummary.dashboard_modules:null;
+      if(navigationStatsHeading)navigationStatsHeading.textContent='近30日 · 已核验战绩（含历史评测）'+(data?' · 截至 '+rollingSummary.as_of:'');
       for(const [key,{button,value,count}] of navigationRateNodes){
         const row=data?.[key];
         const valid=Number.isSafeInteger(row?.total)&&row.total>=0&&Number.isSafeInteger(row.hit)&&row.hit>=0&&row.hit<=row.total;
@@ -786,7 +794,8 @@
     }
     function navigation(){
       const root=$('models');root.replaceChildren();navigationRateNodes.clear();
-      if(vipMember)root.append(el('div','module-stats-heading','近30日 · 已核验战绩（含历史评测）'));
+      navigationStatsHeading=vipMember?el('div','module-stats-heading','近30日 · 已核验战绩（含历史评测）'):null;
+      if(navigationStatsHeading)root.append(navigationStatsHeading);
       const marginAllowed=canSeeMargin();
       if(['反热门双选','6球／7+进球关注'].includes(active)&&!canSeeAntiFavorite())active='胜平负';
       if(active==='赛前深度情报'&&!canSeeVipIntel())active='胜平负';
@@ -3020,15 +3029,20 @@
       $('rolling-hit-detail').textContent=active==='6球／7+进球关注'?'近30日上线战绩 · '+counts:['大小球精选','双方是否进球精选','单队进球精选','半场进球精选','全场有球精选','总进球双选精选','半全场双选','比分排除精选'].includes(active)?'近30日上线评测 · '+counts:showHigh?'双选 '+counts+' · 高赔选项打出率 '+pct(row.high_hit):counts;
     }
     function refreshRollingHitRate(force=false){
-      if(!isLatestDashboardDay()||rollingRequest)return;
-      const now=Date.now();
-      if(!force&&now-rollingRequestedAt<(rollingSummary?300000:60000))return;
+      // The homepage rolling summary is global, independent of the selected fixture date.
+      if(!vipMember||rollingRequest)return;
+      const now=Date.now(),current=rollingSummary?.as_of===saleDateFormat.format(new Date());
+      if(!force&&now-rollingRequestedAt<(current?300000:60000))return;
       rollingRequestedAt=now;
       const controller=new AbortController();
       const timeout=setTimeout(()=>controller.abort(),4500);
       rollingRequest=fetch(DATA_BASE+'rolling-hit-rates.json',{cache:'no-cache',signal:controller.signal})
         .then(response=>{if(!response.ok)throw Error('Rolling statistics unavailable');return response.json()})
-        .then(data=>{if(data?.version===1&&data.modules)rollingSummary=data})
+        .then(data=>{
+          if(data?.version!==1||!validRollingAsOf(data.as_of)||!data.modules||typeof data.modules!=='object'||Array.isArray(data.modules)||!data.dashboard_modules||typeof data.dashboard_modules!=='object'||Array.isArray(data.dashboard_modules))return;
+          if(rollingSummary&&data.as_of<rollingSummary.as_of)return;
+          rollingSummary=data;
+        })
         .catch(()=>{})
         .finally(()=>{clearTimeout(timeout);rollingRequest=null;renderRollingHitRate();renderNavigationRates()});
     }
@@ -3545,12 +3559,15 @@
       renderRollingHitRate();load();
     };
     $('refresh').onclick=async()=>{
+      refreshRollingHitRate(true);
       await loadDays().catch(error=>console.warn('历史日期刷新失败',error));
       await load({force:true});
     };
     // Keep open tabs fresh without reloading the page or changing historical dates.
     setInterval(async()=>{
-      if(document.hidden||!vipCode||$('v4-app').hidden||refreshInFlight)return;
+      if(document.hidden||!vipCode||$('v4-app').hidden)return;
+      refreshRollingHitRate();
+      if(refreshInFlight)return;
       try{
         if(Date.now()-lastAutoDayCheck>300000){
           lastAutoDayCheck=Date.now();

@@ -218,12 +218,38 @@ test('导航分组完整，客户权限过滤与选中跳转不变',()=>{
   assert.equal(visible.find(n=>label(n)==='单队进球精选').children[1].textContent,'暂无战绩');
   assert.equal(visible.find(n=>label(n)==='赛前深度情报').children.length,0);
   ctx.rollingSummary.as_of='2026-12-28';ctx.renderNavigationRates();
+  assert.equal($('models').children.find(n=>label(n)==='胜平负').children[1].textContent,'75.0%');
+  assert.match($('models').children.find(n=>n.cls==='module-stats-heading').textContent,/截至 2026-12-28/);
+  ctx.rollingSummary.as_of='2026-12-30';ctx.renderNavigationRates();
   assert.equal($('models').children.find(n=>label(n)==='胜平负').children[1].textContent,'待更新');
+  ctx.rollingSummary.as_of='2026-12-29';ctx.renderNavigationRates();
   ctx.canSeePickTab=()=>false;ctx.canSeeMargin=()=>false;ctx.canSeeAntiFavorite=()=>false;ctx.canSeeVipIntel=()=>false;
   ctx.navigation();assert.equal(ctx.active,'胜平负');
   const filtered=$('models').children;
   assert(!filtered.some(n=>['分差研判','赛前深度情报','单队进球精选','半场进球精选','全场有球精选','总进球双选精选','半全场双选','反热门双选','比分排除精选'].includes(label(n))));
   assert(!filtered.some(n=>n.textContent==='进球和比分精选'));
+});
+
+test('首页战绩跨日独立更新：历史选日、旧快照、后续更新、乱序及失败',async()=>{
+  const stats=script.slice(script.indexOf('    const navigationRateNodes='),script.indexOf('    const label=value'));
+  const refresh=script.slice(script.indexOf('    function refreshRollingHitRate('),script.indexOf('    // Use the selected report'));
+  let reply,requests=0,fail=false;
+  const payload=(as_of,hit)=>({version:1,as_of,modules:{},dashboard_modules:{'胜平负':{hit,total:4,historical_hit:0,historical_total:0}}});
+  const ctx=vm.createContext({vipMember:{},rollingSummary:null,rollingRequest:null,rollingRequestedAt:0,
+    saleDateFormat:{format:()=> '2026-12-30'},isLatestDashboardDay:()=>false,renderRollingHitRate(){},
+    fetch:()=>{requests++;return fail?Promise.reject(Error('offline')):Promise.resolve({ok:true,json:()=>Promise.resolve(reply)})},
+    DATA_BASE:'./',AbortController,setTimeout:()=>1,clearTimeout(){}});
+  vm.runInContext(stats+refresh,ctx);
+  reply=payload('2026-12-29',3);ctx.refreshRollingHitRate(true);await ctx.rollingRequest;
+  assert.equal(ctx.rollingSummary.as_of,'2026-12-29');assert.equal(requests,1);
+  reply=payload('2026-12-30',2);ctx.refreshRollingHitRate(true);await ctx.rollingRequest;
+  assert.equal(ctx.rollingSummary.as_of,'2026-12-30');assert.equal(ctx.rollingSummary.dashboard_modules['胜平负'].hit,2);
+  reply=payload('2026-12-29',4);ctx.refreshRollingHitRate(true);await ctx.rollingRequest;
+  assert.equal(ctx.rollingSummary.as_of,'2026-12-30');assert.equal(ctx.rollingSummary.dashboard_modules['胜平负'].hit,2);
+  reply=payload('2026-12-31',4);ctx.refreshRollingHitRate(true);await ctx.rollingRequest;
+  assert.equal(ctx.rollingSummary.as_of,'2026-12-30');
+  fail=true;ctx.refreshRollingHitRate(true);await ctx.rollingRequest;assert.equal(ctx.rollingSummary.as_of,'2026-12-30');
+  ctx.vipMember=null;ctx.refreshRollingHitRate(true);assert.equal(requests,5);
 });
 
 test('首页30日统计：历史与正式分开、去重且原有正式统计不被覆盖',()=>{
