@@ -18,6 +18,9 @@ on:
       - 'scripts/team-goal-selection.test.cjs'
       - 'scripts/half-goal-selection.test.cjs'
       - 'scripts/total-goal-double.test.cjs'
+      - 'scripts/score-exclusion.test.cjs'
+      - 'scripts/test_score_exclusion_preservation.py'
+      - 'data/engine4/score-exclusion-history-v1.json'
       - 'scripts/half-full-double.test.cjs'
       - 'scripts/test_half_full_double_preservation.py'
       - 'data/engine4/half-full-double-history-v1.json'
@@ -98,6 +101,8 @@ jobs:
           python -m unittest discover -s scripts -p 'test_half_goal_preservation.py'
           node --test scripts/total-goal-double.test.cjs
           python -m unittest discover -s scripts -p 'test_total_goal_double_preservation.py'
+          node --test scripts/score-exclusion.test.cjs
+          python -m unittest discover -s scripts -p 'test_score_exclusion_preservation.py'
           node --test scripts/half-full-double.test.cjs
           python -m unittest discover -s scripts -p 'test_half_full_double_preservation.py'
       - name: Verify private intelligence session and rendering

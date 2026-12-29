@@ -1319,6 +1319,13 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     if half_full_double is not None:
         half_full_double.lock_picks(docs, previous, set(expected), datetime.now(BJT), locked)
 
+    try:
+        from engine4 import score_exclusion_selection
+    except ImportError:
+        score_exclusion_selection = None
+    if score_exclusion_selection is not None:
+        score_exclusion_selection.lock_picks(docs, previous, set(expected), datetime.now(BJT), locked)
+
 
     selection_model_reference.apply(docs, previous, archives)
 
