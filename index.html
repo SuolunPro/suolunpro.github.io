@@ -2842,9 +2842,7 @@
       $('pending').textContent=visibleRows.length-done.length;
       if(!historical&&visibleRows.length!==rows.length){
         $('hit-rate-label').textContent='当前列表命中率';
-        const publishedDone=rows.filter(r=>r.hit!==null),publishedHits=publishedDone.filter(r=>r.hit).length;
-        const original=publishedDone.length?publishedHits+'/'+publishedDone.length+'（'+(100*publishedHits/publishedDone.length).toFixed(1)+'%）':'暂无已核验场次';
-        $('fixture-explanation').textContent+=' 原始正式发布评测：'+original+'。';
+        $('fixture-explanation').textContent='仅展示当前有效场次。当前列表评测包含赛后审核调整，不代表全部原始赛前发布战绩；近30日原始发布统计不受影响。半场和全场90分钟含补时胜平负组合，命中赛前锁定的两项之一即评测成功。结果仅供参考，不保证命中。';
       }
       $('pool-count').textContent=(historical?'历史评测 ':visibleRows.length===rows.length?'当天入选 ':'当天有效 ')+visibleRows.length+' 场';
       renderRollingHitRate();refreshRollingHitRate();
