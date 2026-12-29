@@ -2834,12 +2834,18 @@
         if(report!==source||active!=='半全场双选'||!canSeePickTab(active))return;
       }
       const rows=matchesByNumber(source.matches).map(m=>historical?historicalHalfFullDouble(m,day,halfFullDoubleHistory):lockedHalfFullDouble(m,day)).filter(Boolean);
-      const done=rows.filter(r=>r.hit!==null),hits=done.filter(r=>r.hit).length;
+      // Daily visible-list evaluation is distinct from immutable original publication evaluation.
+      const visibleRows=rows.filter(r=>!r.withdrawn);
+      const done=visibleRows.filter(r=>r.hit!==null),hits=done.filter(r=>r.hit).length;
       $('hit-rate').textContent=done.length?(100*hits/done.length).toFixed(1)+'%':'—';
       $('hit-count').textContent=done.length?hits+'/'+done.length:'—';
-      $('pending').textContent=rows.length-done.length;
-      // Withdrawn rows stay in the immutable published evaluation, never in the customer-visible list.
-      const visibleRows=rows.filter(r=>!r.withdrawn);
+      $('pending').textContent=visibleRows.length-done.length;
+      if(!historical&&visibleRows.length!==rows.length){
+        $('hit-rate-label').textContent='当前列表命中率';
+        const publishedDone=rows.filter(r=>r.hit!==null),publishedHits=publishedDone.filter(r=>r.hit).length;
+        const original=publishedDone.length?publishedHits+'/'+publishedDone.length+'（'+(100*publishedHits/publishedDone.length).toFixed(1)+'%）':'暂无已核验场次';
+        $('fixture-explanation').textContent+=' 原始正式发布评测：'+original+'。';
+      }
       $('pool-count').textContent=(historical?'历史评测 ':visibleRows.length===rows.length?'当天入选 ':'当天有效 ')+visibleRows.length+' 场';
       renderRollingHitRate();refreshRollingHitRate();
       const cards=document.createDocumentFragment();
