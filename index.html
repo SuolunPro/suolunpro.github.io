@@ -1134,28 +1134,30 @@
          !(sevenGoalDate(s.verified_at)>ko))return null;
       return {ft:s.ft,diff:Number(ft[1])-Number(ft[2])};
     }
-    function coldWatchEvaluation(match,day){
-      const score=verifiedColdWatchScore(match);
+    function coldWatchDirection(match,day){
       const warning=match.prediction?.modules?.['冷门预警'];
       const direction=warning?.watch_direction;
-      if(!score||warning?.status!=='WATCH'||isPublishedColdWarning(match)||
+      if(warning?.status!=='WATCH'||isPublishedColdWarning(match)||
          !['主队不胜','主队不败','分胜负'].includes(direction)||
          !/^20\d{2}-\d{2}-\d{2}$/.test(day||'')||match.sale_day&&match.sale_day!==day)return null;
       const dow=new Date(day+'T00:00:00Z').getUTCDay(),close=Date.parse(day+'T'+([0,6].includes(dow)?'23':'22')+':00:00+08:00');
       const end=Math.min(sevenGoalDate(match.kickoff),close,...['sale_end','sale_end_at','stop_sale_at'].filter(k=>match[k]).map(k=>sevenGoalDate(match[k])));
       const pred=sevenGoalDate(match.predicted_at),observed=sevenGoalDate(warning.evaluated_at);
       if(!(observed<=pred&&pred<end))return null;
+      return direction;
+    }
+    function coldWatchEvaluation(match,day){
+      const direction=coldWatchDirection(match,day),score=verifiedColdWatchScore(match);
+      if(!direction||!score)return null;
       return {direction,success:direction==='主队不胜'?score.diff<=0:direction==='主队不败'?score.diff>=0:score.diff!==0};
     }
     function appendColdWatchCards(cards,matches){
       for(const match of matchesByNumber(matches)){
         const card=el('article','card cold-watch-card');
         fixture(card,match,false,true);
-        const result=coldWatchEvaluation(match,report.sale_day);
-        if(result){
-          card.append(el('div','v4-note','赛前观察方向：'+result.direction));
-          card.append(el('div','v4-verdict '+(result.success?'hit':'miss'),result.success?'观察成功':'观察失败'));
-        }
+        const direction=coldWatchDirection(match,report.sale_day),result=coldWatchEvaluation(match,report.sale_day);
+        if(direction)card.append(el('div','v4-note','赛前观察方向：'+direction));
+        if(result)card.append(el('div','v4-verdict '+(result.success?'hit':'miss'),result.success?'观察成功':'观察失败'));
         cards.append(card);
       }
     }
@@ -3144,7 +3146,7 @@
         :active==='高赔挑战'?'高赔挑战：由模型和市场共同筛选非绿色场次，提供含高赔选项的双选，仅供参考，不保证命中。'
         :active==='分差研判'?"先看卡片标的是主队还是客队。所选球队赢球、打平或只输 1 球，均算命中。所选球队输 2 球或以上，算未命中。\n例如选「客队最多输 1 球」，比分 0:2 是客队赢球，算命中。比分 2:0 是客队输 2 球，算未命中。\n主客两边都入选时，两边都命中才算这场命中。"
         :handicapHints&&![...handicapHints.values()].some(Boolean)?'所选日期暂无符合条件的让球分差提示。可点右上「分差研判」查看分差场次。'
-        :active==='冷门预警'?'正式预警：已达到模型综合风险识别条件，提供明确风险方向，并纳入正式评测。\n冷门观察：赛前发现市场异常或潜在风险信号，但尚未达到正式预警标准，仅作为赛事风险提示，赛前不提供方向。赛后独立核验观察结果，不计入正式预警命中率。'
+        :active==='冷门预警'?'正式预警：已达到模型综合风险识别条件，提供明确风险方向，并纳入正式评测。\n冷门观察：赛前发现市场异常或潜在风险信号，但尚未达到正式预警标准，观察方向仅作风险提示。赛前动态更新，赛后按停售前最后有效记录独立核验，不计入正式预警命中率。'
         :'研判赛前动态更新，赛果核验后自动更新命中率。';
       const marginPicks=active==='分差研判'?new Map(report.matches.map(m=>[m,marginPrediction(m)])):null;
       const previewMatches=report.previewMatches||[];

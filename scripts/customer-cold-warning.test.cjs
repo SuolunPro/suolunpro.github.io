@@ -62,12 +62,12 @@ const watch = match('006', {
   status: 'WATCH', triggered: false, watch_direction: '主队不胜', missing: ['普通胜平负SP'],
 });
 
-test('WATCH-only days show amber observation cards without directions or formal stats', () => {
+test('WATCH without verified prematch timestamps does not invent directions or formal stats', () => {
   const page = dashboard();
   page.render([watch]);
   assert.equal(page.text('section-title'), '正式预警 0 场 · 冷门观察 1 场');
   assert.match(page.text('fixture-explanation'), /正式预警：已达到模型综合风险识别条件/);
-  assert.match(page.text('fixture-explanation'), /尚未达到正式预警标准.*赛前不提供方向。赛后独立核验观察结果，不计入正式预警命中率/);
+  assert.match(page.text('fixture-explanation'), /尚未达到正式预警标准.*观察方向仅作风险提示。赛前动态更新，赛后按停售前最后有效记录独立核验，不计入正式预警命中率/);
   assert.equal(page.cards()[0].textContent, '暂无正式预警');
   assert.equal(page.cards().length, 2);
   const card = page.cards()[1];
@@ -95,7 +95,8 @@ test('verified WATCH scores show separate success/failure, never count toward fo
   const cards=page.cards().slice(1);
   assert.match(visibleText(cards[0]),/3:2.*赛前观察方向：主队不胜.*观察失败/);
   assert.match(visibleText(cards[1]),/0:0.*赛前观察方向：主队不败.*观察成功/);
-  assert.doesNotMatch(visibleText(cards[2]),/0:1|观察成功|观察失败|赛前观察方向/);
+  assert.match(visibleText(cards[2]),/赛前观察方向：主队不败/);
+  assert.doesNotMatch(visibleText(cards[2]),/0:1|观察成功|观察失败/);
   assert.match(visibleText(cards[3]),/1:0/);
   assert.doesNotMatch(visibleText(cards[3]),/观察成功|观察失败|赛前观察方向/);
   assert.equal(page.text('hit-count'),'0/0');assert.equal(page.text('pending'),0);
