@@ -2719,9 +2719,7 @@
       const source=report,day=source.sale_day,historical=day<'2026-12-29';
       $('section-title').textContent='比分排除精选';
       $('sale-day').textContent='赛事日期 '+day;
-      $('fixture-explanation').textContent=historical
-        ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
-        :'仅展示赛前正式锁定场次。全场90分钟含补时赛果不是锁定排除比分即评测成功。模型概率为赛前估算，不等于实际命中率，仅供赛事分析参考，不保证命中或收益。';
+      $('fixture-explanation').textContent='模型依据赛前数据，从1:1、2:2、3:3三个比分中动态筛选，按既定优先顺序每场最多排除一个，未达精选条件不展示。全场90分钟（含补时）赛果与排除比分不同即评测成功。模型概率仅为估算，不保证命中或收益。'+(historical?' 当前为上线前历史评测，非当时正式发布，不计入上线后正式战绩。':'');
 
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!scoreExclusionHistory){
