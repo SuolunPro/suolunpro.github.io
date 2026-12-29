@@ -82,6 +82,7 @@ const historyFiles={
   '全场有球精选':'full-goal-selection-history-v2.json',
   '总进球双选精选':'total-goal-double-history-v1.json',
   '半全场双选':'half-full-double-history-v1.json',
+  '比分排除精选':'score-exclusion-history-v1.json',
   '6球／7+进球关注':'seven-goal-radar-history-v1.json'
 };
 function historyMatches(row,m,day,name){
@@ -108,6 +109,7 @@ function historyHit(name,row,m,ft){
     case '半场进球精选':return row.direction==='上半场大0.5球'&&htValid?ht[0]+ht[1]>=1:null;
     case '全场有球精选':return row.direction==='全场大0.5球'?t>=1:null;
     case '总进球双选精选':return ['1、2球','2、3球','3、4球'].includes(row.direction)?[Number(row.direction[0]),Number(row.direction[2])].includes(t):null;
+    case '比分排除精选':return ['排除1:1','排除2:2','排除3:3'].includes(row.direction)&&row.predicted_at===m.predicted_at&&time(row.predicted_at)<Math.min(time(m.kickoff),Date.parse(row.sale_day+'T'+([0,6].includes(new Date(row.sale_day+'T00:00:00Z').getUTCDay())?'23':'22')+':00:00+08:00'),...['sale_end','sale_end_at','stop_sale_at'].filter(k=>m[k]).map(k=>time(m[k])))?row.direction.slice(2)!==h+':'+a:null;
     case '半全场双选':return ['胜胜＋平胜','负负＋平负'].includes(row.direction)&&htValid?row.direction.split('＋').includes(outcome(ht[0]-ht[1])+outcome(h-a)):null;
     case '6球／7+进球关注':return Number.isFinite(row.probability)&&row.probability>=.09&&row.probability<=1&&row.ft===m.settlement.ft?t>=6:null;
   }
@@ -119,7 +121,7 @@ function build(asOf) {
   const latest = read(path.join(archive,'latest.json'));
   const corrected = optional(path.join(archive,'rolling-hit-rates-frozen.json')) ?? {};
   const totals = Object.fromEntries(
-    [...Object.keys(ranks),'分差研判','大小球研判','绿色场次','高赔挑战','反热门双选','6球／7+进球关注','大小球精选','双方是否进球精选','单队进球精选','半场进球精选','全场有球精选','总进球双选精选','半全场双选'].map(name=>[name,{hit:0,total:0}])
+    [...Object.keys(ranks),'分差研判','大小球研判','绿色场次','高赔挑战','反热门双选','6球／7+进球关注','大小球精选','双方是否进球精选','单队进球精选','半场进球精选','全场有球精选','总进球双选精选','半全场双选','比分排除精选'].map(name=>[name,{hit:0,total:0}])
   );
   totals['高赔挑战'].high_hit=0;
   const dashboardNames=[...Object.keys(totals),'冷门预警','让球单选','双平雷达'];
@@ -217,6 +219,13 @@ function build(asOf) {
          &&tdLock>=Date.parse('2026-12-28T16:28:42Z')&&tdPred>=Date.parse('2026-12-28T16:28:42Z')&&tdPred<=tdLock&&tdLock<bEnd
          &&new Date(tdLock+8*3600000).toISOString().slice(0,10)===day){
         record('总进球双选精选',[Number(totalDouble.direction[0]),Number(totalDouble.direction[2])].includes(ft[0]+ft[1]));
+      }
+
+      const se=m.score_exclusion_selection,seLock=time(se?.locked_at),sePred=time(se?.predicted_at);
+      if(day>='2026-12-29'&&se?.version===1&&['排除1:1','排除2:2','排除3:3'].includes(se.direction)
+         &&seLock>=Date.parse('2026-12-29T12:30:37Z')&&sePred>=Date.parse('2026-12-29T12:30:37Z')&&sePred<=seLock&&seLock<bEnd
+         &&new Date(seLock+8*3600000).toISOString().slice(0,10)===day){
+        record('比分排除精选',se.direction.slice(2)!==ft[0]+':'+ft[1]);
       }
 
       const halfFullDouble=m.half_full_double,hfLock=time(halfFullDouble?.locked_at),hfPred=time(halfFullDouble?.predicted_at),hfHT=parseScore(m.settlement.ht);

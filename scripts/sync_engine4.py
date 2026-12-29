@@ -358,6 +358,34 @@ def retain_total_goal_double_locks(doc, existing):
             continue
         row["total_goal_double"] = copy.deepcopy({f:p[f] for f in ("version","direction","predicted_at","locked_at")})
 
+def retain_score_exclusion_locks(doc, existing):
+    """Preserve exact same-day and fixture lock; never synthesize one."""
+    if not isinstance(existing, dict) or doc.get("sale_day") != existing.get("sale_day"):
+        return
+    import copy
+    day = doc.get("sale_day")
+    previous = {(key(m), str(m.get("match_no"))): m.get("score_exclusion_selection")
+                for m in existing.get("matches", [])}
+    tz = timezone(timedelta(hours=8))
+    def local(value):
+        dt = datetime.fromisoformat(str(value))
+        return dt if dt.tzinfo else dt.replace(tzinfo=tz)
+    for row in doc.get("matches", []):
+        p = previous.get((key(row), str(row.get("match_no"))))
+        if not isinstance(p, dict) or p.get("version") != 1 or p.get("direction") not in ("排除1:1","排除2:2","排除3:3"):
+            continue
+        try:
+            now, pred = local(p["locked_at"]), local(p["predicted_at"])
+            date = local(day)
+            ends = [date.replace(hour=22 if date.weekday()<5 else 23, minute=0, second=0, microsecond=0),
+                    local(row["kickoff"])-timedelta(minutes=10)]
+            ends += [local(row[f]) for f in ("sale_end","sale_end_at","stop_sale_at") if row.get(f)]
+            if not (local("2026-12-29T20:30:37+08:00") <= now < min(ends) and local("2026-12-29T20:30:37+08:00") <= pred <= now and now.astimezone(tz).date().isoformat()==day):
+                continue
+        except (ValueError, TypeError, KeyError):
+            continue
+        row["score_exclusion_selection"] = copy.deepcopy({f:p[f] for f in ("version","direction","predicted_at","locked_at")})
+
 def retain_half_full_double_locks(doc, existing):
     """Preserve exact same-day and fixture lock; never synthesize one."""
     if not isinstance(existing, dict) or doc.get("sale_day") != existing.get("sale_day"):
@@ -396,6 +424,7 @@ def public_snapshot(doc, existing, instant):
     retain_half_goal_locks(doc, existing)
     retain_full_goal_locks(doc, existing)
     retain_total_goal_double_locks(doc, existing)
+    retain_score_exclusion_locks(doc, existing)
     retain_half_full_double_locks(doc, existing)
     selection_model_reference.preserve(doc, existing)
     previous = {key(m): m for m in (existing or {}).get("matches", [])}
@@ -550,6 +579,7 @@ def main(src, dst):
         retain_half_goal_locks(latest, dated)
         retain_full_goal_locks(latest, dated)
         retain_total_goal_double_locks(latest, dated)
+        retain_score_exclusion_locks(latest, dated)
         retain_half_full_double_locks(latest, dated)
         selection_model_reference.preserve(latest, dated)
         if json.dumps(latest, ensure_ascii=False, sort_keys=True) != before:
