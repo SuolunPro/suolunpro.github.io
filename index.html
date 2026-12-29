@@ -1157,7 +1157,7 @@
         fixture(card,match,false,true);
         const direction=coldWatchDirection(match,report.sale_day),result=coldWatchEvaluation(match,report.sale_day);
         if(direction)card.append(el('div','v4-note','赛前观察方向：'+direction));
-        if(result)card.append(el('div','v4-verdict '+(result.success?'hit':'miss'),result.success?'观察成功':'观察失败'));
+        if(result)card.append(el('div','v4-verdict '+(result.success?'hit':'miss'),result.success?'观察有效':'观察无效'));
         cards.append(card);
       }
     }
