@@ -6,6 +6,11 @@ const {chooseAutomaticSale,hasUnfinishedSale}=vm.runInNewContext(cross+date+';({
 const get=day=>JSON.parse(fs.readFileSync('data/engine4/sales/'+day+'.json','utf8'));
 const old=get('2026-12-28'),latest=get('2026-12-29');
 const midnight=Date.parse('2026-12-29T00:58:00+08:00');
+// The sales archive is updated after settlement. Re-create its as-of state at
+// the test's fixed midnight cut rather than using results verified later.
+for(const match of old.matches){
+ if(Date.parse(match.settlement?.verified_at)>midnight){delete match.settlement;delete match.result_verification;}
+}
 test('actual Dec 28 and 29 archives: before late games finish, retain Dec 28',async()=>{
   assert(hasUnfinishedSale(old,midnight));
   const result=await chooseAutomaticSale(latest,'2026-12-29',midnight,async day=>day===old.sale_day?old:null);
