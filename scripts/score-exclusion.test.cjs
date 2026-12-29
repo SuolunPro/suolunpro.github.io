@@ -7,7 +7,8 @@ function harness(report,manifest={version:1,kind:"HISTORICAL_EVALUATION",before:
  const nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,n('div',''));return nodes.get(id)};
  const c=vm.createContext({report,$,el:n,matchesByNumber:x=>x,DATA_BASE:"",getJson:async()=>manifest,active:"比分排除精选",canSeePickTab:()=>true,renderRollingHitRate(){},refreshRollingHitRate(){},
  document:{createDocumentFragment:()=>n('fragment','')},fixture:(card,m)=>card.append(n('header','',m.home+' vs '+m.away))});
- vm.runInContext(app+date,c);return {c,$,text:node=>[node.textContent,...node.children.map(flatten)].join(' ')};
+ const ref=script.slice(script.indexOf("    // BEGIN SELECTION MODEL REFERENCES"),script.indexOf("    // END SELECTION MODEL REFERENCES"));
+ vm.runInContext(app+date+ref,c);return {c,$,text:node=>[node.textContent,...node.children.map(flatten)].join(' ')};
  function flatten(n){return [n.textContent,...n.children.map(flatten)].join(' ')}
 }
 function row(no,ft,dir='排除2:2'){
@@ -40,9 +41,20 @@ test('historical evaluation matches all 276 fixtures, 274 successful, excluded f
    hits+=count[0];total+=count[1];
    assert.equal(a.$('hit-rate-label').textContent,'当日历史命中率');
    assert(a.text(a.$('matches')).includes('历史评测'));
+   const expected=manifest.matches.filter(p=>p.sale_day===day);
+   assert.equal((a.text(a.$('matches')).match(/历史模型估算排除概率 /g)||[]).length,expected.length);
  }
  assert.equal(total,276);assert.equal(hits,274);
  assert.equal(new Set(manifest.matches.map(x=>x.sale_day+':'+x.match_no)).size,276);
  const a=harness({sale_day:'2026-12-29',matches:[]},manifest);await a.c.renderScoreExclusionSelection();
  assert.equal(a.$('hit-count').textContent,'—');assert.equal(a.$('hit-rate-label').textContent,'当日正式命中率');
+});
+
+test('exclusion displays exact snapshot odds-like estimate with two decimals; invalid ref hidden',()=>{
+ const m=row('001',null,'排除3:3'),lock=m.score_exclusion_selection;
+ m.selection_model_reference={score_exclusion_selection:{...lock,probability:.992804}};
+ const a=harness({sale_day:'2026-12-29',matches:[m]});a.c.renderScoreExclusionSelection();
+ assert(a.text(a.$('matches')).includes('模型估算排除概率 99.28%'));
+ m.selection_model_reference.score_exclusion_selection.predicted_at='wrong';
+ a.c.renderScoreExclusionSelection();assert(!a.text(a.$('matches')).includes('模型估算排除概率'));
 });
