@@ -644,7 +644,7 @@
         value.textContent=valid?(row.total?(100*row.hit/row.total).toFixed(1)+'%':'暂无战绩'):'待更新';
         value.className='model-rate'+(valid&&row.total?'':' model-rate-none');
         count.textContent=valid&&row.total?row.hit+'/'+row.total:'';
-        button.title=valid&&row.total?'近30日已核验 '+row.hit+'/'+row.total+'；含历史评测 '+row.historical_hit+'/'+row.historical_total:'';
+        button.title=valid&&row.total?'近30日评测合计 '+row.hit+'/'+row.total+'（含历史回测，非仅上线后战绩）':'';
         if(navigationStatsBreakdown&&valid){
           const item=el('div','module-stats-breakdown-row');
           item.append(el('strong','',name||key),el('span','','历史 '+rollingBreakdownText(row.historical_hit,row.historical_total)),el('span','','正式 '+rollingBreakdownText(row.verified_hit,row.verified_total)));
@@ -820,12 +820,15 @@
       }finally{if(vipIntelRequest===ctrl)vipIntelRequest=null}
     }
     function navigation(){
-      const keepDetails=!!vipMember&&!!navigationStatsDetails?.open;
+      const showDetails=!!vipMember&&canSeePrivateReadModules();
+      const keepDetails=showDetails&&!!navigationStatsDetails?.open;
       const root=$('models');root.replaceChildren();navigationRateNodes.clear();
       navigationStatsHeading=vipMember?el('div','module-stats-heading','近30日 · 已核验战绩（含历史评测）'):null;
       navigationStatsDetails=null;navigationStatsBreakdown=null;
       if(navigationStatsHeading){
         root.append(navigationStatsHeading);
+      }
+      if(showDetails){
         navigationStatsDetails=el('details','module-stats-details');
         navigationStatsDetails.open=keepDetails;
         navigationStatsBreakdown=el('div','module-stats-breakdown');
