@@ -192,14 +192,14 @@ test('导航分组完整，客户权限过滤与选中跳转不变',()=>{
   const ctx=vm.createContext({active:'胜平负',$,el:make,vipMember:{email:'test@example.invalid'},
     saleDateFormat:{format:()=> '2026-12-29'},rollingSummary:{as_of:'2026-12-29',dashboard_modules:{'胜平负':{hit:3,total:4,historical_hit:0,historical_total:0},'冷门预警':{hit:5,total:8,historical_hit:0,historical_total:0},'单队进球精选':{hit:0,total:0,historical_hit:0,historical_total:0}}},
     canSeeMargin:()=>true,canSeeAntiFavorite:()=>true,canSeeVipIntel:()=>true,
-    customerPickTabs:{'让球单选':true,'双平雷达':true,'大小球精选':true,'双方是否进球精选':true,'单队进球精选':true,'半场进球精选':true,'总进球双选精选':true,'半全场双选':true,'胜平负精选':false},
+    customerPickTabs:{'让球单选':true,'双平雷达':true,'大小球精选':true,'双方是否进球精选':true,'单队进球精选':true,'半场进球精选':true,'全场有球精选':true,'总进球双选精选':true,'半全场双选':true,'胜平负精选':false},
     canSeePickTab:k=>k!=='胜平负精选',resetVipIntel(){},render(){rendered++}});
   vm.runInContext(source+stats+nav,ctx);ctx.navigation();
   const label=n=>n.children[0]?.textContent||n.textContent;
   const visible=$('models').children;
   assert.deepEqual(visible.filter(n=>n.cls==='module-group-label').map(n=>n.textContent),['全池研判','竞彩精选','进球专项']);
-  assert.equal(visible.filter(n=>n.tag==='button').length,21);
-  assert.equal(new Set(visible.filter(n=>n.tag==='button').map(label)).size,21);
+  assert.equal(visible.filter(n=>n.tag==='button').length,22);
+  assert.equal(new Set(visible.filter(n=>n.tag==='button').map(label)).size,22);
   assert.equal(visible.filter(n=>n.cls.includes('model-wide')).length,7);
   visible.find(n=>label(n)==='单队进球精选').onclick();assert.equal(ctx.active,'单队进球精选');assert.equal(rendered,1);
   visible.find(n=>label(n)==='半场进球精选').onclick();assert.equal(ctx.active,'半场进球精选');assert.equal(rendered,2);
@@ -215,7 +215,7 @@ test('导航分组完整，客户权限过滤与选中跳转不变',()=>{
   ctx.canSeePickTab=()=>false;ctx.canSeeMargin=()=>false;ctx.canSeeAntiFavorite=()=>false;ctx.canSeeVipIntel=()=>false;
   ctx.navigation();assert.equal(ctx.active,'胜平负');
   const filtered=$('models').children;
-  assert(!filtered.some(n=>['分差研判','赛前深度情报','单队进球精选','半场进球精选','总进球双选精选','半全场双选','反热门双选'].includes(label(n))));
+  assert(!filtered.some(n=>['分差研判','赛前深度情报','单队进球精选','半场进球精选','全场有球精选','总进球双选精选','半全场双选','反热门双选'].includes(label(n))));
   assert(!filtered.some(n=>n.textContent==='进球专项'));
 });
 

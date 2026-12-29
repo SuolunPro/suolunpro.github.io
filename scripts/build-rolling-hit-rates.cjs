@@ -79,6 +79,7 @@ const historyFiles={
   '双方是否进球精选':'btts-selection-history-v1.json',
   '单队进球精选':'team-goal-selection-history-v1.json',
   '半场进球精选':'half-goal-selection-history-v1.json',
+  '全场有球精选':'full-goal-selection-history-v1.json',
   '总进球双选精选':'total-goal-double-history-v1.json',
   '半全场双选':'half-full-double-history-v1.json',
   '6球／7+进球关注':'seven-goal-radar-history-v1.json'
@@ -105,6 +106,7 @@ function historyHit(name,row,m,ft){
     case '双方是否进球精选':return row.direction==='双方均有进球'?h>0&&a>0:null;
     case '单队进球精选':return row.direction==='主队大1.5球'?h>=2:row.direction==='客队大1.5球'?a>=2:null;
     case '半场进球精选':return row.direction==='上半场大0.5球'&&htValid?ht[0]+ht[1]>=1:null;
+    case '全场有球精选':return row.direction==='全场大0.5球'?t>=1:null;
     case '总进球双选精选':return ['1、2球','2、3球','3、4球'].includes(row.direction)?[Number(row.direction[0]),Number(row.direction[2])].includes(t):null;
     case '半全场双选':return ['胜胜＋平胜','负负＋平负'].includes(row.direction)&&htValid?row.direction.split('＋').includes(outcome(ht[0]-ht[1])+outcome(h-a)):null;
     case '6球／7+进球关注':return Number.isFinite(row.probability)&&row.probability>=.09&&row.probability<=1&&row.ft===m.settlement.ft?t>=6:null;
@@ -117,7 +119,7 @@ function build(asOf) {
   const latest = read(path.join(archive,'latest.json'));
   const corrected = optional(path.join(archive,'rolling-hit-rates-frozen.json')) ?? {};
   const totals = Object.fromEntries(
-    [...Object.keys(ranks),'分差研判','大小球研判','绿色场次','高赔挑战','反热门双选','6球／7+进球关注','大小球精选','双方是否进球精选','单队进球精选','半场进球精选','总进球双选精选','半全场双选'].map(name=>[name,{hit:0,total:0}])
+    [...Object.keys(ranks),'分差研判','大小球研判','绿色场次','高赔挑战','反热门双选','6球／7+进球关注','大小球精选','双方是否进球精选','单队进球精选','半场进球精选','全场有球精选','总进球双选精选','半全场双选'].map(name=>[name,{hit:0,total:0}])
   );
   totals['高赔挑战'].high_hit=0;
   const dashboardNames=[...Object.keys(totals),'冷门预警','让球单选','双平雷达'];
@@ -198,6 +200,13 @@ function build(asOf) {
          &&htLock>=Date.parse('2026-12-28T14:28:15Z')&&htPred>=Date.parse('2026-12-28T14:28:15Z')&&htPred<=htLock&&htLock<bEnd
          &&new Date(htLock+8*3600000).toISOString().slice(0,10)===day&&ht&&ht[0]<=ft[0]&&ht[1]<=ft[1]){
         record('半场进球精选',ht[0]+ht[1]>=1);
+      }
+
+      const full=m.full_goal_selection,fullLock=time(full?.locked_at),fullPred=time(full?.predicted_at);
+      if(day>='2026-12-29'&&full?.version===1&&full.direction==='全场大0.5球'
+         &&fullLock>=Date.parse('2026-12-29T07:41:17Z')&&fullPred>=Date.parse('2026-12-29T07:41:17Z')&&fullPred<=fullLock&&fullLock<bEnd
+         &&new Date(fullLock+8*3600000).toISOString().slice(0,10)===day){
+        record('全场有球精选',ft[0]+ft[1]>=1);
       }
 
       const totalDouble=m.total_goal_double,tdLock=time(totalDouble?.locked_at),tdPred=time(totalDouble?.predicted_at);
