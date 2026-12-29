@@ -31,6 +31,14 @@
     .model{grid-column:span 3;display:flex;align-items:center;justify-content:center;min-width:0;min-height:42px;padding:8px 2px;border:1px solid #ffffff29;border-radius:8px;background:#ffffff17;color:#fff;font-size:clamp(11px,2.9vw,13px);font-weight:600;line-height:1.3;white-space:nowrap;text-align:center;cursor:pointer}
     .model:nth-child(n+5){grid-column:span 3}
     .module-stats-heading{grid-column:1/-1;font-size:11px;font-weight:600;color:#fff3f3;line-height:1.45;padding:2px 2px 3px;white-space:normal}
+    .module-stats-details{grid-column:1/-1;color:#fff3f3;font-size:11px;line-height:1.45;padding:0 2px 3px}
+    .module-stats-details>summary{cursor:pointer;text-decoration:underline;text-underline-offset:2px;padding:3px 0}
+    .module-stats-breakdown{border:1px solid #ffffff29;border-radius:7px;background:#ffffff10;padding:6px 8px;margin-top:4px}
+    .module-stats-breakdown-row{display:grid;grid-template-columns:minmax(76px,1fr) minmax(0,1fr) minmax(0,1fr);gap:5px;padding:5px 0;align-items:start;border-top:1px solid #ffffff25}
+    .module-stats-breakdown-row:first-child{border:0}
+    .module-stats-breakdown-row span{white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+    .module-stats-breakdown-row strong{font-size:11px;font-weight:700}
+    .module-stats-breakdown-extra{grid-column:2/-1}
     .models .model.with-rolling-stat{min-height:57px;flex-direction:column;gap:1px;padding:5px 1px 4px}
     .model-title{font-size:clamp(10px,2.65vw,13px);max-width:100%;white-space:normal;line-height:1.25}
     .model-rate{font-weight:800;font-size:clamp(13px,3.6vw,17px);line-height:1.2;font-variant-numeric:tabular-nums}
@@ -615,7 +623,11 @@
     let report=null,active='胜平负',selectedDay='';
     let latestDashboardDay='',rollingSummary=null,rollingRequest=null,rollingRequestedAt=0;
     const navigationRateNodes=new Map();
-    let navigationStatsHeading=null;
+    let navigationStatsHeading=null,navigationStatsDetails=null,navigationStatsBreakdown=null;
+    function rollingBreakdownText(hit,total){
+      return Number.isSafeInteger(hit)&&Number.isSafeInteger(total)&&hit>=0&&total>=hit
+        ?total?(100*hit/total).toFixed(1)+'% · '+hit+'/'+total:'暂无评测':'待更新';
+    }
     function validRollingAsOf(day){
       if(typeof day!=='string'||!/^20\d{2}-\d{2}-\d{2}$/.test(day)||day>saleDateFormat.format(new Date()))return false;
       const ms=Date.parse(day+'T00:00:00Z');
@@ -625,13 +637,28 @@
     function renderNavigationRates(){
       const data=validRollingAsOf(rollingSummary?.as_of)?rollingSummary.dashboard_modules:null;
       if(navigationStatsHeading)navigationStatsHeading.textContent='近30日 · 已核验战绩（含历史评测）'+(data?' · 截至 '+rollingSummary.as_of:'');
-      for(const [key,{button,value,count}] of navigationRateNodes){
+      const detailRows=[];
+      for(const [key,{button,value,count,name}] of navigationRateNodes){
         const row=data?.[key];
         const valid=Number.isSafeInteger(row?.total)&&row.total>=0&&Number.isSafeInteger(row.hit)&&row.hit>=0&&row.hit<=row.total;
         value.textContent=valid?(row.total?(100*row.hit/row.total).toFixed(1)+'%':'暂无战绩'):'待更新';
         value.className='model-rate'+(valid&&row.total?'':' model-rate-none');
         count.textContent=valid&&row.total?row.hit+'/'+row.total:'';
         button.title=valid&&row.total?'近30日已核验 '+row.hit+'/'+row.total+'；含历史评测 '+row.historical_hit+'/'+row.historical_total:'';
+        if(navigationStatsBreakdown&&valid){
+          const item=el('div','module-stats-breakdown-row');
+          item.append(el('strong','',name||key),el('span','','历史 '+rollingBreakdownText(row.historical_hit,row.historical_total)),el('span','','正式 '+rollingBreakdownText(row.verified_hit,row.verified_total)));
+          if(key==='高赔挑战'){
+            const high=rollingSummary.modules?.[key];
+            if(Number.isSafeInteger(high?.high_hit)&&Number.isSafeInteger(high?.total)&&high.high_hit>=0&&high.high_hit<=high.total&&high.total>0){
+              item.append(el('span','module-stats-breakdown-extra','高赔选项打出 '+rollingBreakdownText(high.high_hit,high.total)));
+            }
+          }
+          detailRows.push(item);
+        }
+      }
+      if(navigationStatsBreakdown){
+        navigationStatsBreakdown.replaceChildren(...(detailRows.length?detailRows:[el('div','','近30日战绩待更新')]));
       }
     }
     const label=value=>value==null?'—':String(value);
@@ -793,9 +820,18 @@
       }finally{if(vipIntelRequest===ctrl)vipIntelRequest=null}
     }
     function navigation(){
+      const keepDetails=!!vipMember&&!!navigationStatsDetails?.open;
       const root=$('models');root.replaceChildren();navigationRateNodes.clear();
       navigationStatsHeading=vipMember?el('div','module-stats-heading','近30日 · 已核验战绩（含历史评测）'):null;
-      if(navigationStatsHeading)root.append(navigationStatsHeading);
+      navigationStatsDetails=null;navigationStatsBreakdown=null;
+      if(navigationStatsHeading){
+        root.append(navigationStatsHeading);
+        navigationStatsDetails=el('details','module-stats-details');
+        navigationStatsDetails.open=keepDetails;
+        navigationStatsBreakdown=el('div','module-stats-breakdown');
+        navigationStatsDetails.append(el('summary','','查看历史评测与正式战绩明细'),navigationStatsBreakdown);
+        root.append(navigationStatsDetails);
+      }
       const marginAllowed=canSeeMargin();
       if(['反热门双选','6球／7+进球关注'].includes(active)&&!canSeeAntiFavorite())active='胜平负';
       if(active==='赛前深度情报'&&!canSeeVipIntel())active='胜平负';
@@ -814,7 +850,7 @@
         button.type='button';button.setAttribute('aria-current',key===active?'page':'false');
         if(hasRate){
           const title=el('span','model-title',name),value=el('span','model-rate model-rate-none','待更新'),count=el('span','model-rate-count','');
-          button.append(title,value,count);navigationRateNodes.set(key,{button,value,count});
+          button.append(title,value,count);navigationRateNodes.set(key,{button,value,count,name});
         }
         button.onclick=()=>{if(key!==active)resetVipIntel();active=key;navigation();render()};root.append(button)}
       renderNavigationRates();
@@ -3058,16 +3094,8 @@
       return !!vipMember&&!!latestDashboardDay&&report?.sale_day===latestDashboardDay&&selectedDay===latestDashboardDay;
     }
     function renderRollingHitRate(){
-      const panel=$('rolling-hit-rate');
-      const row=rollingSummary?.as_of===saleDateFormat.format(new Date())?rollingSummary.modules?.[active]:null;
-      const valid=Number.isSafeInteger(row?.total)&&row.total>0&&Number.isSafeInteger(row.hit)&&row.hit>=0&&row.hit<=row.total;
-      panel.hidden=!isLatestDashboardDay()||!valid||active==='赛前深度情报'||active==='冷门预警'||active==='反热门双选'||active==='让球单选'||active==='双平雷达'||(active==='分差研判'&&!canSeeMargin());
-      if(panel.hidden)return;
-      const pct=hit=>(100*hit/row.total).toFixed(2)+'%';
-      $('rolling-hit-value').textContent=pct(row.hit);
-      const counts=row.hit+'/'+row.total+' 场命中';
-      const showHigh=active==='高赔挑战'&&Number.isSafeInteger(row.high_hit)&&row.high_hit>=0&&row.high_hit<=row.total;
-      $('rolling-hit-detail').textContent=active==='6球／7+进球关注'?'近30日上线战绩 · '+counts:['大小球精选','双方是否进球精选','单队进球精选','半场进球精选','全场有球精选','总进球双选精选','半全场双选','比分排除精选'].includes(active)?'近30日上线评测 · '+counts:showHigh?'双选 '+counts+' · 高赔选项打出率 '+pct(row.high_hit):counts;
+      // Global rolling evaluation now lives in the navigation breakdown, not a duplicate module card.
+      $('rolling-hit-rate').hidden=true;
     }
     function refreshRollingHitRate(force=false){
       // The homepage rolling summary is global, independent of the selected fixture date.
