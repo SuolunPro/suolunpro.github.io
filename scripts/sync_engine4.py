@@ -1,7 +1,10 @@
 """Merge engine snapshots into the website without reverting settled fixtures."""
 import json
 import sys
-import selection_model_reference
+if __package__:
+    from . import selection_model_reference
+else:
+    import selection_model_reference
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
