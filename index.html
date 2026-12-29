@@ -3031,8 +3031,9 @@
     function refreshRollingHitRate(force=false){
       // The homepage rolling summary is global, independent of the selected fixture date.
       if(!vipMember||rollingRequest)return;
-      const now=Date.now(),current=rollingSummary?.as_of===saleDateFormat.format(new Date());
-      if(!force&&now-rollingRequestedAt<(current?300000:60000))return;
+      const now=Date.now();
+      // Check the global summary at most hourly; explicit refresh and entry bypass the interval.
+      if(!force&&now-rollingRequestedAt<3600000)return;
       rollingRequestedAt=now;
       const controller=new AbortController();
       const timeout=setTimeout(()=>controller.abort(),4500);
@@ -3536,7 +3537,7 @@
           report=data;render();
         }
         refreshLinkedVipIntel(options.force===true);
-        renderRollingHitRate();refreshRollingHitRate(options.force);
+        renderRollingHitRate();refreshRollingHitRate();
       }catch(error){
         if(sequence!==loadSequence)return;
         if(!options.silent&&active==='赛前深度情报'&&vipIntelState?.day===selectedDay&&canSeeVipIntel()){
