@@ -2613,7 +2613,7 @@
     // END HALF FULL DOUBLE DISPLAY
 
 
-    let sevenGoalSequence=0;
+    let sevenGoalSequence=0,sevenGoalHistory=null,sevenGoalHistoryRequest=null;
     function sevenGoalCount(ft){
       const m=typeof ft==='string'?/^(\d+):(\d+)$/.exec(ft):null;
       return m?Number(m[1])+Number(m[2]):null;
@@ -2633,18 +2633,63 @@
         sevenGoalDate(s.verified_at)>ko&&sevenGoalCount(s.ft)!==null?s.ft:null;
       return {match,p,ft,ht:ft?s.ht:null,historical:false};
     }
+    function loadSevenGoalHistory(){
+      if(sevenGoalHistory)return Promise.resolve(sevenGoalHistory);
+      if(!sevenGoalHistoryRequest)sevenGoalHistoryRequest=getJson(DATA_BASE+'seven-goal-radar-history-v1.json')
+        .then(data=>{
+          if(data?.version!==1||!Array.isArray(data.matches))throw Error('INVALID_SEVEN_GOAL_HISTORY');
+          sevenGoalHistory=data.matches;return sevenGoalHistory;
+        }).finally(()=>{sevenGoalHistoryRequest=null});
+      return sevenGoalHistoryRequest;
+    }
+    function historicalSevenGoal(match,day,manifest){
+      const ko=sevenGoalDate(match.kickoff),s=match.settlement;
+      if(!match.source_id||(match.sale_day&&match.sale_day!==day)||match.result_verification?.status!=='VERIFIED'||
+         s?.scope!=='90min_regular_ft'||!(sevenGoalDate(s.verified_at)>ko)||sevenGoalCount(s.ft)===null)return null;
+      const p=match.seven_goal_radar;
+      // Exact, historically locked version-1 focus; ordinary attention was never selected.
+      if(p?.version===1&&sevenGoalProbability(p.probability)&&
+        sevenGoalDate(p.predicted_at)<=sevenGoalDate(p.locked_at)&&sevenGoalDate(p.locked_at)<ko)
+        return {match,p,ft:s.ft,ht:s.ht,historical:true};
+      if(day>'2026-12-13')return null;
+      const rows=manifest.filter(row=>{
+        const sameAway=row.away===match.away||(day==='2026-12-08'&&String(match.source_id)==='503073131'&&
+          row.away==='布拉格斯拉维亚'&&match.away==='布斯拉维');
+        return row.sale_day===day&&String(row.match_no)===String(match.match_no)&&String(row.source_id)===String(match.source_id)&&
+          row.home===match.home&&sameAway&&row.kickoff===match.kickoff&&row.ft===s.ft&&sevenGoalProbability(row.probability);
+      });
+      return rows.length===1?{match,p:rows[0],ft:s.ft,ht:s.ht,historical:true}:null;
+    }
     async function renderSevenGoal(){
-      const source=report,root=$('matches');
+      const source=report,root=$('matches'),seq=++sevenGoalSequence;
+      const current=()=>seq===sevenGoalSequence&&report===source&&active==='6球／7+进球关注'&&canSeeAntiFavorite();
       $('sale-day').textContent='赛事日期 '+label(source.sale_day);
-      $('fixture-explanation').textContent='90分钟含补时合计6球或以上即评测成功。仅展示赛前重点关注场次。';
+      $('fixture-explanation').textContent='90分钟含补时合计6球或以上即评测成功。旧重点关注为历史评测，不混入上线后正式战绩。';
       $('prediction-updated').textContent='';
-      const rows=source.sale_day>='2026-12-26'
-        ?source.matches.map(liveSevenGoal).filter(Boolean).sort((a,b)=>String(a.match.match_no).localeCompare(String(b.match.match_no))):[];
+      let manifest=[];
+      if(source.sale_day<='2026-12-13'&&source.matches.length){
+        root.replaceChildren(el('div','empty','正在读取历史评测…'));
+        for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
+        try{manifest=await loadSevenGoalHistory()}catch(error){
+          if(current())root.replaceChildren(el('div','error','历史评测暂时无法读取，请刷新重试'));
+          return;
+        }
+      }
+      if(!current())return;
+      const seen=new Set(),rows=[];
+      for(const match of source.matches){
+        const key=String(match.source_id??match.match_no);
+        if(seen.has(key))continue;
+        const row=(source.sale_day>='2026-12-26'?liveSevenGoal(match):null)||historicalSevenGoal(match,source.sale_day,manifest);
+        if(row){seen.add(key);rows.push(row)}
+      }
+      rows.sort((a,b)=>String(a.match.match_no).localeCompare(String(b.match.match_no)));
       const settled=rows.filter(r=>sevenGoalCount(r.ft)!==null);
       const hits=settled.filter(r=>sevenGoalCount(r.ft)>=6).length;
       $('section-title').textContent='6球以上关注 · '+rows.length+'场';
-      $('pool-count').textContent=rows.length+' 场重点关注';
-      $('hit-rate-label').textContent='当日评测命中率';
+      const historical=rows.filter(r=>r.historical).length;
+      $('pool-count').textContent=rows.length+' 场重点关注'+(historical?'（历史评测 '+historical+'场）':'');
+      $('hit-rate-label').textContent=historical===rows.length&&historical?'当日历史评测命中率':historical?'当日评测命中率（含历史）':'当日评测命中率';
       $('hit-rate').textContent=settled.length?(100*hits/settled.length).toFixed(1)+'%':'—';
       $('hit-count').textContent=settled.length?hits+'/'+settled.length:'—';
       $('pending').textContent=rows.length-settled.length;
@@ -2659,6 +2704,7 @@
           const datum=el('div','datum');datum.append(el('span','','关注方向'),el('b','',value));grid.append(datum);
         }
         analysis.append(grid);
+        if(r.historical)analysis.append(el('div','v4-note','历史评测'));
         analysis.append(el('div','v4-verdict'+(goals===null?'':ok?' hit':' miss'),
           goals===null?'等待赛果核验':(ok?'✓ 评测成功':'✕ 评测失败')+' · '+goals+' 球'));
         card.append(analysis);cards.append(card);
