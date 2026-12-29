@@ -953,9 +953,9 @@
               "7+": 0.013051
             },
             "top3_probabilities": {
+              "1": 0.210428,
               "2": 0.258609,
-              "3": 0.211881,
-              "1": 0.210428
+              "3": 0.211881
             },
             "team_goals_basis": "prematch_score_model_ratio",
             "team_goals_type": "market_implied_not_xg",
@@ -1193,6 +1193,127 @@
           "locked_at": "2026-12-29T21:29:12.056907+08:00",
           "probability": 0.994133
         }
+      },
+      "settlement": {
+        "ht": "0:0",
+        "ft": "0:1",
+        "verified_at": "2026-12-29T20:00:46.525Z",
+        "source_url": "https://qiulaile.vip/api/matches?matchType=0&mode=full",
+        "qiulaile_id": "503008439",
+        "scope": "90min_regular_ft",
+        "hits": {
+          "胜平负Top1": false,
+          "胜平负Top2": false,
+          "让球Top1": true,
+          "让球Top2": true,
+          "比分Top1": false,
+          "比分Top3": false,
+          "比分Top4": false,
+          "总进球Top1": false,
+          "总进球Top3": true,
+          "半全场Top1": false,
+          "半全场Top3": false,
+          "今日优选Top1": null,
+          "今日优选Top2": null,
+          "冷门预警": true,
+          "单选精选": null,
+          "今日优选": null
+        },
+        "module_results": {
+          "胜平负": {
+            "actual": "负",
+            "picks": [
+              "胜",
+              "平"
+            ],
+            "hits": {
+              "Top1": false,
+              "Top2": false
+            },
+            "status": "MISS"
+          },
+          "让球": {
+            "actual": "让负",
+            "picks": [
+              "让负",
+              "让平"
+            ],
+            "hits": {
+              "Top1": true,
+              "Top2": true
+            },
+            "status": "HIT"
+          },
+          "比分": {
+            "actual": "0:1",
+            "picks": [
+              "1:0",
+              "1:1",
+              "2:0",
+              "0:0"
+            ],
+            "hits": {
+              "Top1": false,
+              "Top3": false,
+              "Top4": false
+            },
+            "status": "MISS"
+          },
+          "总进球": {
+            "actual": 1,
+            "picks": [
+              2,
+              3,
+              1
+            ],
+            "hits": {
+              "Top1": false,
+              "Top3": true
+            },
+            "status": "HIT"
+          },
+          "半全场": {
+            "actual": "平-负",
+            "picks": [
+              "胜-胜",
+              "平-胜",
+              "平-平"
+            ],
+            "hits": {
+              "Top1": false,
+              "Top3": false
+            },
+            "status": "MISS"
+          },
+          "今日优选": {
+            "actual": "负",
+            "picks": [],
+            "hits": {
+              "Top1": null,
+              "Top2": null
+            },
+            "hit": null,
+            "status": "NO_FORMAL_SELECTION"
+          },
+          "冷门预警": {
+            "actual": "负",
+            "direction": "主队不胜",
+            "upset_occurred": true,
+            "hit": true,
+            "status": "HIT"
+          },
+          "单选精选": {
+            "actual": "负",
+            "direction": null,
+            "hit": null,
+            "status": "NO_FORMAL_SELECTION"
+          }
+        }
+      },
+      "result_verification": {
+        "status": "VERIFIED",
+        "checked_at": "2026-12-29T20:00:46.525Z",
+        "source": "qiulaile_frozen_fixture"
       }
     },
     {
@@ -1245,34 +1366,34 @@
           {
             "team": "卡萨皮亚",
             "bfOdds": 3.1,
-            "bfVolume": 4294.0,
-            "bfProfitLoss": 30268.0,
+            "bfVolume": 4294,
+            "bfProfitLoss": 30268,
             "jcOdds": 2.88,
-            "jcSavedVolume": 35870481.0,
-            "jcProfitLoss": -39469323.0,
-            "savedPopularity": 977.0,
+            "jcSavedVolume": 35870481,
+            "jcProfitLoss": -39469323,
+            "savedPopularity": 977,
             "doerPct": 15.01
           },
           {
             "team": "平局",
             "bfOdds": 3.35,
-            "bfVolume": 32488.0,
-            "bfProfitLoss": -65256.0,
+            "bfVolume": 32488,
+            "bfProfitLoss": -65256,
             "jcOdds": 2.92,
-            "jcSavedVolume": 3078171.0,
-            "jcProfitLoss": 54849403.0,
-            "savedPopularity": 2902.0,
+            "jcSavedVolume": 3078171,
+            "jcProfitLoss": 54849403,
+            "savedPopularity": 2902,
             "doerPct": 44.6
           },
           {
             "team": "法马利康",
             "bfOdds": 2.68,
-            "bfVolume": 6797.0,
-            "bfProfitLoss": 25363.0,
+            "bfVolume": 6797,
+            "bfProfitLoss": 25363,
             "jcOdds": 2.23,
-            "jcSavedVolume": 24889010.0,
-            "jcProfitLoss": 8335170.0,
-            "savedPopularity": 2628.0,
+            "jcSavedVolume": 24889010,
+            "jcProfitLoss": 8335170,
+            "savedPopularity": 2628,
             "doerPct": 40.39
           }
         ],
@@ -1284,12 +1405,12 @@
             "bfShare": 9.85,
             "jcSavedShare": 56.19,
             "northShare": 2.23,
-            "bfHotCold": -70.0,
-            "jcHotCold": 69.0,
-            "bfMarketIndex": 9.0,
-            "jcMarketIndex": 62.0,
-            "bfProfitIndex": 69.0,
-            "jcProfitIndex": -62.0
+            "bfHotCold": -70,
+            "jcHotCold": 69,
+            "bfMarketIndex": 9,
+            "jcMarketIndex": 62,
+            "bfProfitIndex": 69,
+            "jcProfitIndex": -62
           },
           {
             "team": "平局",
@@ -1298,12 +1419,12 @@
             "bfShare": 74.55,
             "jcSavedShare": 4.82,
             "northShare": 91.46,
-            "bfHotCold": 154.0,
-            "jcHotCold": -83.0,
-            "bfMarketIndex": 78.0,
-            "jcMarketIndex": 5.0,
-            "bfProfitIndex": -150.0,
-            "jcProfitIndex": 86.0
+            "bfHotCold": 154,
+            "jcHotCold": -83,
+            "bfMarketIndex": 78,
+            "jcMarketIndex": 5,
+            "bfProfitIndex": -150,
+            "jcProfitIndex": 86
           },
           {
             "team": "法马利康",
@@ -1312,12 +1433,12 @@
             "bfShare": 15.6,
             "jcSavedShare": 38.99,
             "northShare": 6.31,
-            "bfHotCold": -58.0,
-            "jcHotCold": 4.0,
-            "bfMarketIndex": 13.0,
-            "jcMarketIndex": 33.0,
-            "bfProfitIndex": 58.0,
-            "jcProfitIndex": 13.0
+            "bfHotCold": -58,
+            "jcHotCold": 4,
+            "bfMarketIndex": 13,
+            "jcMarketIndex": 33,
+            "bfProfitIndex": 58,
+            "jcProfitIndex": 13
           }
         ],
         "exchange_scale": "较小",
@@ -1563,8 +1684,8 @@
               "7+": 0.011688
             },
             "top3_probabilities": {
-              "2": 0.261098,
               "1": 0.21723,
+              "2": 0.261098,
               "3": 0.209216
             },
             "team_goals_basis": "prematch_score_model_ratio",
@@ -1622,9 +1743,9 @@
             ],
             "funding_direction": "平局",
             "hot_cold_index": [
-              -70.0,
-              154.0,
-              -58.0
+              -70,
+              154,
+              -58
             ],
             "institution_support": [
               33.2,
@@ -1892,34 +2013,34 @@
                 {
                   "team": "卡萨皮亚",
                   "bfOdds": 3.1,
-                  "bfVolume": 4294.0,
-                  "bfProfitLoss": 30268.0,
+                  "bfVolume": 4294,
+                  "bfProfitLoss": 30268,
                   "jcOdds": 2.88,
-                  "jcSavedVolume": 35870481.0,
-                  "jcProfitLoss": -39469323.0,
-                  "savedPopularity": 977.0,
+                  "jcSavedVolume": 35870481,
+                  "jcProfitLoss": -39469323,
+                  "savedPopularity": 977,
                   "doerPct": 15.01
                 },
                 {
                   "team": "平局",
                   "bfOdds": 3.35,
-                  "bfVolume": 32488.0,
-                  "bfProfitLoss": -65256.0,
+                  "bfVolume": 32488,
+                  "bfProfitLoss": -65256,
                   "jcOdds": 2.92,
-                  "jcSavedVolume": 3078171.0,
-                  "jcProfitLoss": 54849403.0,
-                  "savedPopularity": 2902.0,
+                  "jcSavedVolume": 3078171,
+                  "jcProfitLoss": 54849403,
+                  "savedPopularity": 2902,
                   "doerPct": 44.6
                 },
                 {
                   "team": "法马利康",
                   "bfOdds": 2.68,
-                  "bfVolume": 6797.0,
-                  "bfProfitLoss": 25363.0,
+                  "bfVolume": 6797,
+                  "bfProfitLoss": 25363,
                   "jcOdds": 2.23,
-                  "jcSavedVolume": 24889010.0,
-                  "jcProfitLoss": 8335170.0,
-                  "savedPopularity": 2628.0,
+                  "jcSavedVolume": 24889010,
+                  "jcProfitLoss": 8335170,
+                  "savedPopularity": 2628,
                   "doerPct": 40.39
                 }
               ],
@@ -1931,12 +2052,12 @@
                   "bfShare": 9.85,
                   "jcSavedShare": 56.19,
                   "northShare": 2.23,
-                  "bfHotCold": -70.0,
-                  "jcHotCold": 69.0,
-                  "bfMarketIndex": 9.0,
-                  "jcMarketIndex": 62.0,
-                  "bfProfitIndex": 69.0,
-                  "jcProfitIndex": -62.0
+                  "bfHotCold": -70,
+                  "jcHotCold": 69,
+                  "bfMarketIndex": 9,
+                  "jcMarketIndex": 62,
+                  "bfProfitIndex": 69,
+                  "jcProfitIndex": -62
                 },
                 {
                   "team": "平局",
@@ -1945,12 +2066,12 @@
                   "bfShare": 74.55,
                   "jcSavedShare": 4.82,
                   "northShare": 91.46,
-                  "bfHotCold": 154.0,
-                  "jcHotCold": -83.0,
-                  "bfMarketIndex": 78.0,
-                  "jcMarketIndex": 5.0,
-                  "bfProfitIndex": -150.0,
-                  "jcProfitIndex": 86.0
+                  "bfHotCold": 154,
+                  "jcHotCold": -83,
+                  "bfMarketIndex": 78,
+                  "jcMarketIndex": 5,
+                  "bfProfitIndex": -150,
+                  "jcProfitIndex": 86
                 },
                 {
                   "team": "法马利康",
@@ -1959,12 +2080,12 @@
                   "bfShare": 15.6,
                   "jcSavedShare": 38.99,
                   "northShare": 6.31,
-                  "bfHotCold": -58.0,
-                  "jcHotCold": 4.0,
-                  "bfMarketIndex": 13.0,
-                  "jcMarketIndex": 33.0,
-                  "bfProfitIndex": 58.0,
-                  "jcProfitIndex": 13.0
+                  "bfHotCold": -58,
+                  "jcHotCold": 4,
+                  "bfMarketIndex": 13,
+                  "jcMarketIndex": 33,
+                  "bfProfitIndex": 58,
+                  "jcProfitIndex": 13
                 }
               ],
               "exchange_scale": "较小",
@@ -2072,34 +2193,34 @@
           {
             "team": "赫尔城",
             "bfOdds": 4.9,
-            "bfVolume": 597900.0,
-            "bfProfitLoss": 2193306.0,
+            "bfVolume": 597900,
+            "bfProfitLoss": 2193306,
             "jcOdds": 4.22,
-            "jcSavedVolume": 36054420.0,
-            "jcProfitLoss": -83110567.0,
-            "savedPopularity": 3125.0,
+            "jcSavedVolume": 36054420,
+            "jcProfitLoss": -83110567,
+            "savedPopularity": 3125,
             "doerPct": 21.52
           },
           {
             "team": "平局",
             "bfOdds": 3.75,
-            "bfVolume": 629940.0,
-            "bfProfitLoss": 2760741.0,
+            "bfVolume": 629940,
+            "bfProfitLoss": 2760741,
             "jcOdds": 3.05,
-            "jcSavedVolume": 5832258.0,
-            "jcProfitLoss": 51250698.0,
-            "savedPopularity": 6707.0,
+            "jcSavedVolume": 5832258,
+            "jcProfitLoss": 51250698,
+            "savedPopularity": 6707,
             "doerPct": 46.19
           },
           {
             "team": "利兹联",
             "bfOdds": 1.89,
-            "bfVolume": 3895176.0,
-            "bfProfitLoss": -2238867.0,
+            "bfVolume": 3895176,
+            "bfProfitLoss": -2238867,
             "jcOdds": 1.74,
-            "jcSavedVolume": 27152407.0,
-            "jcProfitLoss": 21793897.0,
-            "savedPopularity": 4688.0,
+            "jcSavedVolume": 27152407,
+            "jcProfitLoss": 21793897,
+            "savedPopularity": 4688,
             "doerPct": 32.29
           }
         ],
@@ -2111,12 +2232,12 @@
             "bfShare": 11.67,
             "jcSavedShare": 52.22,
             "northShare": 4.56,
-            "bfHotCold": -45.0,
-            "jcHotCold": 147.0,
-            "bfMarketIndex": 23.0,
-            "jcMarketIndex": 70.0,
-            "bfProfitIndex": 43.0,
-            "jcProfitIndex": -120.0
+            "bfHotCold": -45,
+            "jcHotCold": 147,
+            "bfMarketIndex": 23,
+            "jcMarketIndex": 70,
+            "bfProfitIndex": 43,
+            "jcProfitIndex": -120
           },
           {
             "team": "平局",
@@ -2125,12 +2246,12 @@
             "bfShare": 12.3,
             "jcSavedShare": 8.45,
             "northShare": 87.92,
-            "bfHotCold": -54.0,
-            "jcHotCold": -70.0,
-            "bfMarketIndex": 19.0,
-            "jcMarketIndex": 8.0,
-            "bfProfitIndex": 54.0,
-            "jcProfitIndex": 74.0
+            "bfHotCold": -54,
+            "jcHotCold": -70,
+            "bfMarketIndex": 19,
+            "jcMarketIndex": 8,
+            "bfProfitIndex": 54,
+            "jcProfitIndex": 74
           },
           {
             "team": "利兹联",
@@ -2139,12 +2260,12 @@
             "bfShare": 76.03,
             "jcSavedShare": 39.33,
             "northShare": 7.52,
-            "bfHotCold": 46.0,
-            "jcHotCold": -23.0,
-            "bfMarketIndex": 58.0,
-            "jcMarketIndex": 22.0,
-            "bfProfitIndex": -44.0,
-            "jcProfitIndex": 32.0
+            "bfHotCold": 46,
+            "jcHotCold": -23,
+            "bfMarketIndex": 58,
+            "jcMarketIndex": 22,
+            "bfProfitIndex": -44,
+            "jcProfitIndex": 32
           }
         ],
         "exchange_scale": "较大",
@@ -2387,9 +2508,9 @@
               "7+": 0.015325
             },
             "top3_probabilities": {
+              "1": 0.20035,
               "2": 0.25442,
-              "3": 0.215389,
-              "1": 0.20035
+              "3": 0.215389
             },
             "team_goals_basis": "prematch_score_model_ratio",
             "team_goals_type": "market_implied_not_xg",
@@ -2441,9 +2562,9 @@
             "watch": [],
             "funding_direction": "客胜",
             "hot_cold_index": [
-              -45.0,
-              -54.0,
-              46.0
+              -45,
+              -54,
+              46
             ],
             "institution_support": [
               21.05,
@@ -2526,7 +2647,7 @@
                 "market_at": "2026-12-29T13:21:22.318175+00:00",
                 "ordinary_top1": "负",
                 "betfair_at": "2026-12-29T13:17:05.582884+00:00",
-                "jc_hot_cold": -23.0,
+                "jc_hot_cold": -23,
                 "macau_quote": {
                   "initial": "0.87 -0.5/1 0.97",
                   "current": "1.03 -0.5 0.81",
@@ -2725,34 +2846,34 @@
           {
             "team": "伯恩利",
             "bfOdds": 2.36,
-            "bfVolume": 56969.0,
-            "bfProfitLoss": 55056.0,
+            "bfVolume": 56969,
+            "bfProfitLoss": 55056,
             "jcOdds": 2.05,
-            "jcSavedVolume": 27145703.0,
-            "jcProfitLoss": 9732945.0,
-            "savedPopularity": 3760.0,
+            "jcSavedVolume": 27145703,
+            "jcProfitLoss": 9732945,
+            "savedPopularity": 3760,
             "doerPct": 43.83
           },
           {
             "team": "平局",
             "bfOdds": 3.45,
-            "bfVolume": 40698.0,
-            "bfProfitLoss": 49095.0,
+            "bfVolume": 40698,
+            "bfProfitLoss": 49095,
             "jcOdds": 3.04,
-            "jcSavedVolume": 2529437.0,
-            "jcProfitLoss": 57692148.0,
-            "savedPopularity": 3211.0,
+            "jcSavedVolume": 2529437,
+            "jcProfitLoss": 57692148,
+            "savedPopularity": 3211,
             "doerPct": 37.43
           },
           {
             "team": "林肯城",
             "bfOdds": 3.45,
-            "bfVolume": 91836.0,
-            "bfProfitLoss": -127331.0,
+            "bfVolume": 91836,
+            "bfProfitLoss": -127331,
             "jcOdds": 3.1,
-            "jcSavedVolume": 35706496.0,
-            "jcProfitLoss": -45308502.0,
-            "savedPopularity": 1608.0,
+            "jcSavedVolume": 35706496,
+            "jcProfitLoss": -45308502,
+            "savedPopularity": 1608,
             "doerPct": 18.74
           }
         ],
@@ -2764,12 +2885,12 @@
             "bfShare": 30.06,
             "jcSavedShare": 41.52,
             "northShare": 8.56,
-            "bfHotCold": -29.0,
-            "jcHotCold": -1.0,
-            "bfMarketIndex": 23.0,
-            "jcMarketIndex": 32.0,
-            "bfProfitIndex": 29.0,
-            "jcProfitIndex": 15.0
+            "bfHotCold": -29,
+            "jcHotCold": -1,
+            "bfMarketIndex": 23,
+            "jcMarketIndex": 32,
+            "bfProfitIndex": 29,
+            "jcProfitIndex": 15
           },
           {
             "team": "平局",
@@ -2778,12 +2899,12 @@
             "bfShare": 21.48,
             "jcSavedShare": 3.87,
             "northShare": 87.77,
-            "bfHotCold": -24.0,
-            "jcHotCold": -86.0,
-            "bfMarketIndex": 24.0,
-            "jcMarketIndex": 4.0,
-            "bfProfitIndex": 26.0,
-            "jcProfitIndex": 88.0
+            "bfHotCold": -24,
+            "jcHotCold": -86,
+            "bfMarketIndex": 24,
+            "jcMarketIndex": 4,
+            "bfProfitIndex": 26,
+            "jcProfitIndex": 88
           },
           {
             "team": "林肯城",
@@ -2792,12 +2913,12 @@
             "bfShare": 48.46,
             "jcSavedShare": 54.61,
             "northShare": 3.67,
-            "bfHotCold": 64.0,
-            "jcHotCold": 83.0,
-            "bfMarketIndex": 54.0,
-            "jcMarketIndex": 64.0,
-            "bfProfitIndex": -67.0,
-            "jcProfitIndex": -69.0
+            "bfHotCold": 64,
+            "jcHotCold": 83,
+            "bfMarketIndex": 54,
+            "jcMarketIndex": 64,
+            "bfProfitIndex": -67,
+            "jcProfitIndex": -69
           }
         ],
         "exchange_scale": null,
@@ -3040,9 +3161,9 @@
               "7+": 0.019373
             },
             "top3_probabilities": {
+              "1": 0.185341,
               "2": 0.24708,
-              "3": 0.21959,
-              "1": 0.185341
+              "3": 0.21959
             },
             "team_goals_basis": "prematch_score_model_ratio",
             "team_goals_type": "market_implied_not_xg",
@@ -3095,9 +3216,9 @@
             "watch": [],
             "funding_direction": "客胜",
             "hot_cold_index": [
-              -29.0,
-              -24.0,
-              64.0
+              -29,
+              -24,
+              64
             ],
             "institution_support": [
               42.32,
@@ -3154,28 +3275,6 @@
                 "handicap_sp_captured_at": "2026-12-29T21:20:32.177947+08:00"
               },
               "channel_evidence": {
-                "A": {
-                  "predicted_at": "2026-12-29T13:22:07.587606+00:00",
-                  "ordinary_top1": "胜",
-                  "inputs": {
-                    "ordinary_top1": "胜",
-                    "ordinary_gap": 0.13939999999999997,
-                    "handicap_fair_gap": 0.32193667309567353,
-                    "handicap_top_sp": 1.58,
-                    "asian_no_retreat": true,
-                    "macau_total": 2.5,
-                    "william_move": -0.0018835213287386465,
-                    "common_b": true,
-                    "market_captured_at": "2026-12-29T13:21:44.815646+00:00",
-                    "sp_captured_at": "2026-12-29T21:20:32.177947+08:00",
-                    "handicap_sp_captured_at": "2026-12-29T21:20:32.177947+08:00"
-                  },
-                  "bifa_captured_at": "2026-12-29T13:18:38.829462+00:00",
-                  "evidence": [
-                    "澳客必发赛前资金比例 30.06%/21.48%/48.46%；成交量 56969/40698/91836",
-                    "A：必发最高资金方向为反向胜负 客胜"
-                  ]
-                },
                 "4822": {
                   "predicted_at": "2026-12-29T13:22:07.587606+00:00",
                   "ordinary_top1": "胜",
@@ -3213,6 +3312,28 @@
                   },
                   "bifa_captured_at": "2026-12-29T13:18:38.829462+00:00",
                   "evidence": []
+                },
+                "A": {
+                  "predicted_at": "2026-12-29T13:22:07.587606+00:00",
+                  "ordinary_top1": "胜",
+                  "inputs": {
+                    "ordinary_top1": "胜",
+                    "ordinary_gap": 0.13939999999999997,
+                    "handicap_fair_gap": 0.32193667309567353,
+                    "handicap_top_sp": 1.58,
+                    "asian_no_retreat": true,
+                    "macau_total": 2.5,
+                    "william_move": -0.0018835213287386465,
+                    "common_b": true,
+                    "market_captured_at": "2026-12-29T13:21:44.815646+00:00",
+                    "sp_captured_at": "2026-12-29T21:20:32.177947+08:00",
+                    "handicap_sp_captured_at": "2026-12-29T21:20:32.177947+08:00"
+                  },
+                  "bifa_captured_at": "2026-12-29T13:18:38.829462+00:00",
+                  "evidence": [
+                    "澳客必发赛前资金比例 30.06%/21.48%/48.46%；成交量 56969/40698/91836",
+                    "A：必发最高资金方向为反向胜负 客胜"
+                  ]
                 }
               },
               "first_trigger_at": "2026-12-29T13:22:07.587606+00:00",
@@ -3255,7 +3376,7 @@
                 "market_at": "2026-12-29T13:21:44.815646+00:00",
                 "ordinary_top1": "胜",
                 "betfair_at": "2026-12-29T13:18:38.829462+00:00",
-                "jc_hot_cold": -1.0,
+                "jc_hot_cold": -1,
                 "macau_quote": {
                   "initial": "0.93 0/0.5 0.85",
                   "current": "0.91 0/0.5 0.87",
@@ -3353,14 +3474,14 @@
             "让平"
           ],
           "delta": {
-            "让负": 0.0,
-            "让平": 0.0
+            "让负": 0,
+            "让平": 0
           },
-          "total_delta": 0.0,
+          "total_delta": 0,
           "market_delta": {
-            "让胜": 0.0,
-            "让平": 0.0,
-            "让负": 0.0
+            "让胜": 0,
+            "让平": 0,
+            "让负": 0
           },
           "market_previous_at": "2026-12-29T02:18:52.598223+00:00"
         }
@@ -3430,34 +3551,34 @@
           {
             "team": "米堡",
             "bfOdds": 1.45,
-            "bfVolume": 74111.0,
-            "bfProfitLoss": 9996.0,
+            "bfVolume": 74111,
+            "bfProfitLoss": 9996,
             "jcOdds": 1.24,
-            "jcSavedVolume": 26878660.0,
-            "jcProfitLoss": 30975324.0,
-            "savedPopularity": 4308.0,
+            "jcSavedVolume": 26878660,
+            "jcProfitLoss": 30975324,
+            "savedPopularity": 4308,
             "doerPct": 67.44
           },
           {
             "team": "平局",
             "bfOdds": 5.7,
-            "bfVolume": 23207.0,
-            "bfProfitLoss": -14823.0,
+            "bfVolume": 23207,
+            "bfProfitLoss": -14823,
             "jcOdds": 5.1,
-            "jcSavedVolume": 3403777.0,
-            "jcProfitLoss": 46945599.0,
-            "savedPopularity": 1273.0,
+            "jcSavedVolume": 3403777,
+            "jcProfitLoss": 46945599,
+            "savedPopularity": 1273,
             "doerPct": 19.93
           },
           {
             "team": "博尔顿",
             "bfOdds": 7.4,
-            "bfVolume": 20139.0,
-            "bfProfitLoss": -31572.0,
+            "bfVolume": 20139,
+            "bfProfitLoss": -31572,
             "jcOdds": 7.3,
-            "jcSavedVolume": 34022425.0,
-            "jcProfitLoss": -184058841.0,
-            "savedPopularity": 807.0,
+            "jcSavedVolume": 34022425,
+            "jcProfitLoss": -184058841,
+            "savedPopularity": 807,
             "doerPct": 12.63
           }
         ],
@@ -3469,12 +3590,12 @@
             "bfShare": 63.1,
             "jcSavedShare": 41.8,
             "northShare": 6.75,
-            "bfHotCold": -7.0,
-            "jcHotCold": -38.0,
-            "bfMarketIndex": 28.0,
-            "jcMarketIndex": 11.0,
-            "bfProfitIndex": 9.0,
-            "jcProfitIndex": 48.0
+            "bfHotCold": -7,
+            "jcHotCold": -38,
+            "bfMarketIndex": 28,
+            "jcMarketIndex": 11,
+            "bfProfitIndex": 9,
+            "jcProfitIndex": 48
           },
           {
             "team": "平局",
@@ -3483,12 +3604,12 @@
             "bfShare": 19.76,
             "jcSavedShare": 5.29,
             "northShare": 89.14,
-            "bfHotCold": 7.0,
-            "jcHotCold": -73.0,
-            "bfMarketIndex": 34.0,
-            "jcMarketIndex": 6.0,
-            "bfProfitIndex": -13.0,
-            "jcProfitIndex": 73.0
+            "bfHotCold": 7,
+            "jcHotCold": -73,
+            "bfMarketIndex": 34,
+            "jcMarketIndex": 6,
+            "bfProfitIndex": -13,
+            "jcProfitIndex": 73
           },
           {
             "team": "博尔顿",
@@ -3497,12 +3618,12 @@
             "bfShare": 17.15,
             "jcSavedShare": 52.91,
             "northShare": 4.11,
-            "bfHotCold": 23.0,
-            "jcHotCold": 281.0,
-            "bfMarketIndex": 38.0,
-            "jcMarketIndex": 83.0,
-            "bfProfitIndex": -27.0,
-            "jcProfitIndex": -286.0
+            "bfHotCold": 23,
+            "jcHotCold": 281,
+            "bfMarketIndex": 38,
+            "jcMarketIndex": 83,
+            "bfProfitIndex": -27,
+            "jcProfitIndex": -286
           }
         ],
         "exchange_scale": "适中",
@@ -3759,8 +3880,8 @@
               "7+": 0.056017
             },
             "top3_probabilities": {
-              "3": 0.219265,
               "2": 0.194955,
+              "3": 0.219265,
               "4": 0.184956
             },
             "team_goals_basis": "prematch_score_model_ratio",
@@ -3812,9 +3933,9 @@
             ],
             "funding_direction": "主胜",
             "hot_cold_index": [
-              -7.0,
-              7.0,
-              23.0
+              -7,
+              7,
+              23
             ],
             "institution_support": [
               67.62,
@@ -3895,7 +4016,7 @@
                 "market_at": "2026-12-29T13:22:07.602741+00:00",
                 "ordinary_top1": "胜",
                 "betfair_at": "2026-12-29T13:17:06.699861+00:00",
-                "jc_hot_cold": -38.0,
+                "jc_hot_cold": -38,
                 "macau_quote": {
                   "initial": "0.96 1.5 0.82",
                   "current": "0.84 1/1.5 0.94",
@@ -3965,10 +4086,10 @@
             "平"
           ],
           "delta": {
-            "胜": 0.0,
-            "平": 0.0
+            "胜": 0,
+            "平": 0
           },
-          "total_delta": 0.0
+          "total_delta": 0
         },
         "让球": {
           "previous_at": "2026-12-29T02:18:54.476456+00:00",
@@ -4081,35 +4202,35 @@
           {
             "team": "诺维奇",
             "bfOdds": 1.59,
-            "bfVolume": 26985.0,
-            "bfProfitLoss": 2785.0,
+            "bfVolume": 26985,
+            "bfProfitLoss": 2785,
             "jcOdds": 1.37,
-            "jcSavedVolume": 26566577.0,
-            "jcProfitLoss": 28857951.0,
-            "savedPopularity": 4034.0,
+            "jcSavedVolume": 26566577,
+            "jcProfitLoss": 28857951,
+            "savedPopularity": 4034,
             "doerPct": 62.38
           },
           {
             "team": "平局",
             "bfOdds": 4.6,
-            "bfVolume": 8913.0,
-            "bfProfitLoss": 4691.0,
+            "bfVolume": 8913,
+            "bfProfitLoss": 4691,
             "jcOdds": 4.25,
-            "jcSavedVolume": 3731998.0,
-            "jcProfitLoss": 49393170.0,
-            "savedPopularity": 1592.0,
+            "jcSavedVolume": 3731998,
+            "jcProfitLoss": 49393170,
+            "savedPopularity": 1592,
             "doerPct": 24.62
           },
           {
             "team": "查尔顿",
             "bfOdds": 6.2,
-            "bfVolume": 9793.0,
-            "bfProfitLoss": -15026.0,
+            "bfVolume": 9793,
+            "bfProfitLoss": -15026,
             "jcOdds": 5.75,
-            "jcSavedVolume": 34955586.0,
-            "jcProfitLoss": -135740459.0,
-            "savedPopularity": 841.0,
-            "doerPct": 13.0
+            "jcSavedVolume": 34955586,
+            "jcProfitLoss": -135740459,
+            "savedPopularity": 841,
+            "doerPct": 13
           }
         ],
         "index_rows": [
@@ -4120,12 +4241,12 @@
             "bfShare": 59.06,
             "jcSavedShare": 40.71,
             "northShare": 7.16,
-            "bfHotCold": -4.0,
-            "jcHotCold": -33.0,
-            "bfMarketIndex": 30.0,
-            "jcMarketIndex": 14.0,
-            "bfProfitIndex": 6.0,
-            "jcProfitIndex": 44.0
+            "bfHotCold": -4,
+            "jcHotCold": -33,
+            "bfMarketIndex": 30,
+            "jcMarketIndex": 14,
+            "bfProfitIndex": 6,
+            "jcProfitIndex": 44
           },
           {
             "team": "平局",
@@ -4134,12 +4255,12 @@
             "bfShare": 19.51,
             "jcSavedShare": 5.72,
             "northShare": 89.48,
-            "bfHotCold": -10.0,
-            "jcHotCold": -72.0,
-            "bfMarketIndex": 28.0,
-            "jcMarketIndex": 6.0,
-            "bfProfitIndex": 10.0,
-            "jcProfitIndex": 76.0
+            "bfHotCold": -10,
+            "jcHotCold": -72,
+            "bfMarketIndex": 28,
+            "jcMarketIndex": 6,
+            "bfProfitIndex": 10,
+            "jcProfitIndex": 76
           },
           {
             "team": "查尔顿",
@@ -4148,12 +4269,12 @@
             "bfShare": 21.43,
             "jcSavedShare": 53.57,
             "northShare": 3.35,
-            "bfHotCold": 27.0,
-            "jcHotCold": 213.0,
-            "bfMarketIndex": 42.0,
-            "jcMarketIndex": 79.0,
-            "bfProfitIndex": -33.0,
-            "jcProfitIndex": -208.0
+            "bfHotCold": 27,
+            "jcHotCold": 213,
+            "bfMarketIndex": 42,
+            "jcMarketIndex": 79,
+            "bfProfitIndex": -33,
+            "jcProfitIndex": -208
           }
         ],
         "exchange_scale": "较小",
@@ -4396,8 +4517,8 @@
               "7+": 0.03463
             },
             "top3_probabilities": {
-              "3": 0.224024,
               "2": 0.222393,
+              "3": 0.224024,
               "4": 0.16925
             },
             "team_goals_basis": "prematch_score_model_ratio",
@@ -4447,9 +4568,9 @@
             "watch": [],
             "funding_direction": "主胜",
             "hot_cold_index": [
-              -4.0,
-              -10.0,
-              27.0
+              -4,
+              -10,
+              27
             ],
             "institution_support": [
               61.34,
@@ -4575,7 +4696,7 @@
                   "market_at": "2026-12-29T13:22:29.873256+00:00",
                   "ordinary_top1": "胜",
                   "betfair_at": "2026-12-29T13:17:07.793438+00:00",
-                  "jc_hot_cold": -33.0,
+                  "jc_hot_cold": -33,
                   "macau_quote": {
                     "initial": "0.81 1 0.97",
                     "current": "0.89 1 0.89",
@@ -4592,7 +4713,7 @@
                 "market_at": "2026-12-29T13:22:29.873256+00:00",
                 "ordinary_top1": "胜",
                 "betfair_at": "2026-12-29T13:17:07.793438+00:00",
-                "jc_hot_cold": -33.0,
+                "jc_hot_cold": -33,
                 "macau_quote": {
                   "initial": "0.81 1 0.97",
                   "current": "0.89 1 0.89",
@@ -4769,34 +4890,34 @@
           {
             "team": "斯旺西",
             "bfOdds": 2.08,
-            "bfVolume": 107529.0,
-            "bfProfitLoss": -48117.0,
+            "bfVolume": 107529,
+            "bfProfitLoss": -48117,
             "jcOdds": 1.82,
-            "jcSavedVolume": 25101495.0,
-            "jcProfitLoss": 17650593.0,
-            "savedPopularity": 3277.0,
+            "jcSavedVolume": 25101495,
+            "jcProfitLoss": 17650593,
+            "savedPopularity": 3277,
             "doerPct": 45.54
           },
           {
             "team": "平局",
             "bfOdds": 3.95,
-            "bfVolume": 28960.0,
-            "bfProfitLoss": 61151.0,
+            "bfVolume": 28960,
+            "bfProfitLoss": 61151,
             "jcOdds": 3.2,
-            "jcSavedVolume": 3055797.0,
-            "jcProfitLoss": 53556764.0,
-            "savedPopularity": 2524.0,
+            "jcSavedVolume": 3055797,
+            "jcProfitLoss": 53556764,
+            "savedPopularity": 2524,
             "doerPct": 35.08
           },
           {
             "team": "女王巡游",
             "bfOdds": 3.8,
-            "bfVolume": 39054.0,
-            "bfProfitLoss": 27138.0,
+            "bfVolume": 39054,
+            "bfProfitLoss": 27138,
             "jcOdds": 3.6,
-            "jcSavedVolume": 35178022.0,
-            "jcProfitLoss": -63305565.0,
-            "savedPopularity": 1395.0,
+            "jcSavedVolume": 35178022,
+            "jcProfitLoss": -63305565,
+            "savedPopularity": 1395,
             "doerPct": 19.39
           }
         ],
@@ -4808,12 +4929,12 @@
             "bfShare": 61.26,
             "jcSavedShare": 39.63,
             "northShare": 7.04,
-            "bfHotCold": 29.0,
-            "jcHotCold": -16.0,
-            "bfMarketIndex": 46.0,
-            "jcMarketIndex": 25.0,
-            "bfProfitIndex": -27.0,
-            "jcProfitIndex": 28.0
+            "bfHotCold": 29,
+            "jcHotCold": -16,
+            "bfMarketIndex": 46,
+            "jcMarketIndex": 25,
+            "bfProfitIndex": -27,
+            "jcProfitIndex": 28
           },
           {
             "team": "平局",
@@ -4822,12 +4943,12 @@
             "bfShare": 16.5,
             "jcSavedShare": 4.82,
             "northShare": 92.27,
-            "bfHotCold": -36.0,
-            "jcHotCold": -80.0,
-            "bfMarketIndex": 24.0,
-            "jcMarketIndex": 5.0,
-            "bfProfitIndex": 35.0,
-            "jcProfitIndex": 85.0
+            "bfHotCold": -36,
+            "jcHotCold": -80,
+            "bfMarketIndex": 24,
+            "jcMarketIndex": 5,
+            "bfProfitIndex": 35,
+            "jcProfitIndex": 85
           },
           {
             "team": "女王巡游",
@@ -4836,12 +4957,12 @@
             "bfShare": 22.25,
             "jcSavedShare": 55.54,
             "northShare": 0.69,
-            "bfHotCold": -17.0,
-            "jcHotCold": 104.0,
-            "bfMarketIndex": 31.0,
-            "jcMarketIndex": 70.0,
-            "bfProfitIndex": 15.0,
-            "jcProfitIndex": -100.0
+            "bfHotCold": -17,
+            "jcHotCold": 104,
+            "bfMarketIndex": 31,
+            "jcMarketIndex": 70,
+            "bfProfitIndex": 15,
+            "jcProfitIndex": -100
           }
         ],
         "exchange_scale": "适中",
@@ -5084,8 +5205,8 @@
               "7+": 0.035007
             },
             "top3_probabilities": {
-              "3": 0.22401,
               "2": 0.221844,
+              "3": 0.22401,
               "4": 0.169648
             },
             "team_goals_basis": "prematch_score_model_ratio",
@@ -5135,9 +5256,9 @@
             "watch": [],
             "funding_direction": "主胜",
             "hot_cold_index": [
-              29.0,
-              -36.0,
-              -17.0
+              29,
+              -36,
+              -17
             ],
             "institution_support": [
               47.45,
@@ -5218,7 +5339,7 @@
                 "market_at": "2026-12-29T13:22:52.455249+00:00",
                 "ordinary_top1": "胜",
                 "betfair_at": "2026-12-29T13:17:08.835517+00:00",
-                "jc_hot_cold": -16.0,
+                "jc_hot_cold": -16,
                 "macau_quote": {
                   "initial": "0.93 0/0.5 0.85",
                   "current": "0.95 0.5 0.83",
@@ -5361,34 +5482,34 @@
           {
             "team": "德比郡",
             "bfOdds": 3.55,
-            "bfVolume": 14526.0,
-            "bfProfitLoss": 10655.0,
+            "bfVolume": 14526,
+            "bfProfitLoss": 10655,
             "jcOdds": 3.35,
-            "jcSavedVolume": 35166774.0,
-            "jcProfitLoss": -54372485.0,
-            "savedPopularity": 1138.0,
+            "jcSavedVolume": 35166774,
+            "jcProfitLoss": -54372485,
+            "savedPopularity": 1138,
             "doerPct": 14.65
           },
           {
             "team": "平局",
             "bfOdds": 3.55,
-            "bfVolume": 17172.0,
-            "bfProfitLoss": 1261.0,
+            "bfVolume": 17172,
+            "bfProfitLoss": 1261,
             "jcOdds": 3.15,
-            "jcSavedVolume": 2380137.0,
-            "jcProfitLoss": 55938776.0,
-            "savedPopularity": 3084.0,
+            "jcSavedVolume": 2380137,
+            "jcProfitLoss": 55938776,
+            "savedPopularity": 3084,
             "doerPct": 39.7
           },
           {
             "team": "谢菲联",
             "bfOdds": 2.3,
-            "bfVolume": 30524.0,
-            "bfProfitLoss": -7983.0,
+            "bfVolume": 30524,
+            "bfProfitLoss": -7983,
             "jcOdds": 1.91,
-            "jcSavedVolume": 25889297.0,
-            "jcProfitLoss": 13987651.0,
-            "savedPopularity": 3546.0,
+            "jcSavedVolume": 25889297,
+            "jcProfitLoss": 13987651,
+            "savedPopularity": 3546,
             "doerPct": 45.65
           }
         ],
@@ -5400,12 +5521,12 @@
             "bfShare": 23.35,
             "jcSavedShare": 55.44,
             "northShare": 3.54,
-            "bfHotCold": -19.0,
-            "jcHotCold": 90.0,
-            "bfMarketIndex": 28.0,
-            "jcMarketIndex": 67.0,
-            "bfProfitIndex": 17.0,
-            "jcProfitIndex": -86.0
+            "bfHotCold": -19,
+            "jcHotCold": 90,
+            "bfMarketIndex": 28,
+            "jcMarketIndex": 67,
+            "bfProfitIndex": 17,
+            "jcProfitIndex": -86
           },
           {
             "team": "平局",
@@ -5414,12 +5535,12 @@
             "bfShare": 27.6,
             "jcSavedShare": 3.75,
             "northShare": 88.65,
-            "bfHotCold": -4.0,
-            "jcHotCold": -86.0,
-            "bfMarketIndex": 33.0,
-            "jcMarketIndex": 4.0,
-            "bfProfitIndex": 2.0,
-            "jcProfitIndex": 88.0
+            "bfHotCold": -4,
+            "jcHotCold": -86,
+            "bfMarketIndex": 33,
+            "jcMarketIndex": 4,
+            "bfProfitIndex": 2,
+            "jcProfitIndex": 88
           },
           {
             "team": "谢菲联",
@@ -5428,12 +5549,12 @@
             "bfShare": 49.06,
             "jcSavedShare": 40.81,
             "northShare": 7.81,
-            "bfHotCold": 16.0,
-            "jcHotCold": -3.0,
-            "bfMarketIndex": 38.0,
-            "jcMarketIndex": 28.0,
-            "bfProfitIndex": -13.0,
-            "jcProfitIndex": 22.0
+            "bfHotCold": 16,
+            "jcHotCold": -3,
+            "bfMarketIndex": 38,
+            "jcMarketIndex": 28,
+            "bfProfitIndex": -13,
+            "jcProfitIndex": 22
           }
         ],
         "exchange_scale": null,
@@ -5676,9 +5797,9 @@
               "7+": 0.015118
             },
             "top3_probabilities": {
+              "1": 0.201212,
               "2": 0.254802,
-              "3": 0.21511,
-              "1": 0.201212
+              "3": 0.21511
             },
             "team_goals_basis": "prematch_score_model_ratio",
             "team_goals_type": "market_implied_not_xg",
@@ -5727,9 +5848,9 @@
             "watch": [],
             "funding_direction": "客胜",
             "hot_cold_index": [
-              -19.0,
-              -4.0,
-              16.0
+              -19,
+              -4,
+              16
             ],
             "institution_support": [
               28.91,
@@ -5855,7 +5976,7 @@
                   "market_at": "2026-12-29T13:23:14.474594+00:00",
                   "ordinary_top1": "负",
                   "betfair_at": "2026-12-29T13:18:42.042162+00:00",
-                  "jc_hot_cold": -3.0,
+                  "jc_hot_cold": -3,
                   "macau_quote": {
                     "initial": "0.89 -0/0.5 0.89",
                     "current": "0.87 -0/0.5 0.91",
@@ -5872,7 +5993,7 @@
                 "market_at": "2026-12-29T13:23:14.474594+00:00",
                 "ordinary_top1": "负",
                 "betfair_at": "2026-12-29T13:18:42.042162+00:00",
-                "jc_hot_cold": -3.0,
+                "jc_hot_cold": -3,
                 "macau_quote": {
                   "initial": "0.89 -0/0.5 0.89",
                   "current": "0.87 -0/0.5 0.91",
@@ -6317,9 +6438,9 @@
               "7+": 0.014636
             },
             "top3_probabilities": {
+              "1": 0.203254,
               "2": 0.255688,
-              "3": 0.214433,
-              "1": 0.203254
+              "3": 0.214433
             },
             "team_goals_basis": "prematch_score_model_ratio",
             "team_goals_type": "market_implied_not_xg",
@@ -6868,9 +6989,9 @@
               "7+": 0.01438
             },
             "top3_probabilities": {
+              "1": 0.204363,
               "2": 0.25616,
-              "3": 0.214056,
-              "1": 0.204363
+              "3": 0.214056
             },
             "team_goals_basis": "prematch_score_model_ratio",
             "team_goals_type": "market_implied_not_xg",
@@ -7124,7 +7245,7 @@
       "away": "狼队",
       "kickoff": "2026-12-30 03:45",
       "spf": [
-        5.0,
+        5,
         3.95,
         1.46
       ],
@@ -7166,34 +7287,34 @@
           {
             "team": "沃特福德",
             "bfOdds": 5.4,
-            "bfVolume": 43048.0,
-            "bfProfitLoss": -91394.0,
-            "jcOdds": 5.0,
-            "jcSavedVolume": 34080573.0,
-            "jcProfitLoss": -108786490.0,
-            "savedPopularity": 944.0,
+            "bfVolume": 43048,
+            "bfProfitLoss": -91394,
+            "jcOdds": 5,
+            "jcSavedVolume": 34080573,
+            "jcProfitLoss": -108786490,
+            "savedPopularity": 944,
             "doerPct": 12.71
           },
           {
             "team": "平局",
             "bfOdds": 4.3,
-            "bfVolume": 20534.0,
-            "bfProfitLoss": 52769.0,
+            "bfVolume": 20534,
+            "bfProfitLoss": 52769,
             "jcOdds": 3.95,
-            "jcSavedVolume": 794261.0,
-            "jcProfitLoss": 58479044.0,
-            "savedPopularity": 1781.0,
+            "jcSavedVolume": 794261,
+            "jcProfitLoss": 58479044,
+            "savedPopularity": 1781,
             "doerPct": 23.98
           },
           {
             "team": "狼队",
             "bfOdds": 1.73,
-            "bfVolume": 77483.0,
-            "bfProfitLoss": 7019.0,
+            "bfVolume": 77483,
+            "bfProfitLoss": 7019,
             "jcOdds": 1.46,
-            "jcSavedVolume": 26741541.0,
-            "jcProfitLoss": 22573725.0,
-            "savedPopularity": 4703.0,
+            "jcSavedVolume": 26741541,
+            "jcProfitLoss": 22573725,
+            "savedPopularity": 4703,
             "doerPct": 63.31
           }
         ],
@@ -7205,12 +7326,12 @@
             "bfShare": 30.52,
             "jcSavedShare": 55.31,
             "northShare": 1.26,
-            "bfHotCold": 57.0,
-            "jcHotCold": 184.0,
-            "bfMarketIndex": 51.0,
-            "jcMarketIndex": 80.0,
-            "bfProfitIndex": -65.0,
-            "jcProfitIndex": -177.0
+            "bfHotCold": 57,
+            "jcHotCold": 184,
+            "bfMarketIndex": 51,
+            "jcMarketIndex": 80,
+            "bfProfitIndex": -65,
+            "jcProfitIndex": -177
           },
           {
             "team": "平局",
@@ -7219,12 +7340,12 @@
             "bfShare": 14.56,
             "jcSavedShare": 1.29,
             "northShare": 90.96,
-            "bfHotCold": -37.0,
-            "jcHotCold": -96.0,
-            "bfMarketIndex": 19.0,
-            "jcMarketIndex": 1.0,
-            "bfProfitIndex": 37.0,
-            "jcProfitIndex": 95.0
+            "bfHotCold": -37,
+            "jcHotCold": -96,
+            "bfMarketIndex": 19,
+            "jcMarketIndex": 1,
+            "bfProfitIndex": 37,
+            "jcProfitIndex": 95
           },
           {
             "team": "狼队",
@@ -7233,12 +7354,12 @@
             "bfShare": 54.93,
             "jcSavedShare": 43.4,
             "northShare": 7.79,
-            "bfHotCold": -4.0,
-            "jcHotCold": -23.0,
-            "bfMarketIndex": 29.0,
-            "jcMarketIndex": 18.0,
-            "bfProfitIndex": 5.0,
-            "jcProfitIndex": 37.0
+            "bfHotCold": -4,
+            "jcHotCold": -23,
+            "bfMarketIndex": 29,
+            "jcMarketIndex": 18,
+            "bfProfitIndex": 5,
+            "jcProfitIndex": 37
           }
         ],
         "exchange_scale": "适中",
@@ -7548,9 +7669,9 @@
             ],
             "funding_direction": "客胜",
             "hot_cold_index": [
-              57.0,
-              -37.0,
-              -4.0
+              57,
+              -37,
+              -4
             ],
             "institution_support": [
               19.39,
@@ -7631,7 +7752,7 @@
                 "market_at": "2026-12-29T13:24:22.002876+00:00",
                 "ordinary_top1": "负",
                 "betfair_at": "2026-12-29T13:17:27.778608+00:00",
-                "jc_hot_cold": -23.0,
+                "jc_hot_cold": -23,
                 "macau_quote": {
                   "initial": "1.01 -1 0.77",
                   "current": "1.00 -0.5/1 0.78",
@@ -8006,9 +8127,9 @@
               "7+": 0.081295
             },
             "top3_probabilities": {
+              "2": 0.169687,
               "3": 0.20895,
-              "4": 0.192974,
-              "2": 0.169687
+              "4": 0.192974
             },
             "team_goals_basis": "prematch_score_model_ratio",
             "team_goals_type": "market_implied_not_xg",
@@ -8236,14 +8357,14 @@
             "让平"
           ],
           "delta": {
-            "让负": -1.0,
+            "让负": -1,
             "让平": 1.46
           },
           "total_delta": 0.46,
           "market_delta": {
             "让胜": -0.46,
             "让平": 1.46,
-            "让负": -1.0
+            "让负": -1
           },
           "market_previous_at": "2026-12-29T02:20:06.774609+00:00"
         }
@@ -8379,34 +8500,34 @@
           {
             "team": "埃弗顿",
             "bfOdds": 5.5,
-            "bfVolume": 166887.0,
-            "bfProfitLoss": 1287525.0,
+            "bfVolume": 166887,
+            "bfProfitLoss": 1287525,
             "jcOdds": 5.25,
-            "jcSavedVolume": 33939892.0,
-            "jcProfitLoss": -112667520.0,
-            "savedPopularity": 777.0,
+            "jcSavedVolume": 33939892,
+            "jcProfitLoss": -112667520,
+            "savedPopularity": 777,
             "doerPct": 8.14
           },
           {
             "team": "平局",
             "bfOdds": 4.3,
-            "bfVolume": 230125.0,
-            "bfProfitLoss": 1215866.0,
+            "bfVolume": 230125,
+            "bfProfitLoss": 1215866,
             "jcOdds": 4.35,
-            "jcSavedVolume": 2247057.0,
-            "jcProfitLoss": 55742215.0,
-            "savedPopularity": 1964.0,
+            "jcSavedVolume": 2247057,
+            "jcProfitLoss": 55742215,
+            "savedPopularity": 1964,
             "doerPct": 20.57
           },
           {
             "team": "曼城",
             "bfOdds": 1.69,
-            "bfVolume": 1808391.0,
-            "bfProfitLoss": -850778.0,
+            "bfVolume": 1808391,
+            "bfProfitLoss": -850778,
             "jcOdds": 1.39,
-            "jcSavedVolume": 29329964.0,
-            "jcProfitLoss": 24748263.0,
-            "savedPopularity": 6806.0,
+            "jcSavedVolume": 29329964,
+            "jcProfitLoss": 24748263,
+            "savedPopularity": 6806,
             "doerPct": 71.29
           }
         ],
@@ -8418,12 +8539,12 @@
             "bfShare": 7.57,
             "jcSavedShare": 51.8,
             "northShare": 23.3,
-            "bfHotCold": -60.0,
-            "jcHotCold": 175.0,
-            "bfMarketIndex": 18.0,
-            "jcMarketIndex": 78.0,
-            "bfProfitIndex": 58.0,
-            "jcProfitIndex": -172.0
+            "bfHotCold": -60,
+            "jcHotCold": 175,
+            "bfMarketIndex": 18,
+            "jcMarketIndex": 78,
+            "bfProfitIndex": 58,
+            "jcProfitIndex": -172
           },
           {
             "team": "平局",
@@ -8432,26 +8553,26 @@
             "bfShare": 10.43,
             "jcSavedShare": 3.43,
             "northShare": 15.33,
-            "bfHotCold": -54.0,
-            "jcHotCold": -87.0,
-            "bfMarketIndex": 20.0,
-            "jcMarketIndex": 4.0,
-            "bfProfitIndex": 55.0,
-            "jcProfitIndex": 85.0
+            "bfHotCold": -54,
+            "jcHotCold": -87,
+            "bfMarketIndex": 20,
+            "jcMarketIndex": 4,
+            "bfProfitIndex": 55,
+            "jcProfitIndex": 85
           },
           {
             "team": "曼城",
             "avgOdds": 1.62,
             "avgProb": 58.62,
-            "bfShare": 82.0,
+            "bfShare": 82,
             "jcSavedShare": 44.77,
             "northShare": 61.38,
-            "bfHotCold": 40.0,
-            "jcHotCold": -23.0,
-            "bfMarketIndex": 62.0,
-            "jcMarketIndex": 18.0,
-            "bfProfitIndex": -39.0,
-            "jcProfitIndex": 38.0
+            "bfHotCold": 40,
+            "jcHotCold": -23,
+            "bfMarketIndex": 62,
+            "jcMarketIndex": 18,
+            "bfProfitIndex": -39,
+            "jcProfitIndex": 38
           }
         ],
         "exchange_scale": "较大",
@@ -8714,8 +8835,8 @@
               "7+": 0.040861
             },
             "top3_probabilities": {
-              "3": 0.223368,
               "2": 0.213654,
+              "3": 0.223368,
               "4": 0.175144
             },
             "team_goals_basis": "prematch_score_model_ratio",
@@ -8765,9 +8886,9 @@
             "watch": [],
             "funding_direction": "客胜",
             "hot_cold_index": [
-              -60.0,
-              -54.0,
-              40.0
+              -60,
+              -54,
+              40
             ],
             "institution_support": [
               18.88,
@@ -8809,7 +8930,7 @@
                 "handicap_fair_gap": 0.013787660739984164,
                 "handicap_top_sp": 2.35,
                 "asian_no_retreat": true,
-                "macau_total": 3.0,
+                "macau_total": 3,
                 "william_move": 0.010144700356210512,
                 "common_b": false,
                 "market_captured_at": "2026-12-29T13:25:07.054331+00:00",
@@ -8848,7 +8969,7 @@
                 "market_at": "2026-12-29T13:25:07.054331+00:00",
                 "ordinary_top1": "负",
                 "betfair_at": "2026-12-29T13:17:25.500012+00:00",
-                "jc_hot_cold": -23.0,
+                "jc_hot_cold": -23,
                 "macau_quote": {
                   "initial": "1.02 -0.5/1 0.82",
                   "current": "1.05 -0.5/1 0.79",
@@ -9318,8 +9439,8 @@
               "7+": 0.036057
             },
             "top3_probabilities": {
-              "3": 0.223952,
               "2": 0.220328,
+              "3": 0.223952,
               "4": 0.170726
             },
             "team_goals_basis": "prematch_score_model_ratio",
@@ -9404,7 +9525,7 @@
                 "handicap_fair_gap": 0.4410373511662046,
                 "handicap_top_sp": 1.38,
                 "asian_no_retreat": false,
-                "macau_total": 3.0,
+                "macau_total": 3,
                 "william_move": -0.03306593621600479,
                 "common_b": false,
                 "market_captured_at": "2026-12-29T13:25:29.070314+00:00",
@@ -9588,7 +9709,7 @@
       "spf": [
         1.53,
         3.5,
-        5.0
+        5
       ],
       "rqspf": [
         2.85,
@@ -9628,34 +9749,34 @@
           {
             "team": "本菲卡",
             "bfOdds": 1.72,
-            "bfVolume": 240718.0,
-            "bfProfitLoss": -123578.0,
+            "bfVolume": 240718,
+            "bfProfitLoss": -123578,
             "jcOdds": 1.53,
-            "jcSavedVolume": 6688044.0,
-            "jcProfitLoss": 17623240.0,
-            "savedPopularity": 2780.0,
+            "jcSavedVolume": 6688044,
+            "jcProfitLoss": 17623240,
+            "savedPopularity": 2780,
             "doerPct": 42.13
           },
           {
             "team": "平局",
             "bfOdds": 4.4,
-            "bfVolume": 33758.0,
-            "bfProfitLoss": 141922.0,
+            "bfVolume": 33758,
+            "bfProfitLoss": 141922,
             "jcOdds": 3.5,
-            "jcSavedVolume": 2441570.0,
-            "jcProfitLoss": 19310452.0,
-            "savedPopularity": 2975.0,
+            "jcSavedVolume": 2441570,
+            "jcProfitLoss": 19310452,
+            "savedPopularity": 2975,
             "doerPct": 45.08
           },
           {
             "team": "里斯本",
             "bfOdds": 5.4,
-            "bfVolume": 15981.0,
-            "bfProfitLoss": 204160.0,
-            "jcOdds": 5.0,
-            "jcSavedVolume": 18726333.0,
-            "jcProfitLoss": -65775718.0,
-            "savedPopularity": 844.0,
+            "bfVolume": 15981,
+            "bfProfitLoss": 204160,
+            "jcOdds": 5,
+            "jcSavedVolume": 18726333,
+            "jcProfitLoss": -65775718,
+            "savedPopularity": 844,
             "doerPct": 12.79
           }
         ],
@@ -9667,12 +9788,12 @@
             "bfShare": 82.88,
             "jcSavedShare": 24.01,
             "northShare": 45.35,
-            "bfHotCold": 46.0,
-            "jcHotCold": -58.0,
-            "bfMarketIndex": 64.0,
-            "jcMarketIndex": 9.0,
-            "bfProfitIndex": -43.0,
-            "jcProfitIndex": 63.0
+            "bfHotCold": 46,
+            "jcHotCold": -58,
+            "bfMarketIndex": 64,
+            "jcMarketIndex": 9,
+            "bfProfitIndex": -43,
+            "jcProfitIndex": 63
           },
           {
             "team": "平局",
@@ -9681,12 +9802,12 @@
             "bfShare": 11.62,
             "jcSavedShare": 8.76,
             "northShare": 19.29,
-            "bfHotCold": -51.0,
-            "jcHotCold": -62.0,
-            "bfMarketIndex": 23.0,
-            "jcMarketIndex": 8.0,
-            "bfProfitIndex": 49.0,
-            "jcProfitIndex": 69.0
+            "bfHotCold": -51,
+            "jcHotCold": -62,
+            "bfMarketIndex": 23,
+            "jcMarketIndex": 8,
+            "bfProfitIndex": 49,
+            "jcProfitIndex": 69
           },
           {
             "team": "里斯本",
@@ -9695,12 +9816,12 @@
             "bfShare": 5.5,
             "jcSavedShare": 67.23,
             "northShare": 35.36,
-            "bfHotCold": -72.0,
-            "jcHotCold": 240.0,
-            "bfMarketIndex": 13.0,
-            "jcMarketIndex": 83.0,
-            "bfProfitIndex": 70.0,
-            "jcProfitIndex": -236.0
+            "bfHotCold": -72,
+            "jcHotCold": 240,
+            "bfMarketIndex": 13,
+            "jcMarketIndex": 83,
+            "bfProfitIndex": 70,
+            "jcProfitIndex": -236
           }
         ],
         "exchange_scale": null,
@@ -9963,8 +10084,8 @@
               "7+": 0.038993
             },
             "top3_probabilities": {
-              "3": 0.223652,
               "2": 0.216201,
+              "3": 0.223652,
               "4": 0.17352
             },
             "team_goals_basis": "prematch_score_model_ratio",
@@ -10014,9 +10135,9 @@
             "watch": [],
             "funding_direction": "主胜",
             "hot_cold_index": [
-              46.0,
-              -51.0,
-              -72.0
+              46,
+              -51,
+              -72
             ],
             "institution_support": [
               56.65,
@@ -10058,7 +10179,7 @@
                 "handicap_fair_gap": 0.10223465234126217,
                 "handicap_top_sp": 2.14,
                 "asian_no_retreat": true,
-                "macau_total": 3.0,
+                "macau_total": 3,
                 "william_move": 0.008725051613568402,
                 "common_b": false,
                 "market_captured_at": "2026-12-29T13:25:51.600334+00:00",
@@ -10291,64 +10412,64 @@
   "generated_at": "2026-12-29T13:29:01.439787+00:00",
   "metrics": {
     "total": 16,
-    "settled": 1,
-    "pending": 15,
-    "top1_hit_rate": 0.0,
+    "settled": 2,
+    "pending": 14,
+    "top1_hit_rate": 0,
     "module_hits": {
       "胜平负Top1": {
         "hit": 0,
-        "total": 1,
-        "rate": 0.0
+        "total": 2,
+        "rate": 0
       },
       "胜平负Top2": {
         "hit": 1,
-        "total": 1,
-        "rate": 1.0
+        "total": 2,
+        "rate": 0.5
       },
       "让球Top1": {
-        "hit": 1,
-        "total": 1,
-        "rate": 1.0
+        "hit": 2,
+        "total": 2,
+        "rate": 1
       },
       "让球Top2": {
-        "hit": 1,
-        "total": 1,
-        "rate": 1.0
+        "hit": 2,
+        "total": 2,
+        "rate": 1
       },
       "比分Top1": {
         "hit": 0,
-        "total": 1,
-        "rate": 0.0
+        "total": 2,
+        "rate": 0
       },
       "比分Top3": {
         "hit": 1,
-        "total": 1,
-        "rate": 1.0
+        "total": 2,
+        "rate": 0.5
       },
       "比分Top4": {
         "hit": 1,
-        "total": 1,
-        "rate": 1.0
+        "total": 2,
+        "rate": 0.5
       },
       "总进球Top1": {
         "hit": 0,
-        "total": 1,
-        "rate": 0.0
+        "total": 2,
+        "rate": 0
       },
       "总进球Top3": {
-        "hit": 1,
-        "total": 1,
-        "rate": 1.0
+        "hit": 2,
+        "total": 2,
+        "rate": 1
       },
       "半全场Top1": {
         "hit": 0,
-        "total": 1,
-        "rate": 0.0
+        "total": 2,
+        "rate": 0
       },
       "半全场Top3": {
         "hit": 1,
-        "total": 1,
-        "rate": 1.0
+        "total": 2,
+        "rate": 0.5
       },
       "今日优选Top1": {
         "hit": 0,
@@ -10366,9 +10487,9 @@
         "rate": null
       },
       "冷门预警": {
-        "hit": 0,
-        "total": 0,
-        "rate": null
+        "hit": 1,
+        "total": 1,
+        "rate": 1
       },
       "单选精选": {
         "hit": 0,
@@ -10379,116 +10500,116 @@
     "module_stats": {
       "胜平负": {
         "predicted": 16,
-        "verified": 1,
-        "pending": 15,
+        "verified": 2,
+        "pending": 14,
         "evaluation": {
           "hit": 1,
-          "total": 1,
-          "rate": 1.0
+          "total": 2,
+          "rate": 0.5
         },
         "rates": {
           "Top1": {
             "hit": 0,
-            "total": 1,
-            "rate": 0.0
+            "total": 2,
+            "rate": 0
           },
           "Top2": {
             "hit": 1,
-            "total": 1,
-            "rate": 1.0
+            "total": 2,
+            "rate": 0.5
           }
         }
       },
       "让球": {
         "predicted": 16,
-        "verified": 1,
-        "pending": 15,
+        "verified": 2,
+        "pending": 14,
         "evaluation": {
-          "hit": 1,
-          "total": 1,
-          "rate": 1.0
+          "hit": 2,
+          "total": 2,
+          "rate": 1
         },
         "rates": {
           "Top1": {
-            "hit": 1,
-            "total": 1,
-            "rate": 1.0
+            "hit": 2,
+            "total": 2,
+            "rate": 1
           },
           "Top2": {
-            "hit": 1,
-            "total": 1,
-            "rate": 1.0
+            "hit": 2,
+            "total": 2,
+            "rate": 1
           }
         }
       },
       "比分": {
         "predicted": 16,
-        "verified": 1,
-        "pending": 15,
+        "verified": 2,
+        "pending": 14,
         "evaluation": {
           "hit": 1,
-          "total": 1,
-          "rate": 1.0
+          "total": 2,
+          "rate": 0.5
         },
         "rates": {
           "Top1": {
             "hit": 0,
-            "total": 1,
-            "rate": 0.0
+            "total": 2,
+            "rate": 0
           },
           "Top3": {
             "hit": 1,
-            "total": 1,
-            "rate": 1.0
+            "total": 2,
+            "rate": 0.5
           },
           "Top4": {
             "hit": 1,
-            "total": 1,
-            "rate": 1.0
+            "total": 2,
+            "rate": 0.5
           }
         }
       },
       "总进球": {
         "predicted": 16,
-        "verified": 1,
-        "pending": 15,
+        "verified": 2,
+        "pending": 14,
         "evaluation": {
-          "hit": 1,
-          "total": 1,
-          "rate": 1.0
+          "hit": 2,
+          "total": 2,
+          "rate": 1
         },
         "rates": {
           "Top1": {
             "hit": 0,
-            "total": 1,
-            "rate": 0.0
+            "total": 2,
+            "rate": 0
           },
           "Top3": {
-            "hit": 1,
-            "total": 1,
-            "rate": 1.0
+            "hit": 2,
+            "total": 2,
+            "rate": 1
           }
         }
       },
       "半全场": {
         "predicted": 16,
-        "verified": 1,
-        "pending": 15,
+        "verified": 2,
+        "pending": 14,
         "evaluation": {
           "hit": 1,
-          "total": 1,
-          "rate": 1.0
+          "total": 2,
+          "rate": 0.5
         },
         "rates": {
           "Top1": {
             "hit": 0,
-            "total": 1,
-            "rate": 0.0
+            "total": 2,
+            "rate": 0
           },
           "Top3": {
             "hit": 1,
-            "total": 1,
-            "rate": 1.0
+            "total": 2,
+            "rate": 0.5
           }
         }
       },
@@ -10521,18 +10642,18 @@
       },
       "冷门预警": {
         "predicted": 6,
-        "verified": 0,
-        "pending": 6,
+        "verified": 1,
+        "pending": 5,
         "evaluation": {
-          "hit": 0,
-          "total": 0,
-          "rate": null
+          "hit": 1,
+          "total": 1,
+          "rate": 1
         },
         "rates": {
           "": {
-            "hit": 0,
-            "total": 0,
-            "rate": null
+            "hit": 1,
+            "total": 1,
+            "rate": 1
           }
         }
       },
