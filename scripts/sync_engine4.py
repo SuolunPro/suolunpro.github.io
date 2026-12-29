@@ -412,7 +412,22 @@ def retain_half_full_double_locks(doc, existing):
                 continue
         except (ValueError, TypeError, KeyError):
             continue
-        row["half_full_double"] = copy.deepcopy({f:p[f] for f in ("version","direction","predicted_at","locked_at")})
+        payload = {f:p[f] for f in ("version","direction","predicted_at","locked_at")}
+        # Keep the earliest valid pre-cutoff withdrawal even if a subsequent feed omits it.
+        for candidate in (p, row.get("half_full_double")):
+            if not isinstance(candidate, dict) or any(candidate.get(f) != payload[f] for f in ("version","direction","predicted_at","locked_at")):
+                continue
+            if candidate.get("withdrawal_reason") != "FORMAL_COLD_WARNING" or not candidate.get("withdrawn_at"):
+                continue
+            try:
+                withdrawal = local(candidate["withdrawn_at"])
+                if not (now <= withdrawal < min(ends)):
+                    continue
+                if not payload.get("withdrawn_at") or withdrawal < local(payload["withdrawn_at"]):
+                    payload.update(withdrawn_at=candidate["withdrawn_at"], withdrawal_reason="FORMAL_COLD_WARNING")
+            except (ValueError, TypeError, KeyError):
+                continue
+        row["half_full_double"] = copy.deepcopy(payload)
 
 def public_snapshot(doc, existing, instant):
     """Freeze the published forecast while allowing verified settlements to advance."""
