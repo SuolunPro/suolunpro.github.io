@@ -344,3 +344,35 @@ test('all module render paths retain the selected report update time, intelligen
   assert(render.indexOf('renderPredictionUpdated(latestPredictionTime(report))')<render.indexOf("if(active==='6球／7+进球关注')"));
   assert(!script.includes("$('prediction-updated').textContent=''"));
 });
+
+test('会员首页只显示有效VIP剩余时间，实时日期和注销复位',()=>{
+  const src=script.slice(script.indexOf('    const parseExpiry='),script.indexOf('    async function getJson(path)'));
+  const nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,textContent:'',title:'',setAttribute(k,v){this[k]=v}});return nodes.get(id)};
+  let now=Date.parse('2026-12-29T23:00:00Z');
+  class TestDate extends Date{static now(){return now}}
+  const ctx=vm.createContext({$,Date:TestDate});
+  vm.runInContext(src,ctx);
+  const expires='2027-01-16T23:01:00Z';
+  ctx.renderVipAccountRemaining(expires);
+  assert.equal($('v4-account-vip').hidden,false);
+  assert.equal($('v4-account-remaining').textContent,'剩余19天');
+  assert.match($('v4-account')['aria-label'],/VIP · 剩余19天/);
+  assert.match($('v4-account').title,/有效期至/);
+  now+=60000;
+  ctx.renderVipAccountRemaining(expires);
+  assert.equal($('v4-account-remaining').textContent,'剩余18天');
+  now=Date.parse('2027-01-16T04:00:00Z');
+  ctx.renderVipAccountRemaining(expires);
+  assert.equal($('v4-account-remaining').textContent,'剩余不足1天');
+  now=Date.parse(expires);
+  ctx.renderVipAccountRemaining(expires);
+  assert.equal($('v4-account-vip').hidden,true);
+  assert.equal($('v4-account-remaining').textContent,'我的会员');
+  ctx.renderVipAccountRemaining('invalid');
+  assert.equal($('v4-account').title,'');
+  ctx.renderVipAccountRemaining(null);
+  assert.equal($('v4-account-vip').hidden,true);
+  assert.equal(ctx.vipRemainingText('2026-12-30 23:00:00+00',Date.parse('2026-12-29T23:00:00Z')),'剩余1天');
+  assert.match(script,/renderVipAccountRemaining\(vipMember\.expires_at\);\s+refreshInFlight=true/);
+  assert.match(script,/if\(!scheduleVipExpiry\(me\.expires_at\)\)return;\s+let overlay=/);
+});

@@ -277,7 +277,7 @@
     <header class="hero">
       <div class="brandbar">
         <div class="brand"><img class="logo" src="./assets/ninety-mark-avatar.jpg" width="40" height="40" alt="九十刻度图标"><div><strong>九十刻度</strong><small>NINETY MARK</small></div></div>
-        <button class="version v4-account-button" id="v4-account" type="button">我的会员</button>
+        <button class="version v4-account-button" id="v4-account" type="button" aria-label="我的会员"><span class="v4-account-vip" id="v4-account-vip" hidden>VIP</span><span id="v4-account-remaining">我的会员</span></button>
       </div>
       <details class="prediction-guide" id="prediction-guide">
         <summary aria-label="赛前动态研判 · 赛前冻结 · 赛后核验，查看研判说明"><span class="prediction-guide-icon" aria-hidden="true">i</span><span>赛前动态研判 · 赛前冻结 · 赛后核验</span></summary>
@@ -332,7 +332,8 @@
     .vip-panel button{width:100%;margin-top:20px;padding:12px;border:0;border-radius:8px;background:#c8a762;color:#081321;font-weight:800}
     .vip-panel #vip-error{color:#ffc3c3;min-height:20px}
     .vip-panel .vip-legal{font-size:11px}
-    .v4-account-button{border:1px solid #ffffff80;border-radius:7px;background:transparent;color:#fff;padding:6px 9px}
+    .v4-account-button{border:1px solid #ffffff80;border-radius:7px;background:transparent;color:#fff;padding:6px 9px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;flex:none;font-size:clamp(10px,2.8vw,12px)}
+    .v4-account-vip{font-weight:800;color:#ffe1a0;letter-spacing:.02em}.v4-account-vip:not([hidden])::after{content:" ·";color:#fff;font-weight:400}.v4-account-vip[hidden]{display:none!important}
 
   .linked-intel-slot{margin-top:12px;padding-top:11px;border-top:1px solid #e1e4e8;min-width:0}
   .linked-intel-slot[hidden]{display:none!important}
@@ -423,6 +424,22 @@
     function forgetVipCode(){try{localStorage.removeItem(VIP_REMEMBER_KEY)}catch(_){}}
     let vipCode=rememberedVipCode();
     const parseExpiry=value=>new Date(String(value||'').replace(' ','T').replace(/\+00$/,'Z'));
+    function vipRemainingText(expiresAt,now=Date.now()){
+      const deadline=parseExpiry(expiresAt).getTime();
+      const remaining=deadline-now;
+      if(!Number.isFinite(remaining)||remaining<=0)return '';
+      if(remaining<86400000)return '剩余不足1天';
+      return '剩余'+Math.ceil(remaining/86400000)+'天';
+    }
+    function renderVipAccountRemaining(expiresAt){
+      const button=$('v4-account'),prefix=$('v4-account-vip'),label=$('v4-account-remaining');
+      if(!button||!prefix||!label)return;
+      const remaining=vipRemainingText(expiresAt);
+      prefix.hidden=!remaining;
+      label.textContent=remaining||'我的会员';
+      button.setAttribute('aria-label',remaining?'我的会员，VIP · '+remaining:'我的会员');
+      button.title=remaining?'有效期至 '+parseExpiry(expiresAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}):'';
+    }
     async function getJson(path){
       const response=await fetch(path+(path.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});
       if(!response.ok)throw Error('HTTP '+response.status);
@@ -448,6 +465,7 @@
         vipShowGate(VIP_EXPIRED_MESSAGE,true);
         return false;
       }
+      renderVipAccountRemaining(expiresAt);
       // Browser timers have a maximum delay; re-arm for long memberships.
       vipExpiryTimer=setTimeout(()=>{
         if(!vipMember)return;
@@ -463,6 +481,7 @@
       window.engine4AdminDevice?.suspend();
       adminVerified=false;deviceVerified=false;document.getElementById('admin-email-notice')?.remove();
       document.getElementById('tricoreAdminPanel')?.remove();handicapAdminRequest++;featuredRequest++;vipCode='';vipMember=null;if(!preserveRemembered)forgetVipCode();
+      renderVipAccountRemaining(null);
       $('matches').replaceChildren();navigation();
       $('v4-app').hidden=true;$('vip-gate').hidden=false;$('vip-error').textContent=message;
     }
@@ -509,7 +528,6 @@
       }else{
         window.scrollTo({left:0,top:0,behavior:'instant'});
       }
-      $('v4-account').title=me.email+' · 有效期至 '+new Date(me.expires_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'});
       // Existing member code is only a candidate hint; real admin rights require a verified Auth session.
       if(isAdminCandidate())resumeAdminSession({interactive}).catch(()=>{});
       else {window.engine4AdminSession?.suspend();window.engine4AdminDevice?.suspend();setDeviceVerified(false)}
@@ -545,6 +563,7 @@
       try{me=await checkMember(vipCode);vipMember=me}
       catch(_){vipShowGate('会员资格已失效，请重新登录。');return}
       if(!me){vipShowGate('登录状态已失效，请重新登录。');return}
+      if(!scheduleVipExpiry(me.expires_at))return;
       let overlay=document.getElementById('vip-profile-overlay');
       if(!overlay){
         overlay=document.createElement('div');overlay.id='vip-profile-overlay';
@@ -3539,6 +3558,7 @@
       if(!vipMember||parseExpiry(vipMember.expires_at).getTime()<=Date.now()){
         vipShowGate(VIP_EXPIRED_MESSAGE,true);return;
       }
+      renderVipAccountRemaining(vipMember.expires_at);
       refreshInFlight=true;
       try{
         const today=saleDateFormat.format(new Date());
