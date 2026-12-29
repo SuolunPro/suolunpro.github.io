@@ -66,7 +66,7 @@ test('WATCH-only days show amber observation cards without directions or formal 
   const page = dashboard();
   page.render([watch]);
   assert.equal(page.text('section-title'), '正式预警 0 场 · 冷门观察 1 场');
-  assert.match(page.text('fixture-explanation'), /不提供方向，也不计入正式预警命中率/);
+  assert.match(page.text('fixture-explanation'), /赛前不提供方向；赛果核验后独立展示观察结果，不计入正式预警命中率/);
   assert.equal(page.cards()[0].textContent, '暂无正式预警');
   assert.equal(page.cards().length, 2);
   const card = page.cards()[1];
@@ -77,6 +77,27 @@ test('WATCH-only days show amber observation cards without directions or formal 
   assert.doesNotMatch(visibleText(card), /主队不胜|风险方向|评测|赛前预测|普通胜平负SP/);
   assert.equal(page.text('hit-count'), '0/0');
   assert.equal(page.text('pending'), 0);
+});
+
+test('verified WATCH scores show separate success/failure, never count toward formal performance', () => {
+  function observed(no,direction,ft,extra={}){
+    return match(no,{status:'WATCH',triggered:false,watch_direction:direction,evaluated_at:'2026-12-04T12:00:00+08:00'},{
+      kickoff:'2026-12-04 20:00',predicted_at:'2026-12-04T12:01:00+08:00',
+      settlement:{scope:'90min_regular_ft',ft,ht:'0:0',verified_at:'2026-12-04T22:00:00+08:00'}, ...extra
+    });
+  }
+  const page=dashboard();
+  const win=observed('006','主队不胜','3:2'),draw=observed('012','主队不败','0:0');
+  const pending=observed('015','主队不败','0:1',{result_verification:{status:'PENDING'}});
+  const late=observed('016','分胜负','1:0',{predicted_at:'2026-12-04T21:00:00+08:00'});
+  page.render([win,draw,pending,late]);
+  const cards=page.cards().slice(1);
+  assert.match(visibleText(cards[0]),/3:2.*赛前观察方向：主队不胜.*观察失败/);
+  assert.match(visibleText(cards[1]),/0:0.*赛前观察方向：主队不败.*观察成功/);
+  assert.doesNotMatch(visibleText(cards[2]),/0:1|观察成功|观察失败|赛前观察方向/);
+  assert.match(visibleText(cards[3]),/1:0/);
+  assert.doesNotMatch(visibleText(cards[3]),/观察成功|观察失败|赛前观察方向/);
+  assert.equal(page.text('hit-count'),'0/0');assert.equal(page.text('pending'),0);
 });
 
 test('historical records count only formal model alerts and published manual warnings', () => {
