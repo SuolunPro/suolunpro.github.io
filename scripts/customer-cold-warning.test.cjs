@@ -93,12 +93,12 @@ test('verified WATCH scores show separate success/failure, never count toward fo
   const late=observed('016','分胜负','1:0',{predicted_at:'2026-12-04T21:00:00+08:00'});
   page.render([win,draw,pending,late]);
   const cards=page.cards().slice(1);
-  assert.match(visibleText(cards[0]),/3:2.*赛前观察方向：主队不胜.*观察失败/);
-  assert.match(visibleText(cards[1]),/0:0.*赛前观察方向：主队不败.*观察成功/);
+  assert.match(visibleText(cards[0]),/3:2.*赛前观察方向：主队不胜.*观察无效/);
+  assert.match(visibleText(cards[1]),/0:0.*赛前观察方向：主队不败.*观察有效/);
   assert.match(visibleText(cards[2]),/赛前观察方向：主队不败/);
-  assert.doesNotMatch(visibleText(cards[2]),/0:1|观察成功|观察失败/);
+  assert.doesNotMatch(visibleText(cards[2]),/0:1|观察有效|观察无效/);
   assert.match(visibleText(cards[3]),/1:0/);
-  assert.doesNotMatch(visibleText(cards[3]),/观察成功|观察失败|赛前观察方向/);
+  assert.doesNotMatch(visibleText(cards[3]),/观察有效|观察无效|赛前观察方向/);
   assert.equal(page.text('hit-count'),'0/0');assert.equal(page.text('pending'),0);
 });
 
