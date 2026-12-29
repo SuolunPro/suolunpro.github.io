@@ -30,7 +30,6 @@
     .models{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;padding:6px 12px 10px;overflow:visible}
     .model{grid-column:span 3;display:flex;align-items:center;justify-content:center;min-width:0;min-height:42px;padding:8px 2px;border:1px solid #ffffff29;border-radius:8px;background:#ffffff17;color:#fff;font-size:clamp(11px,2.9vw,13px);font-weight:600;line-height:1.3;white-space:nowrap;text-align:center;cursor:pointer}
     .model:nth-child(n+5){grid-column:span 3}
-    .models .model-wide{grid-column:span 4}
     .module-stats-heading{grid-column:1/-1;font-size:11px;font-weight:600;color:#fff3f3;line-height:1.45;padding:2px 2px 3px;white-space:normal}
     .models .model.with-rolling-stat{min-height:57px;flex-direction:column;gap:1px;padding:5px 1px 4px}
     .model-title{font-size:clamp(10px,2.65vw,13px);max-width:100%;white-space:normal;line-height:1.25}
@@ -802,7 +801,7 @@
         if(Object.hasOwn(customerPickTabs,key)&&!canSeePickTab(key))continue;
         if(group!==shownGroup){root.append(el('div','module-group-label',group));shownGroup=group;}
         const hasRate=!!vipMember&&!['赛前深度情报','胜平负精选'].includes(key);
-        const button=el('button','model'+(group==='竞彩精选'?' model-wide':'')+(key===active?' active':'')+(hasRate?' with-rolling-stat':''),hasRate?null:name);
+        const button=el('button','model'+(key===active?' active':'')+(hasRate?' with-rolling-stat':''),hasRate?null:name);
         button.type='button';button.setAttribute('aria-current',key===active?'page':'false');
         if(hasRate){
           const title=el('span','model-title',name),value=el('span','model-rate model-rate-none','待更新'),count=el('span','model-rate-count','');
