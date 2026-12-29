@@ -149,6 +149,7 @@
     .app .v4-verdict{font-size:14px}
     .app .v4-expected-goals{font-size:15px!important;color:#555!important;line-height:1.55!important}
     .app .v4-note{font-size:13px;color:#555}
+    .app .selection-model-reference{font-size:12px;color:#777;margin:4px 0 0;font-weight:400;line-height:1.4}
     .app .triplet .datum{padding:10px 3px}
     @media(max-width:360px){
       .app .team-name{font-size:16px}
@@ -2218,6 +2219,50 @@
       $('matches').replaceChildren(cards);
     }
         // END GOAL LINE SELECTION DISPLAY
+    // BEGIN SELECTION MODEL REFERENCES — display-only, exact-lock evidence.
+    const probabilityReferenceFields=['version','direction','predicted_at','locked_at'];
+    function validSelectionModelReference(ref,lock){
+      return !!ref&&!!lock&&probabilityReferenceFields.every(k=>lock[k]!=null&&ref[k]===lock[k])&&
+        typeof ref.probability==='number'&&Number.isFinite(ref.probability)&&ref.probability>=0&&ref.probability<=1;
+    }
+    function appendSelectionModelProbability(direction,row,key){
+      if(row.historical){
+        const ref=row.historicalModelReference, pred=sevenGoalDate(ref?.predicted_at),ko=sevenGoalDate(row.match.kickoff);
+        if(ref&&ref.direction===row.direction&&ref.predicted_at===row.match.predicted_at&&pred<ko&&
+           typeof ref.probability==='number'&&Number.isFinite(ref.probability)&&ref.probability>=0&&ref.probability<=1){
+          direction.append(el('div','v4-note selection-model-reference','历史模型估算概率 '+(ref.probability*100).toFixed(1)+'%'));
+        }
+        return;
+      }
+      const ref=row.match.selection_model_reference?.[key],lock=row.match[key];
+      if(validSelectionModelReference(ref,lock)){
+        const note=el('div','v4-note selection-model-reference','模型估算概率 '+(ref.probability*100).toFixed(1)+'%');
+        direction.append(note);
+      }
+    }
+    let selectionReferenceBootstrap=null;
+    function mergeSelectionReferenceBootstrap(data,manifest){
+      if(data?.sale_day!==manifest?.sale_day||!Array.isArray(manifest.matches))return;
+      for(const match of data.matches??[]){
+        const found=manifest.matches.filter(r=>['source_id','match_no','home','away','kickoff'].every(k=>String(r[k])===String(match[k])));
+        if(found.length!==1)continue;
+        const refs={...(match.selection_model_reference??{})};
+        for(const [key,ref] of Object.entries(found[0].selection_model_reference??{})){
+          if(!validSelectionModelReference(refs[key],match[key])&&validSelectionModelReference(ref,match[key]))refs[key]=ref;
+        }
+        if(Object.keys(refs).length)match.selection_model_reference=refs;
+      }
+    }
+    async function applySelectionReferenceBootstrap(data){
+      if(data.sale_day!=='2026-12-29')return;
+      if(!selectionReferenceBootstrap){
+        try{selectionReferenceBootstrap=await getJson(DATA_BASE+'selection-model-reference-2026-12-29.json');}
+        catch(_){return;}
+      }
+      mergeSelectionReferenceBootstrap(data,selectionReferenceBootstrap);
+    }
+    // END SELECTION MODEL REFERENCES
+
     // BEGIN BTTS SELECTION DISPLAY — locked direction only.
     let bttsHistory=null;
     function lockedBtts(match,day){
@@ -2246,7 +2291,7 @@
         p.direction==='双方均有进球');
       if(picks.length!==1)return null;
       const row=evaluateBtts(match,picks[0].direction,true);
-      return row.hit===null?null:row;
+      return row.hit===null?null:{...row,historicalModelReference:picks[0].model_reference};
     }
     async function renderBttsSelection(){
       const source=report,day=source.sale_day,historical=day<'2026-12-28';
@@ -2285,6 +2330,7 @@
         const line=el('div','datum primary'),direction=el('div','datum'+(row.hit===true?' hit':''));
         line.append(el('span','','评测项目'),el('b','','双方是否进球'));
         direction.append(el('span','','参考方向'),el('b','',row.direction));
+        if(typeof appendSelectionModelProbability==='function')appendSelectionModelProbability(direction,row,'btts_selection');
         grid.append(line,direction);analysis.append(grid);card.append(analysis);
         const verdict=el('div','v4-verdict'+(row.hit===true?' hit':row.hit===false?' miss':''));
         if(row.hit===null)verdict.textContent='等待赛果核验';
@@ -2325,7 +2371,7 @@
         ['主队大1.5球','客队大1.5球'].includes(p.direction));
       if(picks.length!==1)return null;
       const row=evaluateTeamGoal(match,picks[0].direction,true);
-      return row.hit===null?null:row;
+      return row.hit===null?null:{...row,historicalModelReference:picks[0].model_reference};
     }
     async function renderTeamGoalSelection(){
       const source=report,day=source.sale_day,historical=day<'2026-12-28';
@@ -2364,6 +2410,7 @@
         const line=el('div','datum primary'),direction=el('div','datum'+(row.hit===true?' hit':''));
         line.append(el('span','','单队进球盘口'),el('b','','1.5球'));
         direction.append(el('span','','参考方向'),el('b','',row.direction));
+        if(typeof appendSelectionModelProbability==='function')appendSelectionModelProbability(direction,row,'team_goal_selection');
         grid.append(line,direction);analysis.append(grid);card.append(analysis);
         const verdict=el('div','v4-verdict'+(row.hit===true?' hit':row.hit===false?' miss':''));
         if(row.hit===null)verdict.textContent='等待赛果核验';
@@ -2405,7 +2452,7 @@
         ['上半场大0.5球'].includes(p.direction));
       if(picks.length!==1)return null;
       const row=evaluateHalfGoal(match,picks[0].direction,true);
-      return row.hit===null?null:row;
+      return row.hit===null?null:{...row,historicalModelReference:picks[0].model_reference};
     }
     async function renderHalfGoalSelection(){
       const source=report,day=source.sale_day,historical=day<'2026-12-28';
@@ -2444,6 +2491,7 @@
         const line=el('div','datum primary'),direction=el('div','datum'+(row.hit===true?' hit':''));
         line.append(el('span','','半场进球盘口'),el('b','','0.5球'));
         direction.append(el('span','','参考方向'),el('b','',row.direction));
+        if(typeof appendSelectionModelProbability==='function')appendSelectionModelProbability(direction,row,'half_goal_selection');
         grid.append(line,direction);analysis.append(grid);card.append(analysis);
         const verdict=el('div','v4-verdict'+(row.hit===true?' hit':row.hit===false?' miss':''));
         if(row.hit===null)verdict.textContent='等待赛果核验';
@@ -2485,7 +2533,7 @@
         ['全场大0.5球'].includes(p.direction));
       if(picks.length!==1)return null;
       const row=evaluateFullGoal(match,picks[0].direction,true);
-      return row.hit===null?null:row;
+      return row.hit===null?null:{...row,historicalModelReference:picks[0].model_reference};
     }
     async function renderFullGoalSelection(){
       const source=report,day=source.sale_day,historical=day<'2026-12-29';
@@ -2526,6 +2574,7 @@
         const line=el('div','datum primary'),direction=el('div','datum'+(row.hit===true?' hit':''));
         line.append(el('span','','全场进球盘口'),el('b','','0.5球'));
         direction.append(el('span','','参考方向'),el('b','',row.direction));
+        if(typeof appendSelectionModelProbability==='function')appendSelectionModelProbability(direction,row,'full_goal_selection');
         grid.append(line,direction);analysis.append(grid);card.append(analysis);
         const verdict=el('div','v4-verdict'+(row.hit===true?' hit':row.hit===false?' miss':''));
         if(row.hit===null)verdict.textContent='等待赛果核验';
@@ -2567,7 +2616,7 @@
         ['1、2球','2、3球','3、4球'].includes(p.direction));
       if(picks.length!==1)return null;
       const row=evaluateTotalGoalDouble(match,picks[0].direction,true);
-      return row.hit===null?null:row;
+      return row.hit===null?null:{...row,historicalModelReference:picks[0].model_reference};
     }
     async function renderTotalGoalDoubleSelection(){
       const source=report,day=source.sale_day,historical=day<'2026-12-29';
@@ -2606,6 +2655,7 @@
         const line=el('div','datum primary'),direction=el('div','datum'+(row.hit===true?' hit':''));
         line.append(el('span','','全场总进球'),el('b','','双选'));
         direction.append(el('span','','参考区间'),el('b','',row.direction));
+        if(typeof appendSelectionModelProbability==='function')appendSelectionModelProbability(direction,row,'total_goal_double');
         grid.append(line,direction);analysis.append(grid);card.append(analysis);
         const verdict=el('div','v4-verdict'+(row.hit===true?' hit':row.hit===false?' miss':''));
         if(row.hit===null)verdict.textContent='等待赛果核验';
@@ -2648,7 +2698,7 @@
         ['胜胜＋平胜','负负＋平负'].includes(p.direction));
       if(picks.length!==1)return null;
       const row=evaluateHalfFullDouble(match,picks[0].direction,true);
-      return row.hit===null?null:row;
+      return row.hit===null?null:{...row,historicalModelReference:picks[0].model_reference};
     }
     async function renderHalfFullDoubleSelection(){
       const source=report,day=source.sale_day,historical=day<'2026-12-29';
@@ -2687,6 +2737,7 @@
         const line=el('div','datum primary'),direction=el('div','datum'+(row.hit===true?' hit':''));
         line.append(el('span','','半全场'),el('b','','双选'));
         direction.append(el('span','','参考双选'),el('b','',row.direction));
+        if(typeof appendSelectionModelProbability==='function')appendSelectionModelProbability(direction,row,'half_full_double');
         grid.append(line,direction);analysis.append(grid);card.append(analysis);
         const verdict=el('div','v4-verdict'+(row.hit===true?' hit':row.hit===false?' miss':''));
         if(row.hit===null)verdict.textContent='等待赛果核验';
@@ -3094,7 +3145,7 @@
     let followLatestDay=true,reportFingerprint='',loadSequence=0;
     const dayCache=new Map();
     function reportSignature(data){
-      const changes=JSON.stringify(data.matches?.map(m=>[m.pair_probability_change??null,m.anti_favorite_double?.locked_at??null,m.anti_favorite_double?.withdrawn_at??null,m.seven_goal_radar?.locked_at??null,m.goal_line_selection?.locked_at??null,m.btts_selection?.locked_at??null,m.team_goal_selection?.locked_at??null,m.half_goal_selection?.locked_at??null,m.full_goal_selection?.locked_at??null,m.total_goal_double?.locked_at??null,m.half_full_double?.locked_at??null])??[]);
+      const changes=JSON.stringify(data.matches?.map(m=>[m.pair_probability_change??null,m.anti_favorite_double?.locked_at??null,m.anti_favorite_double?.withdrawn_at??null,m.seven_goal_radar?.locked_at??null,m.goal_line_selection?.locked_at??null,m.btts_selection?.locked_at??null,m.team_goal_selection?.locked_at??null,m.half_goal_selection?.locked_at??null,m.full_goal_selection?.locked_at??null,m.total_goal_double?.locked_at??null,m.half_full_double?.locked_at??null,m.selection_model_reference??null])??[]);
       return String(data.sale_day)+'|'+String(data.generated_at||'')+'|'+String(data.matches?.length||0)+'|'+String(data.matches?.filter(m=>m.settlement).length||0)+'|'+changes+'|'+JSON.stringify(data.previewMatches||[]);
     }
     const saleDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -3354,6 +3405,7 @@
         if(data.matches.length){
           data=await restoreFrozenSinglePicks(data);
           data=await applyManualColdWarnings(data);
+          await applySelectionReferenceBootstrap(data);
           if(sequence!==loadSequence)return;
           // Merge verified results before rendering, even when the endpoint is temporarily unavailable.
           preserveVerifiedScores(data);

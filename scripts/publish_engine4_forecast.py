@@ -10,6 +10,7 @@ from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
 import sync_engine4
+import selection_model_reference
 import cold_warning_dynamic as dynamic
 import cold_warning_e as group_e
 import anti_favorite_double
@@ -1318,6 +1319,8 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
     if half_full_double is not None:
         half_full_double.lock_picks(docs, previous, set(expected), datetime.now(BJT), locked)
 
+
+    selection_model_reference.apply(docs, previous, archives)
 
     for name, doc in docs.items():
         sync_engine4.reconcile_metrics(doc)

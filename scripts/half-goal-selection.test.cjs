@@ -97,3 +97,26 @@ test('full-time goal historical evaluation matches all 188 fixtures, 182 success
 });
 
 })();
+
+;(()=>{
+  const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+  const h=fs.readFileSync('index.html','utf8');
+  const s=h.slice(h.indexOf('    // BEGIN SELECTION MODEL REFERENCES'),h.indexOf('    // END SELECTION MODEL REFERENCES'));
+  const c=vm.createContext({el:(tag,cls,text)=>({tag,cls,text}),sevenGoalDate:x=>Date.parse(String(x).replace(' ','T')+(String(x).includes('+')||String(x).endsWith('Z')?'':'+08:00'))});vm.runInContext(s,c);
+  test('locked model probability is neutral, matching and not a historical backfill',()=>{
+    const p={version:2,direction:'全场大0.5球',predicted_at:'2026-12-29T21:00:00+08:00',locked_at:'2026-12-29T21:01:00+08:00'};
+    const row={match:{full_goal_selection:p,selection_model_reference:{full_goal_selection:{...p,probability:.9756}}},historical:false};
+    let lines=[];const node={append:x=>lines.push(x)};
+    c.appendSelectionModelProbability(node,row,'full_goal_selection');
+    assert.equal(lines[0].text,'模型估算概率 97.6%');
+    lines=[];c.appendSelectionModelProbability(node,{...row,historical:true},'full_goal_selection');assert.equal(lines.length,0);
+    const historical={historical:true,direction:p.direction,match:{...row.match,predicted_at:p.predicted_at,kickoff:'2026-12-30 04:00'},historicalModelReference:{direction:p.direction,predicted_at:p.predicted_at,probability:.9756}};
+    c.appendSelectionModelProbability(node,historical,'full_goal_selection');assert.equal(lines[0].text,'历史模型估算概率 97.6%');lines=[];
+    row.match.selection_model_reference.full_goal_selection.predicted_at='wrong';c.appendSelectionModelProbability(node,row,'full_goal_selection');assert.equal(lines.length,0);
+    const data={sale_day:'2026-12-29',matches:[{source_id:'123',match_no:'013',home:'A',away:'B',kickoff:'2026-12-30 04:00',full_goal_selection:p}]};
+    const manifest={sale_day:data.sale_day,matches:[{...data.matches[0],selection_model_reference:{full_goal_selection:{...p,probability:.9756}}}]};
+    c.mergeSelectionReferenceBootstrap(data,manifest);
+    assert.equal(data.matches[0].selection_model_reference.full_goal_selection.probability,.9756);
+    delete data.matches[0].selection_model_reference;manifest.matches[0].home='WRONG';c.mergeSelectionReferenceBootstrap(data,manifest);assert(!data.matches[0].selection_model_reference);
+  });
+})();
