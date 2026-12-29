@@ -252,6 +252,26 @@ test('首页战绩跨日独立更新：历史选日、旧快照、后续更新�
   ctx.vipMember=null;ctx.refreshRollingHitRate(true);assert.equal(requests,5);
 });
 
+test('首页战绩自动每小时检查，手动不受限制，旧日期不增加刷新频率',async()=>{
+  const stats=script.slice(script.indexOf('    const navigationRateNodes='),script.indexOf('    const label=value'));
+  const refresh=script.slice(script.indexOf('    function refreshRollingHitRate('),script.indexOf('    // Use the selected report'));
+  let now=Date.parse('2026-12-30T01:00:00+08:00'),requests=0;
+  class Clock extends Date {static now(){return now}}
+  const ctx=vm.createContext({Date:Clock,vipMember:{},rollingSummary:null,rollingRequest:null,rollingRequestedAt:0,
+    saleDateFormat:{format:()=> '2026-12-30'},renderRollingHitRate(){},
+    fetch:()=>{requests++;return Promise.resolve({ok:true,json:()=>Promise.resolve({version:1,as_of:'2026-12-29',modules:{},dashboard_modules:{}})})},
+    DATA_BASE:'./',AbortController,setTimeout:()=>1,clearTimeout(){}});
+  vm.runInContext(stats+refresh,ctx);
+  ctx.refreshRollingHitRate(true);await ctx.rollingRequest;assert.equal(requests,1);
+  now+=5*60000;ctx.refreshRollingHitRate();assert.equal(requests,1);
+  now+=54*60000;ctx.refreshRollingHitRate();assert.equal(requests,1);
+  now+=60000;ctx.refreshRollingHitRate();await ctx.rollingRequest;assert.equal(requests,2);
+  now+=60000;ctx.refreshRollingHitRate(true);await ctx.rollingRequest;assert.equal(requests,3);
+  ctx.refreshRollingHitRate();assert.equal(requests,3);
+  assert.match(script,/\$\('refresh'\)\.onclick=async\(\)=>\{\s*refreshRollingHitRate\(true\)/);
+  assert(!script.includes('refreshRollingHitRate(options.force)'));
+});
+
 test('首页30日统计：历史与正式分开、去重且原有正式统计不被覆盖',()=>{
   const {build,historyMatches,historyHit}=require('./build-rolling-hit-rates.cjs');
   const r=build('2026-12-28');
