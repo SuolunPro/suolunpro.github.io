@@ -267,7 +267,7 @@
     </header>
     <main class="main">
       <section class="toolbar">
-        <div class="toolbar-top"><span class="count" id="pool-count">正在读取赛事数据</span><span class="count" id="prediction-updated" style="margin-left:auto;white-space:nowrap;font-size:12px" aria-live="polite"></span></div>
+        <div class="toolbar-top"><span class="count" id="pool-count">正在读取赛事数据</span><span class="count" id="prediction-updated" style="margin-left:auto;white-space:nowrap;font-size:12px" aria-live="polite">研判更新于 —</span></div>
         <div class="metrics">
           <div class="metric"><b id="hit-rate">—</b><span id="hit-rate-label">当日评测命中率</span></div>
           <div class="metric"><b id="hit-count">—</b><span>命中 / 有效评测</span></div>
@@ -733,12 +733,13 @@
       const marginAllowed=canSeeMargin(),fingerprint=reportFingerprint;
       const same=vipIntelState?.day===day&&vipIntelState?.memberCode===memberCode&&vipIntelState?.marginAllowed===marginAllowed;
       if(!same&&vipIntelState)resetVipIntel();
+      renderPredictionUpdated(same?vipIntelState.updatedAt:-Infinity);
       root.closest?.('.main')?.classList.add('intel-workspace-active');
       if(vipIntelRequest&&!force&&vipIntelRequest.day===day&&vipIntelRequest.memberCode===memberCode)return;
       if(same&&!force&&vipIntelState.fingerprint===fingerprint&&Date.now()-vipIntelLastCheck<VIP_INTEL_CHECK_MS)return;
       vipIntelRequest?.abort();const ctrl=new AbortController();ctrl.day=day;ctrl.memberCode=memberCode;vipIntelRequest=ctrl;vipIntelLastCheck=Date.now();
       const current=()=>!ctrl.signal.aborted&&vipIntelRequest===ctrl&&report?.sale_day===day&&selectedDay===day&&vipCode===memberCode&&active==='赛前深度情报'&&canSeeVipIntel()&&canSeeMargin()===marginAllowed;
-      $('section-title').textContent='赛前深度情报';$('sale-day').textContent='赛事日期 '+day;$('prediction-updated').textContent='';$('rolling-hit-rate').hidden=true;
+      $('section-title').textContent='赛前深度情报';$('sale-day').textContent='赛事日期 '+day;$('rolling-hit-rate').hidden=true;
       $('hit-rate-label').textContent='情报模块 · 非预测评测';for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
       if(!same){
         $('pool-count').textContent='正在读取赛前情报';$('fixture-explanation').textContent='赛前情报仅供参考。';
@@ -751,7 +752,9 @@
         if(!current())return;
         for(const row of rows){const m=row.match;row.modelSummary=window.engine4VipIntel.publishedModelSummary(m,{marginAllowed,marginPicks:marginAllowed?marginPrediction(m):[],coldPublished:isPublishedColdWarning(m)})}
         const key=updateVipIntelCards(root,rows);
-        vipIntelState={day,memberCode,marginAllowed,fingerprint,key:key===false?vipIntelState.key:key};
+        const updatedAt=latestIntelTime(rows);
+        vipIntelState={day,memberCode,marginAllowed,fingerprint,updatedAt,key:key===false?vipIntelState.key:key};
+        renderPredictionUpdated(updatedAt);
         vipIntelWorkspace?.setNotice();focusVipIntel();
         $('pool-count').textContent=rows.length+'场 · '+rows.reduce((s,r)=>s+r.count,0)+'条情报';
         $('fixture-explanation').textContent='赛前情报仅供参考。';
@@ -759,6 +762,7 @@
         if(current()){
           const disabled=error.message==='MODULE_DISABLED';
           if(disabled||!same){
+            renderPredictionUpdated(-Infinity);
             vipIntelState=null;vipIntelWorkspace=null;root.replaceChildren(el('div','error',disabled?'赛前深度情报尚未开放，待商业展示授权确认。':error.message==='RATE_LIMITED'?'访问较频繁，请稍后重试。':'情报暂不可用，请刷新重试'));
           }else if(force){$('fixture-explanation').textContent='更新暂未成功，已保留当前情报；可稍后手动刷新。';vipIntelWorkspace?.setNotice('更新暂未成功，已保留当前情报；可稍后手动刷新。')}
         }
@@ -1806,7 +1810,7 @@
       $('section-title').textContent='让球单选';
       $('fixture-explanation').textContent='正式战绩从上线开始统计。上线前的场次仅作历史评测。';
       $('sale-day').textContent='赛事日期 '+report.sale_day;
-      $('prediction-updated').textContent='';
+
       $('rolling-hit-rate').hidden=true;
       const updateNotice=$('review-update-notice');if(updateNotice)updateNotice.style.display='none';
       for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
@@ -1910,7 +1914,7 @@
       $('section-title').textContent='双平雷达';
       $('fixture-explanation').textContent='入选场次同时参考「平」和「让平」，任一项打出即为评测成功。上线前的场次为历史评测，不计正式战绩。';
       $('sale-day').textContent='赛事日期 '+day;
-      $('prediction-updated').textContent='';
+
       $('rolling-hit-rate').hidden=true;
       const updateNotice=$('review-update-notice');if(updateNotice)updateNotice.style.display='none';
       const rows=doubleDrawRadarRows(report.matches,day);
@@ -1951,7 +1955,7 @@
       if(!retained){
         $('section-title').textContent='让球单选';
         $('fixture-explanation').textContent='命中率按所选日期已核验的让球单选统计。';
-        $('prediction-updated').textContent='';
+
         $('sale-day').textContent='赛事日期 '+day;
         $('pool-count').textContent='';
         $('rolling-hit-rate').hidden=true;
@@ -2007,7 +2011,7 @@
       const retained=displayedPickView===view&&$('section-title').textContent==='胜平负精选';
       if(!retained){
         $('section-title').textContent='胜平负精选';$('sale-day').textContent='赛事日期 '+day;
-        $('fixture-explanation').textContent='';$('prediction-updated').textContent='';
+        $('fixture-explanation').textContent='';
         $('rolling-hit-rate').hidden=true;$('pool-count').textContent='';
         $('hit-rate-label').textContent='当日已评测命中率';
         for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
@@ -2078,7 +2082,7 @@
       $('section-title').textContent='反热门双选';
       $('hit-rate-label').textContent='当日双选命中率';
       $('hit-rate').textContent='—';$('hit-count').textContent='—';$('pending').textContent='—';
-      $('pool-count').textContent='正在读取双选场次';$('prediction-updated').textContent='';
+      $('pool-count').textContent='正在读取双选场次';
       renderRollingHitRate();refreshRollingHitRate();
       root.replaceChildren(el('div','empty','正在读取双选场次…'));
       try{
@@ -2173,7 +2177,7 @@
       $('fixture-explanation').textContent=historical
         ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
         :'仅展示赛前正式锁定的场次。以90分钟含补时总进球评测，结果仅供参考，不保证命中。';
-      $('prediction-updated').textContent='';
+
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!goalLineHistory){
         $('matches').replaceChildren(el('div','empty','正在读取历史评测…'));
@@ -2251,7 +2255,7 @@
       $('fixture-explanation').textContent=historical
         ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
         :'仅展示赛前正式锁定场次。90分钟含补时内主客双方各至少进一球即评测成功。结果仅供参考，不保证命中。';
-      $('prediction-updated').textContent='';
+
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!bttsHistory){
         $('matches').replaceChildren(el('div','empty','正在读取历史评测…'));
@@ -2330,7 +2334,7 @@
       $('fixture-explanation').textContent=historical
         ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
         :'仅展示赛前正式锁定场次。90分钟含补时内赛前锁定的球队进2球或以上即评测成功。结果仅供参考，不保证命中。';
-      $('prediction-updated').textContent='';
+
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!teamGoalHistory){
         $('matches').replaceChildren(el('div','empty','正在读取历史评测…'));
@@ -2410,7 +2414,7 @@
       $('fixture-explanation').textContent=historical
         ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
         :'仅展示赛前正式锁定场次。上半场含补时任一球队进球即评测成功，半场0:0为评测失败。结果仅供参考，不保证命中。';
-      $('prediction-updated').textContent='';
+
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!halfGoalHistory){
         $('matches').replaceChildren(el('div','empty','正在读取历史评测…'));
@@ -2489,7 +2493,7 @@
       $('fixture-explanation').textContent=historical
         ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
         :'仅展示赛前正式锁定场次。全场90分钟含补时任一球队进球即评测成功，全场0:0为评测失败。结果仅供参考，不保证命中。';
-      $('prediction-updated').textContent='';
+
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!fullGoalHistory){
         $('matches').replaceChildren(el('div','empty','正在读取历史评测…'));
@@ -2568,7 +2572,7 @@
       $('fixture-explanation').textContent=historical
         ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
         :'仅展示赛前正式锁定场次。全场90分钟含补时的总进球落在赛前锁定的两个数字之一即评测成功。结果仅供参考，不保证命中。';
-      $('prediction-updated').textContent='';
+
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!totalGoalDoubleHistory){
         $('matches').replaceChildren(el('div','empty','正在读取历史评测…'));
@@ -2649,7 +2653,7 @@
       $('fixture-explanation').textContent=historical
         ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
         :'仅展示赛前正式锁定场次。半场和全场90分钟含补时胜平负组合，命中赛前锁定的两项之一即评测成功。结果仅供参考，不保证命中。';
-      $('prediction-updated').textContent='';
+
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!halfFullDoubleHistory){
         $('matches').replaceChildren(el('div','empty','正在读取历史评测…'));
@@ -2744,7 +2748,7 @@
       const current=()=>seq===sevenGoalSequence&&report===source&&active==='6球／7+进球关注'&&canSeeAntiFavorite();
       $('sale-day').textContent='赛事日期 '+label(source.sale_day);
       $('fixture-explanation').textContent='90分钟含补时合计6球或以上即评测成功。旧重点关注为历史评测，不混入上线后正式战绩。';
-      $('prediction-updated').textContent='';
+
       let manifest=[];
       if(source.sale_day<='2026-12-13'&&source.matches.length){
         root.replaceChildren(el('div','empty','正在读取历史评测…'));
@@ -2878,10 +2882,29 @@
         .catch(()=>{})
         .finally(()=>{clearTimeout(timeout);rollingRequest=null;renderRollingHitRate();renderNavigationRates()});
     }
+    // Use the selected report's actual prematch timestamp, never the client clock.
+    function latestPredictionTime(source){
+      return (source?.matches||[]).reduce((latest,m)=>{
+        if(m.prediction?.status!=='PREDICTED'||!m.predicted_at)return latest;
+        const t=Date.parse(m.predicted_at);
+        return Number.isFinite(t)?Math.max(latest,t):latest;
+      },-Infinity);
+    }
+    function latestIntelTime(rows){
+      return (rows||[]).reduce((latest,row)=>{
+        const t=Date.parse(row.captured_at);
+        return Number.isFinite(t)?Math.max(latest,t):latest;
+      },-Infinity);
+    }
+    function renderPredictionUpdated(timestamp){
+      $('prediction-updated').textContent='研判更新于 '+(Number.isFinite(timestamp)
+        ?new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(timestamp):'—');
+    }
     function render(){
       if(!report)return;
       linkedIntelSlots=[];
       if(active==='赛前深度情报'&&canSeeVipIntel()){renderVipIntel();return}
+      renderPredictionUpdated(latestPredictionTime(report));
       if(active==='赛前深度情报'){clearVipIntel();navigation()}
       resetVipIntel();
       if(active==='6球／7+进球关注'){
@@ -2922,12 +2945,7 @@
       const previewMatches=report.previewMatches||[];
       stats(marginPicks);renderRollingHitRate();$('sale-day').textContent='赛事日期 '+label(report.sale_day);
       $('pool-count').textContent=`所选日期赛事 ${report.matches.length+previewMatches.length} 场`;
-      const latestPredictionTime=report.matches.reduce((latest,m)=>{
-        if(m.prediction?.status!=='PREDICTED'||!m.predicted_at)return latest;
-        const t=Date.parse(m.predicted_at);
-        return Number.isFinite(t)?Math.max(latest,t):latest;
-      },-Infinity);
-      $('prediction-updated').textContent=Number.isFinite(latestPredictionTime)?'研判更新于 '+new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(latestPredictionTime):'';
+
       if(active==='双平预警')active='胜平负';
       if(active==='双平预警'){renderRadar();return;}
       const isReviewSelected=isIndependentFeatured;
@@ -3359,7 +3377,7 @@
           $('fixture-explanation').textContent='更新暂未成功，已保留当前情报；可稍后手动刷新。';
         }else if(!options.silent){
           $('pool-count').textContent='所选日期数据暂时无法加载';
-          $('prediction-updated').textContent='';
+          renderPredictionUpdated(-Infinity);
           $('rolling-hit-rate').hidden=true;
           $('matches').replaceChildren(el('div','error','赛事数据暂时无法加载，请稍后刷新'));
         }else console.warn('自动更新失败，保留已显示数据',error);
