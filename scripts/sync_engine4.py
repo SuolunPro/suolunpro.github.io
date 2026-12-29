@@ -310,7 +310,7 @@ def retain_full_goal_locks(doc, existing):
         return dt if dt.tzinfo else dt.replace(tzinfo=tz)
     for row in doc.get("matches", []):
         p = previous.get((key(row), str(row.get("match_no"))))
-        if not isinstance(p, dict) or p.get("version") != 1 or p.get("direction") not in ("全场大0.5球",):
+        if not isinstance(p, dict) or p.get("version") not in (1, 2) or p.get("direction") not in ("全场大0.5球",):
             continue
         try:
             now, pred = local(p["locked_at"]), local(p["predicted_at"])
@@ -318,7 +318,9 @@ def retain_full_goal_locks(doc, existing):
             ends = [date.replace(hour=22 if date.weekday()<5 else 23, minute=0, second=0, microsecond=0),
                     local(row["kickoff"])-timedelta(minutes=10)]
             ends += [local(row[f]) for f in ("sale_end","sale_end_at","stop_sale_at") if row.get(f)]
-            if not (local("2026-12-29T15:41:17+08:00") <= now < min(ends) and local("2026-12-29T15:41:17+08:00") <= pred <= now and now.astimezone(tz).date().isoformat()==day):
+            switch = local("2026-12-29T16:21:24+08:00")
+            start = local("2026-12-29T15:41:17+08:00") if p["version"]==1 else switch
+            if not (start <= now < min(ends) and start <= pred <= now and (p["version"]!=1 or now<switch) and now.astimezone(tz).date().isoformat()==day):
                 continue
         except (ValueError, TypeError, KeyError):
             continue

@@ -51,7 +51,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),vm=require(
 const html=fs.readFileSync('index.html','utf8'),script=html.split('<script>')[1].split('</script>')[0];
 const app=script.slice(script.indexOf('    // BEGIN FULL GOAL SELECTION DISPLAY'),script.indexOf('    // END FULL GOAL SELECTION DISPLAY'));
 const date=script.slice(script.indexOf('    function sevenGoalDate('),script.indexOf('    function liveSevenGoal('));
-function harness(report,manifest={version:1,kind:"HISTORICAL_EVALUATION",before:"2026-12-29",matches:[]}){
+function harness(report,manifest={version:2,kind:"HISTORICAL_EVALUATION",before:"2026-12-29",matches:[]}){
  const n=(tag,cls,text='')=>({tag,cls,textContent:text,children:[],append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x}});
  const nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,n('div',''));return nodes.get(id)};
  const c=vm.createContext({report,$,el:n,matchesByNumber:x=>x,DATA_BASE:"",getJson:async()=>manifest,active:"全场有球精选",canSeePickTab:()=>true,renderRollingHitRate(){},refreshRollingHitRate(){},
@@ -61,7 +61,7 @@ function harness(report,manifest={version:1,kind:"HISTORICAL_EVALUATION",before:
 }
 function row(no,ft,ht='0:0'){
  return {match_no:no,home:'A',away:'B',kickoff:'2026-12-30 02:45',sale_end:'2026-12-29T22:00:00+08:00',
-   full_goal_selection:{version:1,direction:'全场大0.5球',predicted_at:'2026-12-29T21:00:00+08:00',locked_at:'2026-12-29T21:01:00+08:00'},
+   full_goal_selection:{version:2,direction:'全场大0.5球',predicted_at:'2026-12-29T21:00:00+08:00',locked_at:'2026-12-29T21:01:00+08:00'},
    result_verification:{status:ft?'VERIFIED':'PENDING'},settlement:ft?{ft,ht,scope:'90min_regular_ft',verified_at:'2026-12-30T05:00:00+08:00'}:null};
 }
 test('full-time at least one goal, including without halftime data',()=>{
@@ -70,6 +70,7 @@ test('full-time at least one goal, including without halftime data',()=>{
  const t=a.text(a.$('matches'));for(const x of ['全场大0.5球','全场大0.5球','评测成功','评测失败','等待赛果核验'])assert(t.includes(x));
  for(const x of ['SP','基本面','水位','65%','60%'])assert(!t.includes(x));
 });
+test('preserves earlier version separately',()=>{const prior=row('013','1:0');prior.full_goal_selection={...prior.full_goal_selection,version:1,predicted_at:'2026-12-29T15:51:00+08:00',locked_at:'2026-12-29T15:52:00+08:00'};const a=harness({sale_day:'2026-12-29',matches:[prior,row('006','0:0')]});a.c.renderFullGoalSelection();assert.equal(a.$('hit-count').textContent,'0/1');assert(a.text(a.$('matches')).includes('旧版正式记录'));});
 test('old and late locks, invalid result scope and date are rejected',()=>{
  const late=row('001','1:1');late.full_goal_selection.locked_at='2026-12-29T22:01:00+08:00';
  const old=row('002','2:1');old.full_goal_selection.locked_at='2026-12-29T15:40:00+08:00';old.full_goal_selection.predicted_at='2026-12-29T15:39:00+08:00';
@@ -79,8 +80,8 @@ test('old and late locks, invalid result scope and date are rejected',()=>{
  assert.equal(a.c.lockedFullGoal(row('004','1:1'),'2026-12-27'),null);
 });
 
-test('full-time goal historical evaluation matches all 90 fixtures, 89 successful, excluded from formal',async()=>{
- const manifest=JSON.parse(fs.readFileSync('data/engine4/full-goal-selection-history-v1.json'));
+test('full-time goal historical evaluation matches all 188 fixtures, 182 successful, excluded from formal',async()=>{
+ const manifest=JSON.parse(fs.readFileSync('data/engine4/full-goal-selection-history-v2.json'));
  let total=0,hits=0;
  for(const day of [...new Set(manifest.matches.map(p=>p.sale_day))]){
    const report=JSON.parse(fs.readFileSync('data/engine4/sales/'+day+'.json'));
@@ -90,7 +91,7 @@ test('full-time goal historical evaluation matches all 90 fixtures, 89 successfu
    assert.equal(a.$('hit-rate-label').textContent,'当日历史命中率');
    assert(a.text(a.$('matches')).includes('历史评测'));
  }
- assert.equal(total,90);assert.equal(hits,89);
+ assert.equal(total,188);assert.equal(hits,182);
  const a=harness({sale_day:'2026-12-29',matches:[]},manifest);await a.c.renderFullGoalSelection();
  assert.equal(a.$('hit-count').textContent,'—');assert.equal(a.$('hit-rate-label').textContent,'当日正式命中率');
 });
