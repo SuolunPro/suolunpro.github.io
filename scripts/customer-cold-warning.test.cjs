@@ -66,7 +66,8 @@ test('WATCH-only days show amber observation cards without directions or formal 
   const page = dashboard();
   page.render([watch]);
   assert.equal(page.text('section-title'), '正式预警 0 场 · 冷门观察 1 场');
-  assert.match(page.text('fixture-explanation'), /赛前不提供方向；赛果核验后独立展示观察结果，不计入正式预警命中率/);
+  assert.match(page.text('fixture-explanation'), /正式预警：已达到模型综合风险识别条件/);
+  assert.match(page.text('fixture-explanation'), /尚未达到正式预警标准.*赛前不提供方向。赛后独立核验观察结果，不计入正式预警命中率/);
   assert.equal(page.cards()[0].textContent, '暂无正式预警');
   assert.equal(page.cards().length, 2);
   const card = page.cards()[1];
