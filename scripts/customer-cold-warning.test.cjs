@@ -240,3 +240,21 @@ test('首页30日统计：历史与正式分开、去重且原有正式统计不
   assert.equal(historyHit('单队进球精选',row,fixture,[3,3]),true);
   assert.equal(historyHit('6球／7+进球关注',{probability:.1,ft:'3:3'},fixture,[3,3]),true);
 });
+
+test('all module render paths retain the selected report update time, intelligence uses its own timestamp',()=>{
+  const start=script.indexOf('    function latestPredictionTime('),end=script.indexOf('    function render(){',start);
+  const node={};const c=vm.createContext({$:id=>{assert.equal(id,'prediction-updated');return node}});
+  vm.runInContext(script.slice(start,end),c);
+  const source={matches:[{prediction:{status:'PREDICTED'},predicted_at:'2026-12-29T07:51:00Z'},
+    {prediction:{status:'PREDICTED'},predicted_at:'2026-12-29T07:48:00Z'},
+    {prediction:{status:'PREVIEW'},predicted_at:'2026-12-29T08:00:00Z'}]};
+  c.renderPredictionUpdated(c.latestPredictionTime(source));assert.equal(node.textContent,'研判更新于 15:51');
+  c.renderPredictionUpdated(c.latestPredictionTime({matches:[]}));assert.equal(node.textContent,'研判更新于 —');
+  c.renderPredictionUpdated(c.latestPredictionTime({matches:[{prediction:{status:'PREDICTED'},predicted_at:'2026-12-18T13:03:00+08:00'}]}));
+  assert.equal(node.textContent,'研判更新于 13:03');
+  c.renderPredictionUpdated(c.latestIntelTime([{captured_at:'2026-12-29T06:00:08Z'},{captured_at:null},{captured_at:'bad'}]));
+  assert.equal(node.textContent,'研判更新于 14:00');
+  const render=script.slice(end,script.indexOf('      const marginAllowed=canSeeMargin();',end));
+  assert(render.indexOf('renderPredictionUpdated(latestPredictionTime(report))')<render.indexOf("if(active==='6球／7+进球关注')"));
+  assert(!script.includes("$('prediction-updated').textContent=''"));
+});
