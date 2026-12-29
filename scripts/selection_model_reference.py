@@ -7,7 +7,7 @@ import math
 from datetime import datetime, timezone, timedelta
 
 KEYS = ("btts_selection", "team_goal_selection", "half_goal_selection",
-        "full_goal_selection", "total_goal_double", "half_full_double")
+        "full_goal_selection", "total_goal_double", "half_full_double", "score_exclusion_selection")
 FIELD = "selection_model_reference"
 LOCK_FIELDS = ("version", "direction", "predicted_at", "locked_at")
 BJT = timezone(timedelta(hours=8))
@@ -42,6 +42,17 @@ def stamp(s):
 def estimate(key, direction, source):
     modules = (source.get("prediction") or {}).get("modules") or {}
     total, score = modules.get("总进球") or {}, modules.get("比分") or {}
+    if key == "score_exclusion_selection":
+        k = {"排除1:1":1, "排除2:2":2, "排除3:3":3}.get(direction)
+        h, a = (score.get(n) for n in ("home_expected_goals", "away_expected_goals"))
+        rho = score.get("dc_rho", 0)
+        if not (k and all(number(v) and 0 < v <= 15 for v in (h, a))
+                and number(rho) and abs(rho) < 1):
+            return None
+        p = math.exp(-h-a) * (h*a)**k / math.factorial(k)**2
+        if k == 1:
+            p *= 1-rho
+        return 1-p if valid_probability(p) else None
     if key == "full_goal_selection":
         p0 = (total.get("probabilities") or {}).get("0")
         return 1-p0 if direction == "全场大0.5球" and valid_probability(p0) else None

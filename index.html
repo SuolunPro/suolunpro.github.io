@@ -2241,17 +2241,19 @@
         typeof ref.probability==='number'&&Number.isFinite(ref.probability)&&ref.probability>=0&&ref.probability<=1;
     }
     function appendSelectionModelProbability(direction,row,key){
+      const exclusion=key==='score_exclusion_selection';
+      const format=v=>exclusion&&(v*100).toFixed(2)==='100.00'?'>99.99%':(v*100).toFixed(exclusion?2:1)+'%';
       if(row.historical){
         const ref=row.historicalModelReference, pred=sevenGoalDate(ref?.predicted_at),ko=sevenGoalDate(row.match.kickoff);
         if(ref&&ref.direction===row.direction&&ref.predicted_at===row.match.predicted_at&&pred<ko&&
            typeof ref.probability==='number'&&Number.isFinite(ref.probability)&&ref.probability>=0&&ref.probability<=1){
-          direction.append(el('div','v4-note selection-model-reference','历史模型估算概率 '+(ref.probability*100).toFixed(1)+'%'));
+          direction.append(el('div','v4-note selection-model-reference',(exclusion?'历史模型估算排除概率 ':'历史模型估算概率 ')+format(ref.probability)));
         }
         return;
       }
       const ref=row.match.selection_model_reference?.[key],lock=row.match[key];
       if(validSelectionModelReference(ref,lock)){
-        const note=el('div','v4-note selection-model-reference','模型估算概率 '+(ref.probability*100).toFixed(1)+'%');
+        const note=el('div','v4-note selection-model-reference',(exclusion?'模型估算排除概率 ':'模型估算概率 ')+format(ref.probability));
         direction.append(note);
       }
     }
@@ -2719,7 +2721,7 @@
       $('sale-day').textContent='赛事日期 '+day;
       $('fixture-explanation').textContent=historical
         ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
-        :'仅展示赛前正式锁定场次。全场90分钟含补时赛果不是锁定排除比分即评测成功。仅供赛事分析参考，不保证命中或收益。';
+        :'仅展示赛前正式锁定场次。全场90分钟含补时赛果不是锁定排除比分即评测成功。模型概率为赛前估算，不等于实际命中率，仅供赛事分析参考，不保证命中或收益。';
 
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!scoreExclusionHistory){
@@ -2750,6 +2752,7 @@
         const line=el('div','datum primary'),direction=el('div','datum'+(row.hit===true?' hit':''));
         line.append(el('span','','全场比分'),el('b','','单项排除'));
         direction.append(el('span','','参考方向'),el('b','',row.direction));
+        if(typeof appendSelectionModelProbability==='function')appendSelectionModelProbability(direction,row,'score_exclusion_selection');
         grid.append(line,direction);analysis.append(grid);card.append(analysis);
         const verdict=el('div','v4-verdict'+(row.hit===true?' hit':row.hit===false?' miss':''));
         if(row.hit===null)verdict.textContent='等待赛果核验';
