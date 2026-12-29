@@ -38,7 +38,8 @@ test('withdrawn rows never appear as active selections, original evaluations rem
  const reviewed=row('013','1:2','0:1');Object.assign(reviewed,{home:'伯明翰',away:'卡迪夫城',source_id:'503008437',kickoff:'2026-12-30 04:00'});
  reviewed.half_full_double.predicted_at='2026-12-29T03:25:35.414934+00:00';reviewed.half_full_double.locked_at='2026-12-29T11:29:09.701058+08:00';
  const a=harness({sale_day:'2026-12-29',matches:[pending,done,normal,invalid,reviewed]});a.c.renderHalfFullDoubleSelection();
- assert.equal(a.$('hit-count').textContent,'1/3');assert.equal(a.$('pending').textContent,2);assert.equal(a.$('pool-count').textContent,'当天有效 2 场');
+ assert.equal(a.$('hit-count').textContent,'0/1');assert.equal(a.$('pending').textContent,1);assert.equal(a.$('pool-count').textContent,'当天有效 2 场');
+ assert.equal(a.$('hit-rate-label').textContent,'当前列表命中率');assert.match(a.$('fixture-explanation').textContent,/原始正式发布评测：1\/3（33\.3%）/);
  const visible=a.text(a.$('matches'));assert(visible.includes('ShownFixture'));assert(visible.includes('LateWithdrawal'));
  for(const v of ['HiddenFixture','HiddenVerified','伯明翰','冷门预警','撤回'])assert(!visible.includes(v));
  assert(a.c.lockedHalfFullDouble(reviewed,'2026-12-29').withdrawn);
