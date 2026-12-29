@@ -44,3 +44,15 @@ test('explicit date selection bypasses automatic carryover, including newer day'
  assert.equal(c.selectedDay,'2026-12-29');assert.equal(c.followLatestDay,false);
  assert(script.includes('if(followLatestDay){'));
 });
+test('homepage guides early and live analysis with collapsible pre-match freeze explanation',()=>{
+ const header=html.match(/<header class="hero">([\s\S]*?)<\/header>/)[1];
+ assert(header.indexOf('class="brandbar"')<header.indexOf('id="prediction-guide"'));
+ assert(header.indexOf('id="prediction-guide"')<header.indexOf('id="models"'));
+ const guide=header.match(/<details class="prediction-guide" id="prediction-guide">([\s\S]*?)<\/details>/)[1];
+ assert.match(guide,/<summary[^>]*>.*赛前动态研判 · 赛前冻结 · 赛后核验/);
+ assert.match(guide,/早盘研判为初步参考/);
+ assert.match(guide,/临场研判结合可获得的最新盘口、基本面及情报动态更新/);
+ assert.match(guide,/平日最迟22:00、周末最迟23:00/);
+ assert.match(guide,/如更早停售或开赛，则提前冻结/);
+ assert.match(guide,/并不代表命中率一定更高/);
+});
