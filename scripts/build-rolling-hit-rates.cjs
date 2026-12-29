@@ -79,7 +79,7 @@ const historyFiles={
   '双方是否进球精选':'btts-selection-history-v1.json',
   '单队进球精选':'team-goal-selection-history-v1.json',
   '半场进球精选':'half-goal-selection-history-v1.json',
-  '全场有球精选':'full-goal-selection-history-v1.json',
+  '全场有球精选':'full-goal-selection-history-v2.json',
   '总进球双选精选':'total-goal-double-history-v1.json',
   '半全场双选':'half-full-double-history-v1.json',
   '6球／7+进球关注':'seven-goal-radar-history-v1.json'
@@ -130,6 +130,7 @@ function build(asOf) {
   const seen = new Set();
   const backup = {eligible:0, predicted:0, score_top4:{hit:0,total:0}, margin:{hit:0,total:0}};
   const includedFormal=new Set();
+  const full_goal_previous_version={hit:0,total:0};
   function record(name,hit) {
     if (typeof hit !== 'boolean') return;
     totals[name].total++;
@@ -203,10 +204,12 @@ function build(asOf) {
       }
 
       const full=m.full_goal_selection,fullLock=time(full?.locked_at),fullPred=time(full?.predicted_at);
-      if(day>='2026-12-29'&&full?.version===1&&full.direction==='全场大0.5球'
-         &&fullLock>=Date.parse('2026-12-29T07:41:17Z')&&fullPred>=Date.parse('2026-12-29T07:41:17Z')&&fullPred<=fullLock&&fullLock<bEnd
+      const fullStart=Date.parse(full?.version===1?'2026-12-29T07:41:17Z':'2026-12-29T08:21:24Z');
+      if(day>='2026-12-29'&&[1,2].includes(full?.version)&&full.direction==='全场大0.5球'
+         &&(full.version!==1||fullLock<Date.parse('2026-12-29T08:21:24Z'))&&fullLock>=fullStart&&fullPred>=fullStart&&fullPred<=fullLock&&fullLock<bEnd
          &&new Date(fullLock+8*3600000).toISOString().slice(0,10)===day){
-        record('全场有球精选',ft[0]+ft[1]>=1);
+        if(full.version===2)record('全场有球精选',ft[0]+ft[1]>=1);
+        else {full_goal_previous_version.total++;full_goal_previous_version.hit+=Number(ft[0]+ft[1]>=1);}
       }
 
       const totalDouble=m.total_goal_double,tdLock=time(totalDouble?.locked_at),tdPred=time(totalDouble?.predicted_at);
@@ -245,7 +248,7 @@ function build(asOf) {
         accumulate(drawRow.official?additional:history,'双平雷达',drawRow.hit);
 
       for(const [name,manifest] of Object.entries(manifests)){
-        if(includedFormal.has(name)||manifest?.version!==1||!Array.isArray(manifest.matches))continue;
+        if(includedFormal.has(name)||manifest?.version!==(name==='全场有球精选'?2:1)||!Array.isArray(manifest.matches))continue;
         if(name!=='6球／7+进球关注'&&(!manifest.before||day>=manifest.before))continue;
         if(name==='6球／7+进球关注'&&seven?.version===2)continue;
         const found=manifest.matches.filter(row=>historyMatches(row,m,day,name));
@@ -290,7 +293,7 @@ function build(asOf) {
     return [name,{hit:base.hit+past.hit,total:base.total+past.total,
       historical_hit:past.hit,historical_total:past.total,verified_hit:base.hit,verified_total:base.total}];
   }));
-  return {version:1, as_of:asOf, modules:totals, score_margin_backup:backup,dashboard_modules};
+  return {version:1, as_of:asOf, modules:totals, score_margin_backup:backup,full_goal_previous_version,dashboard_modules};
 }
 
 if (require.main===module) {

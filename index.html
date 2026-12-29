@@ -2465,10 +2465,11 @@
       const close=Date.parse(day+'T'+([0,6].includes(dow)?'23':'22')+':00:00+08:00');
       const deadlines=['sale_end','sale_end_at','stop_sale_at'].filter(k=>match[k]).map(k=>sevenGoalDate(match[k]));
       const end=Math.min(ko-600000,close,...deadlines);
-      if(day<'2026-12-29'||p?.version!==1||!['全场大0.5球'].includes(p.direction)||
-         !(t>=Date.parse('2026-12-29T07:41:17Z')&&pred>=Date.parse('2026-12-29T07:41:17Z')&&pred<=t&&t<end)||
+      const start=Date.parse(p?.version===1?'2026-12-29T07:41:17Z':'2026-12-29T08:21:24Z');
+      if(day<'2026-12-29'||![1,2].includes(p?.version)||(p.version===1&&t>=Date.parse('2026-12-29T08:21:24Z'))||!['全场大0.5球'].includes(p.direction)||
+         !(t>=start&&pred>=start&&pred<=t&&t<end)||
          new Date(t+8*3600000).toISOString().slice(0,10)!==day)return null;
-      return evaluateFullGoal(match,p.direction,false);
+      return {...evaluateFullGoal(match,p.direction,false),previousVersion:p.version===1};
     }
     function evaluateFullGoal(match,direction,historical){
       const ko=sevenGoalDate(match.kickoff),s=match.settlement,ft=typeof s?.ft==='string'?/^(\d+):(\d+)$/.exec(s.ft):null;
@@ -2477,7 +2478,7 @@
       return {match,direction,hit:verified?(Number(ft[1])+Number(ft[2])>=1):null,historical};
     }
     function historicalFullGoal(match,day,manifest){
-      if(day>='2026-12-29'||manifest?.kind!=='HISTORICAL_EVALUATION'||manifest.version!==1||
+      if(day>='2026-12-29'||manifest?.kind!=='HISTORICAL_EVALUATION'||manifest.version!==2||
          manifest.before!=='2026-12-29'||!Array.isArray(manifest.matches))return null;
       const picks=manifest.matches.filter(p=>p.sale_day===day&&String(p.match_no)===String(match.match_no)&&
         String(p.source_id)===String(match.source_id)&&p.home===match.home&&p.away===match.away&&p.kickoff===match.kickoff&&
@@ -2499,8 +2500,8 @@
         $('matches').replaceChildren(el('div','empty','正在读取历史评测…'));
         for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
         try{
-          const data=await getJson(DATA_BASE+'full-goal-selection-history-v1.json');
-          if(data?.version!==1||data.kind!=='HISTORICAL_EVALUATION'||data.before!=='2026-12-29'||!Array.isArray(data.matches))throw Error('INVALID_HISTORY');
+          const data=await getJson(DATA_BASE+'full-goal-selection-history-v2.json');
+          if(data?.version!==2||data.kind!=='HISTORICAL_EVALUATION'||data.before!=='2026-12-29'||!Array.isArray(data.matches))throw Error('INVALID_HISTORY');
           fullGoalHistory=data;
         }catch(_){
           if(report===source&&active==='全场有球精选'&&canSeePickTab(active))$('matches').replaceChildren(el('div','empty','历史评测暂时无法读取'));
@@ -2509,10 +2510,12 @@
         if(report!==source||active!=='全场有球精选'||!canSeePickTab(active))return;
       }
       const rows=matchesByNumber(source.matches).map(m=>historical?historicalFullGoal(m,day,fullGoalHistory):lockedFullGoal(m,day)).filter(Boolean);
-      const done=rows.filter(r=>r.hit!==null),hits=done.filter(r=>r.hit).length;
+      const current=rows.filter(r=>!r.previousVersion),prior=rows.filter(r=>r.previousVersion);
+      const done=current.filter(r=>r.hit!==null),hits=done.filter(r=>r.hit).length;
+      if(prior.length)$('fixture-explanation').textContent+=' 旧版已锁定场次独立保留，不计入新版命中率。';
       $('hit-rate').textContent=done.length?(100*hits/done.length).toFixed(1)+'%':'—';
       $('hit-count').textContent=done.length?hits+'/'+done.length:'—';
-      $('pending').textContent=rows.length-done.length;
+      $('pending').textContent=rows.filter(r=>r.hit===null).length;
       $('pool-count').textContent=(historical?'历史评测 ':'当天入选 ')+rows.length+' 场';
       renderRollingHitRate();refreshRollingHitRate();
       const cards=document.createDocumentFragment();
@@ -2529,6 +2532,7 @@
         else verdict.append(el('b','',row.hit?'评测成功':'评测失败'));
         card.append(verdict);
         if(row.historical)card.append(el('div','v4-note','历史评测'));
+        if(row.previousVersion)card.append(el('div','v4-note','旧版正式记录'));
         cards.append(card);
       }
       $('matches').replaceChildren(cards);
