@@ -200,7 +200,12 @@ test('导航分组完整，客户权限过滤与选中跳转不变',()=>{
   assert.deepEqual(visible.filter(n=>n.cls==='module-group-label').map(n=>n.textContent),['全池研判','竞彩精选','进球专项']);
   assert.equal(visible.filter(n=>n.tag==='button').length,22);
   assert.equal(new Set(visible.filter(n=>n.tag==='button').map(label)).size,22);
-  assert.equal(visible.filter(n=>n.cls.includes('model-wide')).length,7);
+  assert.equal(visible.filter(n=>n.cls.includes('model-wide')).length,0);
+  const picks=visible.slice(visible.findIndex(n=>n.textContent==='竞彩精选')+1,visible.findIndex(n=>n.textContent==='进球专项'));
+  assert.deepEqual(picks.slice(0,4).map(label),['绿色场次','让球单选','双平雷达','冷门预警']);
+  assert.deepEqual(picks.slice(4).map(label),['反热门双选','高赔挑战','半全场双选']);
+  assert.match(fs.readFileSync("index.html","utf8"),/\.models\{display:grid;grid-template-columns:repeat\(12,minmax\(0,1fr\)\)/);
+  assert.match(fs.readFileSync("index.html","utf8"),/\.model\{grid-column:span 3;/);
   visible.find(n=>label(n)==='单队进球精选').onclick();assert.equal(ctx.active,'单队进球精选');assert.equal(rendered,1);
   visible.find(n=>label(n)==='半场进球精选').onclick();assert.equal(ctx.active,'半场进球精选');assert.equal(rendered,2);
   visible.find(n=>label(n)==='总进球双选精选').onclick();assert.equal(ctx.active,'总进球双选精选');assert.equal(rendered,3);
