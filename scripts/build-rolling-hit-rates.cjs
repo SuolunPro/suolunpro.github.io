@@ -210,8 +210,10 @@ function build(asOf) {
       if(day>='2026-12-29'&&[1,2].includes(full?.version)&&full.direction==='全场大0.5球'
          &&(full.version!==1||fullLock<Date.parse('2026-12-29T08:21:24Z'))&&fullLock>=fullStart&&fullPred>=fullStart&&fullPred<=fullLock&&fullLock<bEnd
          &&new Date(fullLock+8*3600000).toISOString().slice(0,10)===day){
-        if(full.version===2)record('全场有球精选',ft[0]+ft[1]>=1);
-        else {full_goal_previous_version.total++;full_goal_previous_version.hit+=Number(ft[0]+ft[1]>=1);}
+        // Both valid published versions share the same evaluation event.
+        // The prior-version subset below is diagnostic only, not an extra total.
+        record('全场有球精选',ft[0]+ft[1]>=1);
+        if(full.version===1){full_goal_previous_version.total++;full_goal_previous_version.hit+=Number(ft[0]+ft[1]>=1);}
       }
 
       const totalDouble=m.total_goal_double,tdLock=time(totalDouble?.locked_at),tdPred=time(totalDouble?.predicted_at);
