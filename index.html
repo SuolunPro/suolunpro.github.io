@@ -2670,9 +2670,8 @@
         if(report!==source||active!=='全场有球精选'||!canSeePickTab(active))return;
       }
       const rows=matchesByNumber(source.matches).map(m=>historical?historicalFullGoal(m,day,fullGoalHistory):lockedFullGoal(m,day)).filter(Boolean);
-      const current=rows.filter(r=>!r.previousVersion),prior=rows.filter(r=>r.previousVersion);
-      const done=current.filter(r=>r.hit!==null),hits=done.filter(r=>r.hit).length;
-      if(prior.length)$('fixture-explanation').textContent+=' 旧版已锁定场次独立保留，不计入新版命中率。';
+      // All valid published locks use the same full-time scoring rule; preserve source version, count each once.
+      const done=rows.filter(r=>r.hit!==null),hits=done.filter(r=>r.hit).length;
       $('hit-rate').textContent=done.length?(100*hits/done.length).toFixed(1)+'%':'—';
       $('hit-count').textContent=done.length?hits+'/'+done.length:'—';
       $('pending').textContent=rows.filter(r=>r.hit===null).length;
@@ -2693,7 +2692,6 @@
         else verdict.append(el('b','',row.hit?'评测成功':'评测失败'));
         card.append(verdict);
         if(row.historical)card.append(el('div','v4-note','历史评测'));
-        if(row.previousVersion)card.append(el('div','v4-note','旧版正式记录'));
         cards.append(card);
       }
       $('matches').replaceChildren(cards);
