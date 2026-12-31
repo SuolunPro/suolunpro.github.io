@@ -2,25 +2,25 @@
   "fixture_freshness": {
     "latest": {
       "001": {
-        "predicted_at": "2026-12-31T01:17:54.646919+00:00",
-        "collection_checked_at": "2026-12-31T01:17:52.644335+00:00",
+        "predicted_at": "2026-12-31T03:18:34.824890+00:00",
+        "collection_checked_at": "2026-12-31T03:18:32.177991+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": false,
+        "fresh_for_slot": true,
         "preview_promotion_pending": false
       }
     },
     "sales/2026-12-31": {
       "001": {
-        "predicted_at": "2026-12-31T01:17:54.646919+00:00",
-        "collection_checked_at": "2026-12-31T01:17:52.644335+00:00",
+        "predicted_at": "2026-12-31T03:18:34.824890+00:00",
+        "collection_checked_at": "2026-12-31T03:18:32.177991+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": false,
+        "fresh_for_slot": true,
         "preview_promotion_pending": false
       }
     }
   },
-  "run_id": "52892415925",
-  "checked_at": "2026-12-31T11:15:32.915858+08:00",
+  "run_id": "52894337834",
+  "checked_at": "2026-12-31T11:30:50.631153+08:00",
   "slot": "2026-12-31T11:12:00+08:00",
   "verified_live": {
     "503041425": [
@@ -34,12 +34,8 @@
   "source_event": "external_tick",
   "probe_checkpoint": null,
   "missing_forecasts": {
-    "latest": [
-      "001"
-    ],
-    "sales/2026-12-31": [
-      "001"
-    ]
+    "latest": [],
+    "sales/2026-12-31": []
   },
   "omitted_qualified": {
     "latest": [],
@@ -103,9 +99,9 @@
   },
   "sale_status": "sale_open",
   "new_sale_snapshot_missing": false,
-  "prediction_covered": false,
-  "covered": false,
-  "publication_status": "prediction_pending",
+  "prediction_covered": true,
+  "covered": true,
+  "publication_status": "verified",
   "snapshot_issues": {},
   "busy": false,
   "active_runs": [],
@@ -115,58 +111,43 @@
   },
   "betfair": {
     "main/latest": {
-      "missing": [
-        "001"
-      ],
-      "eligible_missing": [
-        "001"
-      ]
+      "missing": [],
+      "eligible_missing": []
     },
     "pages/latest": {
-      "missing": [
-        "001"
-      ],
-      "eligible_missing": [
-        "001"
-      ]
+      "missing": [],
+      "eligible_missing": []
     },
     "main/sales/2026-12-31": {
-      "missing": [
-        "001"
-      ],
-      "eligible_missing": [
-        "001"
-      ]
+      "missing": [],
+      "eligible_missing": []
     },
     "pages/sales/2026-12-31": {
-      "missing": [
-        "001"
-      ],
-      "eligible_missing": [
-        "001"
-      ]
+      "missing": [],
+      "eligible_missing": []
     }
   },
   "public_repository": {
-    "latest": "2026-12-31T01:18:18.302394+00:00",
-    "sales/2026-12-31": "2026-12-31T01:18:18.302394+00:00"
+    "latest": "2026-12-31T03:19:42.395805+00:00",
+    "sales/2026-12-31": "2026-12-31T03:19:42.395805+00:00"
   },
   "pages": {
-    "latest": "2026-12-31T01:18:18.302394+00:00",
-    "sales/2026-12-31": "2026-12-31T01:18:18.302394+00:00"
+    "latest": "2026-12-31T03:19:42.395805+00:00",
+    "sales/2026-12-31": "2026-12-31T03:19:42.395805+00:00"
   },
   "pages_errors": {},
-  "fresh_forecasts": [],
+  "fresh_forecasts": [
+    "001"
+  ],
   "build": {
-    "run_id": "52881227525",
-    "sale_day": "2027-01-01",
-    "generated_at": "2026-12-31T01:50:09.202728+00:00",
+    "run_id": "52892526116",
+    "sale_day": "2026-12-31",
+    "generated_at": "2026-12-31T03:19:42.395805+00:00",
     "event": "workflow_dispatch",
-    "planned_slot": "2026-12-31T09:12:00+08:00",
+    "planned_slot": "2026-12-31T11:12:00+08:00",
     "forecast_origin": "public_audit",
     "fresh": {
-      "001": "2026-12-31T01:49:27.203739+00:00",
-      "009": "2026-12-31T01:50:09.119634+00:00"
+      "001": "2026-12-31T03:18:34.824890+00:00"
     },
     "rechecked": {},
     "retained_modules": {},
@@ -177,22 +158,16 @@
         "比分",
         "总进球",
         "半全场"
-      ],
-      "009": [
-        "胜平负",
-        "让球",
-        "比分",
-        "总进球",
-        "半全场"
       ]
     },
     "numbers": [
-      "001",
-      "009"
+      "001"
     ],
-    "betfair_verified": [],
+    "betfair_verified": [
+      "001"
+    ],
     "betfair_recovered": [],
-    "published_at": "2026-12-31T09:50:12.684447+08:00",
+    "published_at": "2026-12-31T11:19:45.872429+08:00",
     "mode": "forecast",
     "cold_warning_mode": "legacy_g1",
     "g1_formal_enabled": false,
@@ -315,10 +290,88 @@
         "胜平负": [],
         "让球": []
       }
+    },
+    "2026-12-31T11:12:00+08:00": {
+      "automatic": true,
+      "run_id": "52892526116",
+      "audit_run_id": "52894337834",
+      "snapshot_run_id": "52892526116",
+      "checked_at": "2026-12-31T11:30:50.631153+08:00",
+      "generated_at": "2026-12-31T03:19:42.395805+00:00",
+      "forecast_generated_at": "2026-12-31T03:19:42.395805+00:00",
+      "main_published_at": "2026-12-31T11:19:45.872429+08:00",
+      "pages_observed_at": "2026-12-31T11:30:50.631153+08:00",
+      "forecast_timestamps": {
+        "001": {
+          "predicted_at": "2026-12-31T03:18:34.824890+00:00",
+          "collection_checked_at": "2026-12-31T03:18:32.177991+00:00",
+          "collection_status": null
+        }
+      },
+      "numbers": [
+        "001"
+      ],
+      "official_confirmed": false,
+      "betfair_verified": [
+        "001"
+      ],
+      "modules": {
+        "胜平负": [
+          "001"
+        ],
+        "让球": [
+          "001"
+        ],
+        "比分": [
+          "001"
+        ],
+        "总进球": [
+          "001"
+        ],
+        "半全场": [
+          "001"
+        ],
+        "冷门预警": [
+          "001"
+        ],
+        "单选参考": [
+          "001"
+        ]
+      },
+      "markets_withheld": {
+        "胜平负": [],
+        "让球": []
+      }
     }
   },
-  "decision": "dispatched",
+  "decision": "held",
   "blocked_code_test_run": null,
-  "future_sales": {},
-  "dispatch_receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/52892526116"
+  "future_sales": {
+    "2027-01-01": {
+      "live": {
+        "503041427": [
+          "001",
+          "西悉尼",
+          "麦克阿瑟FC",
+          "2027-01-01 16:00",
+          "2027-01-01T16:00:00+08:00"
+        ],
+        "503004034": [
+          "009",
+          "利兹联",
+          "埃弗顿",
+          "2027-01-02 04:00",
+          "2027-01-01T22:00:00+08:00"
+        ]
+      },
+      "open": [],
+      "early": [
+        "001",
+        "009"
+      ],
+      "missing": [],
+      "stale": [],
+      "generated_at": "2026-12-31T03:19:42.395805+00:00"
+    }
+  }
 }
