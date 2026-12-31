@@ -5,7 +5,7 @@
         "predicted_at": "2026-12-31T03:18:34.824890+00:00",
         "collection_checked_at": "2026-12-31T03:18:32.177991+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       }
     },
@@ -14,14 +14,14 @@
         "predicted_at": "2026-12-31T03:18:34.824890+00:00",
         "collection_checked_at": "2026-12-31T03:18:32.177991+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       }
     }
   },
-  "run_id": "52896166282",
-  "checked_at": "2026-12-31T11:45:46.452245+08:00",
-  "slot": "2026-12-31T11:12:00+08:00",
+  "run_id": "52899849056",
+  "checked_at": "2026-12-31T12:15:35.546674+08:00",
+  "slot": "2026-12-31T12:12:00+08:00",
   "verified_live": {
     "503041425": [
       "001",
@@ -34,8 +34,12 @@
   "source_event": "external_tick",
   "probe_checkpoint": null,
   "missing_forecasts": {
-    "latest": [],
-    "sales/2026-12-31": []
+    "latest": [
+      "001"
+    ],
+    "sales/2026-12-31": [
+      "001"
+    ]
   },
   "omitted_qualified": {
     "latest": [],
@@ -99,9 +103,9 @@
   },
   "sale_status": "sale_open",
   "new_sale_snapshot_missing": false,
-  "prediction_covered": true,
-  "covered": true,
-  "publication_status": "verified",
+  "prediction_covered": false,
+  "covered": false,
+  "publication_status": "prediction_pending",
   "snapshot_issues": {},
   "busy": false,
   "active_runs": [],
@@ -136,9 +140,7 @@
     "sales/2026-12-31": "2026-12-31T03:19:42.395805+00:00"
   },
   "pages_errors": {},
-  "fresh_forecasts": [
-    "001"
-  ],
+  "fresh_forecasts": [],
   "build": {
     "run_id": "52892526116",
     "sale_day": "2026-12-31",
@@ -238,6 +240,14 @@
       "accepted": true,
       "source_event": "external_tick",
       "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/52892526116"
+    },
+    {
+      "kind": "forecast",
+      "slot": "2026-12-31T12:12:00+08:00",
+      "checked_at": "2026-12-31T12:15:35.546674+08:00",
+      "run_id": "52899849056",
+      "accepted": null,
+      "source_event": "external_tick"
     }
   ],
   "cycles": {
@@ -346,32 +356,5 @@
   },
   "decision": "held",
   "blocked_code_test_run": null,
-  "future_sales": {
-    "2027-01-01": {
-      "live": {
-        "503041427": [
-          "001",
-          "西悉尼",
-          "麦克阿瑟FC",
-          "2027-01-01 16:00",
-          "2027-01-01T16:00:00+08:00"
-        ],
-        "503004034": [
-          "009",
-          "利兹联",
-          "埃弗顿",
-          "2027-01-02 04:00",
-          "2027-01-01T22:00:00+08:00"
-        ]
-      },
-      "open": [
-        "001",
-        "009"
-      ],
-      "early": [],
-      "missing": [],
-      "stale": [],
-      "generated_at": "2026-12-31T03:19:42.395805+00:00"
-    }
-  }
+  "future_sales": {}
 }
