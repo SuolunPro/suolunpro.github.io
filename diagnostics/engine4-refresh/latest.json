@@ -5,7 +5,7 @@
         "predicted_at": "2026-12-31T05:18:13.507704+00:00",
         "collection_checked_at": "2026-12-31T05:17:51.920148+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       }
     },
@@ -14,14 +14,14 @@
         "predicted_at": "2026-12-31T05:18:13.507704+00:00",
         "collection_checked_at": "2026-12-31T05:17:51.920148+00:00",
         "early_sale_preview": false,
-        "fresh_for_slot": true,
+        "fresh_for_slot": false,
         "preview_promotion_pending": false
       }
     }
   },
-  "run_id": "52912527229",
-  "checked_at": "2026-12-31T14:00:46.255214+08:00",
-  "slot": "2026-12-31T13:12:00+08:00",
+  "run_id": "52914411047",
+  "checked_at": "2026-12-31T14:15:47.603141+08:00",
+  "slot": "2026-12-31T14:12:00+08:00",
   "verified_live": {
     "503041425": [
       "001",
@@ -34,8 +34,12 @@
   "source_event": "external_tick",
   "probe_checkpoint": null,
   "missing_forecasts": {
-    "latest": [],
-    "sales/2026-12-31": []
+    "latest": [
+      "001"
+    ],
+    "sales/2026-12-31": [
+      "001"
+    ]
   },
   "omitted_qualified": {
     "latest": [],
@@ -99,9 +103,9 @@
   },
   "sale_status": "sale_open",
   "new_sale_snapshot_missing": false,
-  "prediction_covered": true,
-  "covered": true,
-  "publication_status": "verified",
+  "prediction_covered": false,
+  "covered": false,
+  "publication_status": "prediction_pending",
   "snapshot_issues": {},
   "busy": false,
   "active_runs": [],
@@ -136,9 +140,7 @@
     "sales/2026-12-31": "2026-12-31T05:18:43.308953+00:00"
   },
   "pages_errors": {},
-  "fresh_forecasts": [
-    "001"
-  ],
+  "fresh_forecasts": [],
   "build": {
     "run_id": "52910582782",
     "sale_day": "2027-01-01",
@@ -320,6 +322,14 @@
       "accepted": true,
       "source_event": "external_tick",
       "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/52907247290"
+    },
+    {
+      "kind": "forecast",
+      "slot": "2026-12-31T14:12:00+08:00",
+      "checked_at": "2026-12-31T14:15:47.603141+08:00",
+      "run_id": "52914411047",
+      "accepted": null,
+      "source_event": "external_tick"
     }
   ],
   "cycles": {
@@ -532,88 +542,5 @@
   },
   "decision": "held",
   "blocked_code_test_run": null,
-  "future_sales": {
-    "2027-01-01": {
-      "live": {
-        "503041427": [
-          "001",
-          "西悉尼",
-          "麦克阿瑟FC",
-          "2027-01-01 16:00",
-          "2027-01-01T16:00:00+08:00"
-        ],
-        "503008445": [
-          "002",
-          "米尔沃尔",
-          "狼队",
-          "2027-01-01 20:30",
-          "2027-01-01T20:30:00+08:00"
-        ],
-        "503008440": [
-          "003",
-          "伯明翰",
-          "朴茨茅斯",
-          "2027-01-01 23:00",
-          "2027-01-01T22:00:00+08:00"
-        ],
-        "503008447": [
-          "004",
-          "沃特福德",
-          "女王巡游",
-          "2027-01-01 23:00",
-          "2027-01-01T22:00:00+08:00"
-        ],
-        "503008448": [
-          "005",
-          "西布罗姆",
-          "斯托克城",
-          "2027-01-01 23:00",
-          "2027-01-01T22:00:00+08:00"
-        ],
-        "503008451": [
-          "006",
-          "雷克瑟姆",
-          "博尔顿",
-          "2027-01-01 23:00",
-          "2027-01-01T22:00:00+08:00"
-        ],
-        "503008443": [
-          "007",
-          "德比郡",
-          "布莱克本",
-          "2027-01-01 23:00",
-          "2027-01-01T22:00:00+08:00"
-        ],
-        "503008442": [
-          "008",
-          "伯恩利",
-          "谢菲联",
-          "2027-01-02 01:30",
-          "2027-01-01T22:00:00+08:00"
-        ],
-        "503004034": [
-          "009",
-          "利兹联",
-          "埃弗顿",
-          "2027-01-02 04:00",
-          "2027-01-01T22:00:00+08:00"
-        ]
-      },
-      "open": [
-        "001",
-        "002",
-        "003",
-        "004",
-        "005",
-        "006",
-        "007",
-        "008",
-        "009"
-      ],
-      "early": [],
-      "missing": [],
-      "stale": [],
-      "generated_at": "2026-12-31T05:52:25.813839+00:00"
-    }
-  }
+  "future_sales": {}
 }
