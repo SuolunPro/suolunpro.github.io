@@ -3,11 +3,11 @@
     "latest": {},
     "sales/2026-12-31": {}
   },
-  "run_id": "52928106745",
-  "checked_at": "2026-12-31T16:03:41.936934+08:00",
-  "slot": "2026-12-31T15:12:00+08:00",
+  "run_id": "52929699305",
+  "checked_at": "2026-12-31T16:15:34.791602+08:00",
+  "slot": "2026-12-31T16:12:00+08:00",
   "verified_live": {},
-  "source_event": "schedule",
+  "source_event": "external_tick",
   "probe_checkpoint": null,
   "missing_forecasts": {
     "latest": [],
@@ -22,7 +22,7 @@
     "source": {
       "official_confirmed": false,
       "official_open": [],
-      "mirror_available": false,
+      "mirror_available": true,
       "mirror_listed": [],
       "mirror_open": [],
       "board_available": true,
@@ -71,7 +71,7 @@
   },
   "sale_status": "sale_unconfirmed",
   "new_sale_snapshot_missing": false,
-  "prediction_covered": true,
+  "prediction_covered": false,
   "covered": false,
   "publication_status": "sale_unconfirmed",
   "snapshot_issues": {},
@@ -108,9 +108,7 @@
     "sales/2026-12-31": "2026-12-31T07:20:14.304694+00:00"
   },
   "pages_errors": {},
-  "fresh_forecasts": [
-    "001"
-  ],
+  "fresh_forecasts": [],
   "build": {
     "run_id": "52922019055",
     "sale_day": "2026-12-31",
@@ -246,6 +244,15 @@
       "accepted": true,
       "source_event": "external_tick",
       "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/52922019055"
+    },
+    {
+      "kind": "forecast",
+      "slot": "2026-12-31T16:12:00+08:00",
+      "checked_at": "2026-12-31T16:15:34.791602+08:00",
+      "run_id": "52929699305",
+      "accepted": null,
+      "source_event": "external_tick",
+      "future_sale_day": "2027-01-01"
     }
   ],
   "cycles": {
@@ -565,63 +572,63 @@
   "future_sales": {
     "2027-01-01": {
       "live": {
-        "sale-board:2027-01-01:001": [
+        "503041427": [
           "001",
           "西悉尼",
           "麦克阿瑟FC",
           "2027-01-01 16:00",
           "2027-01-01T16:00:00+08:00"
         ],
-        "sale-board:2027-01-01:002": [
+        "503008445": [
           "002",
           "米尔沃尔",
-          "伍尔弗汉普顿",
+          "狼队",
           "2027-01-01 20:30",
           "2027-01-01T20:30:00+08:00"
         ],
-        "sale-board:2027-01-01:003": [
+        "503008440": [
           "003",
           "伯明翰",
-          "朴次茅斯",
+          "朴茨茅斯",
           "2027-01-01 23:00",
           "2027-01-01T22:00:00+08:00"
         ],
-        "sale-board:2027-01-01:004": [
+        "503008447": [
           "004",
           "沃特福德",
           "女王巡游",
           "2027-01-01 23:00",
           "2027-01-01T22:00:00+08:00"
         ],
-        "sale-board:2027-01-01:005": [
+        "503008448": [
           "005",
           "西布罗姆",
           "斯托克城",
           "2027-01-01 23:00",
           "2027-01-01T22:00:00+08:00"
         ],
-        "sale-board:2027-01-01:006": [
+        "503008451": [
           "006",
-          "雷克斯",
+          "雷克瑟姆",
           "博尔顿",
           "2027-01-01 23:00",
           "2027-01-01T22:00:00+08:00"
         ],
-        "sale-board:2027-01-01:007": [
+        "503008443": [
           "007",
           "德比郡",
           "布莱克本",
           "2027-01-01 23:00",
           "2027-01-01T22:00:00+08:00"
         ],
-        "sale-board:2027-01-01:008": [
+        "503008442": [
           "008",
           "伯恩利",
           "谢菲联",
           "2027-01-02 01:30",
           "2027-01-01T22:00:00+08:00"
         ],
-        "sale-board:2027-01-01:009": [
+        "503004034": [
           "009",
           "利兹联",
           "埃弗顿",
@@ -642,7 +649,17 @@
       ],
       "early": [],
       "missing": [],
-      "stale": [],
+      "stale": [
+        "001",
+        "002",
+        "003",
+        "004",
+        "005",
+        "006",
+        "007",
+        "008",
+        "009"
+      ],
       "generated_at": "2026-12-31T07:20:14.304694+00:00"
     }
   }
