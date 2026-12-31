@@ -1,4 +1,5 @@
 """Publish verified public-runner forecasts using the website's existing merge."""
+import copy
 import json
 import math
 import os
@@ -191,6 +192,8 @@ LEGACY_COLD_MODEL = "SOREN_ABCDE_EVIDENCE_V2_PROFIT_AUDIT"
 LEGACY_FORMAL_CHANNELS = frozenset(("A", "B", "C", "D", "E2", "E3", "F", "K", "K2"))
 LEGACY_OBSERVATION_CHANNELS = frozenset(("D", "K2"))
 LEGACY_OBSERVATION_LAUNCH_AT = datetime(2026, 12, 27, 2, 32, 46, tzinfo=BJT)
+# I1 standalone text-risk alerts are paused prospectively; keep the audit and I2.
+I1_FORMAL_PAUSE_AT = datetime(2026, 12, 31, 13, 39, 33, tzinfo=BJT)
 
 
 
@@ -412,7 +415,13 @@ def apply_legacy_g1_warning(row, old, day, now, g1_formal=True, g2_candidates=()
                 and prior_audit.get("direction") == previous.get("direction")
                 and prior_audit.get("evidence_sha256") and prior_audit.get("captured_at")):
             intel_audit = dict(prior_audit, reason="RETAINED_INTEL_TRANSPORT_FAILURE")
-    if intel_audit and intel_audit.get("qualified") is True:
+    i1_observation = bool(intel_audit and intel_audit.get("qualified") is True
+                          and intel_audit.get("channel") == "I1"
+                          and now >= I1_FORMAL_PAUSE_AT)
+    if i1_observation:
+        intel_audit = dict(intel_audit, formal_enabled=False,
+                           observation_only=True, pause_reason="I1_FORMAL_PAUSED")
+    elif intel_audit and intel_audit.get("qualified") is True:
         channels = [intel_audit["channel"]]
         active, status, direction = True, "TRIGGERED", intel_audit["direction"]
     watch_direction = ((current.get("direction") if paused_channels else None)
@@ -449,7 +458,7 @@ def apply_legacy_g1_warning(row, old, day, now, g1_formal=True, g2_candidates=()
             warning["watch"] = [*(current.get("watch") or []), "赛前风险信号仅观察，不构成正式预警"]
     if intel_audit is not None:
         warning["intel_audit"] = intel_audit
-        if intel_audit.get("qualified") is True:
+        if intel_audit.get("qualified") is True and not i1_observation:
             warning["channel_evidence"][intel_audit["channel"]] = intel_audit
             warning["evidence"] = list(current.get("evidence") or []) + ["赛前情报风险信号"]
     if "G1" in channels:
@@ -1021,6 +1030,39 @@ def apply_formal_market_ranking(row, day, now):
                       ranking_rule=FUSION_VERSION if name in projected else NATURAL_VERSION)
         # Preserve the existing source/market-probability fields as input evidence.
 
+def suppress_retained_paused_i1(row, day, now):
+    """Do not let failed collection or an unchanged open row resurrect paused I1.
+
+    Preserve the actual original snapshot, its event history and the prior
+    risk latch. Record a prospective policy withdrawal, never a revised
+    historical prediction or settlement.
+    """
+    if now < I1_FORMAL_PAUSE_AT or locked(row, day, now):
+        return row
+    warning = ((row.get("prediction") or {}).get("modules") or {}).get("冷门预警") or {}
+    if warning.get("triggered") is not True or warning.get("channels") != ["I1"]:
+        return row
+    row = copy.deepcopy(row)
+    warning = row["prediction"]["modules"]["冷门预警"]
+    audit = dict(warning.get("intel_audit") or {}, formal_enabled=False,
+                 observation_only=True, pause_reason="I1_FORMAL_PAUSED",
+                 paused_at=now.isoformat(), prior_first_trigger_at=warning.get("first_trigger_at"),
+                 prior_direction=warning.get("direction"))
+    warning["intel_audit"] = audit
+    group = warning.setdefault("e_group", {})
+    group.setdefault("events", []).append(dict(at=now.isoformat(), active=False,
+                                                candidates=[], blocked=False,
+                                                reason="I1_FORMAL_PAUSED"))
+    group.update(candidate=False, candidate_channels=[])
+    warning.update(status="NOT_TRIGGERED", triggered=False, level="未触发",
+                   channels=[], direction=None, watch_direction=None, trigger_top1=None,
+                   first_trigger_at=None, reason="I1_FORMAL_PAUSED")
+    warning.get("channel_evidence", {}).pop("I1", None)
+    warning["evidence"] = [e for e in warning.get("evidence", [])
+                           if e != "赛前情报风险信号"]
+    return row
+
+
 def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), dynamic_mode=False, e_launch=None, g1_formal=True, legacy_g1_mode=False, intel_feed=None):
     """Apply forecast changes without accepting settlement data from the engine."""
     day = incoming["sale_day"]
@@ -1088,6 +1130,9 @@ def prepare_forecast(incoming, previous, now, eligible, conflicts, archive=(), d
         for row in current.values():
             if not locked(row, day, now):
                 apply_g1_shadow(row)
+    if dynamic_mode and legacy_g1_mode:
+        current = {number: suppress_retained_paused_i1(row, day, now)
+                   for number, row in current.items()}
     incoming["matches"] = [current[number] for number in sorted(current)]
     return sync_engine4.reconcile_metrics(incoming)
 

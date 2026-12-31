@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 import intel_cold_warning as intel
 from publish_engine4_forecast import (BJT, LEGACY_COLD_MODEL, LEGACY_G1_VERSION,
-                                      apply_legacy_g1_warning, prepare_forecast)
+                                      apply_legacy_g1_warning, prepare_forecast,
+                                      suppress_retained_paused_i1, I1_FORMAL_PAUSE_AT)
 
 DAY = "2026-12-27"
 NOW = datetime(2026, 12, 27, 15, tzinfo=BJT)
@@ -163,6 +164,53 @@ class IntelColdTests(unittest.TestCase):
                                  NOW,{"001"},set(),dynamic_mode=True,g1_formal=False,
                                  legacy_g1_mode=True,intel_feed=feed([item()]))
         self.assertEqual(updated["matches"][0],r)
+
+    def test_i1_pause_keeps_audit_and_leaves_i2_market_channels(self):
+        with patch("publish_engine4_forecast.I1_FORMAL_PAUSE_AT", NOW):
+            r=fixture()
+            w=warning(r,feed([item()]))
+            self.assertFalse(w["triggered"])
+            self.assertEqual(w["channels"],[])
+            self.assertEqual(w["status"],"NOT_TRIGGERED")
+            self.assertTrue(w["intel_audit"]["qualified"])
+            self.assertTrue(w["intel_audit"]["observation_only"])
+            self.assertNotIn("I1",w["channel_evidence"])
+            self.assertFalse(r["prediction"].get("cold_cycle_featured_excluded",False))
+            self.assertEqual(warning(fixture("WATCH"),feed([item()]))["channels"],["I2"])
+            self.assertEqual(warning(fixture("TRIGGERED",["E3"]),feed([item()]))["channels"],["E3"])
+
+    def test_i1_pause_cannot_be_bypassed_by_retention(self):
+        r=fixture()
+        w=warning(r,feed([item()]))
+        original=copy.deepcopy(r)
+        with patch("publish_engine4_forecast.I1_FORMAL_PAUSE_AT", NOW):
+            updated=suppress_retained_paused_i1(r,DAY,NOW)
+            self.assertEqual(r,original)
+            after=updated["prediction"]["modules"]["冷门预警"]
+            self.assertFalse(after["triggered"])
+            self.assertEqual(after["channels"],[])
+            self.assertEqual(after["intel_audit"]["prior_first_trigger_at"],AT)
+            self.assertTrue(updated["prediction"]["cold_cycle_featured_excluded"])
+            self.assertEqual(updated["predicted_at"],AT)
+            self.assertEqual(suppress_retained_paused_i1(updated,DAY,NOW),updated)
+            frozen=copy.deepcopy(r)
+            frozen["settlement"]={"ft":"0:0"}
+            self.assertEqual(suppress_retained_paused_i1(frozen,DAY,NOW),frozen)
+            self.assertEqual(suppress_retained_paused_i1(r,DAY,datetime(2026,12,27,21,tzinfo=BJT)),r)
+            # The publisher must also suppress an open carried-forward row.
+            doc=prepare_forecast({"sale_day":DAY,"matches":[]},
+                                 {"sale_day":DAY,"matches":[r]},NOW,{"001"},set(),
+                                 dynamic_mode=True,g1_formal=False,legacy_g1_mode=True)
+            self.assertFalse(doc["matches"][0]["prediction"]["modules"]["冷门预警"]["triggered"])
+
+    def test_i1_pause_transport_failure_does_not_retry_formal(self):
+        r=fixture();warning(r,feed([item()]))
+        next_row=fixture();next_row["predicted_at"]="2026-12-27T14:10:00+08:00"
+        with patch("publish_engine4_forecast.I1_FORMAL_PAUSE_AT", NOW):
+            w=warning(next_row,None,r)
+            self.assertFalse(w["triggered"])
+            self.assertTrue(w["intel_audit"]["observation_only"])
+            self.assertEqual(w["intel_audit"]["reason"],"RETAINED_INTEL_TRANSPORT_FAILURE")
 
     def test_projection_integrity_and_duplicate_fixture(self):
         f=feed([item()])["503999001"]
