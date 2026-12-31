@@ -19,11 +19,11 @@
       }
     }
   },
-  "run_id": "52879058480",
-  "checked_at": "2026-12-31T09:30:30.119083+08:00",
+  "run_id": "52881019133",
+  "checked_at": "2026-12-31T09:45:36.002031+08:00",
   "slot": "2026-12-31T09:12:00+08:00",
   "verified_live": {
-    "sale-board:2026-12-31:001": [
+    "503041425": [
       "001",
       "中央海岸",
       "墨尔本城",
@@ -46,8 +46,10 @@
     "source": {
       "official_confirmed": false,
       "official_open": [],
-      "mirror_available": false,
-      "mirror_listed": [],
+      "mirror_available": true,
+      "mirror_listed": [
+        "001"
+      ],
       "mirror_open": [],
       "board_available": true,
       "board_open": [
@@ -213,7 +215,33 @@
       "accepted": true,
       "source_event": "external_tick",
       "requested": "2026-12-31:001",
-      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/52879212364"
+      "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/52879212364",
+      "result": {
+        "run_id": "52879212364",
+        "sale_day": "2026-12-31",
+        "requested": "2026-12-31:001",
+        "selected": [
+          "001"
+        ],
+        "verified": [],
+        "recovered_in_main": [],
+        "schedule_http_status": 200,
+        "browser_fixture_checks": 2,
+        "outcomes": {
+          "001": "fixture_mapping_unavailable"
+        }
+      },
+      "recovered_in_pages": [],
+      "lost_between_main_and_pages": []
+    },
+    {
+      "kind": "forecast",
+      "slot": "2026-12-31T09:12:00+08:00",
+      "checked_at": "2026-12-31T09:45:36.002031+08:00",
+      "run_id": "52881019133",
+      "accepted": null,
+      "source_event": "external_tick",
+      "future_sale_day": "2027-01-01"
     }
   ],
   "cycles": {
@@ -270,15 +298,35 @@
   },
   "decision": "held",
   "blocked_code_test_run": null,
-  "future_sales": {},
-  "betfair_repair": {
-    "kind": "betfair",
-    "slot": "2026-12-31T09:12:00+08:00",
-    "checked_at": "2026-12-31T09:30:30.119083+08:00",
-    "run_id": "52879058480",
-    "accepted": true,
-    "source_event": "external_tick",
-    "requested": "2026-12-31:001",
-    "receipt": "https://github.com/SuolunPro/suolunpro.github.io/actions/runs/52879212364"
+  "future_sales": {
+    "2027-01-01": {
+      "live": {
+        "503041427": [
+          "001",
+          "西悉尼",
+          "麦克阿瑟FC",
+          "2027-01-01 16:00",
+          "2027-01-01T16:00:00+08:00"
+        ],
+        "503004034": [
+          "009",
+          "利兹联",
+          "埃弗顿",
+          "2027-01-02 04:00",
+          "2027-01-01T22:00:00+08:00"
+        ]
+      },
+      "open": [],
+      "early": [
+        "001",
+        "009"
+      ],
+      "missing": [
+        "001",
+        "009"
+      ],
+      "stale": [],
+      "generated_at": ""
+    }
   }
 }
