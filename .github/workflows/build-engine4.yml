@@ -99,6 +99,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_total_goal_double.py'
           python -m unittest discover -s tests -p 'test_score_exclusion_selection.py'
           python -m unittest discover -s tests -p 'test_half_full_double.py'
+          python -m unittest discover -s tests -p 'test_comprehensive_selection.py'
           python -m unittest discover -s ../website/scripts -p 'test_*.py'
       - name: Restore Playwright Chromium
         if: inputs.sp_repair == ''

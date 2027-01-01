@@ -628,12 +628,12 @@
     const modules=[
       ['胜平负','胜平负','全池研判'],['让球','全场让球','全池研判'],['比分','全场比分','全池研判'],['半全场','半全场','全池研判'],
       ['总进球','泊松进球','全池研判'],['大小球研判','大小球研判','全池研判'],['分差研判','分差研判','全池研判'],['赛前深度情报','赛前深度情报','全池研判'],
-      ['绿色场次','绿色场次','竞彩精选'],['让球单选','让球单选','竞彩精选'],['双平雷达','双平雷达','竞彩精选'],
+      ['竞彩综合精选','竞彩综合精选','竞彩精选'],['绿色场次','绿色场次','竞彩精选'],['让球单选','让球单选','竞彩精选'],['双平雷达','双平雷达','竞彩精选'],
       ['冷门预警','冷门预警','竞彩精选'],['反热门双选','反热门双选','竞彩精选'],['高赔挑战','高赔挑战','竞彩精选'],['半全场双选','半全场双选','竞彩精选'],['胜平负精选','胜平负精选','竞彩精选'],
       ['大小球精选','大小球精选','进球和比分精选'],['双方是否进球精选','双方是否进球精选','进球和比分精选'],['单队进球精选','单队进球精选','进球和比分精选'],['半场进球精选','半场进球精选','进球和比分精选'],['全场有球精选','全场有球精选','进球和比分精选'],['总进球双选精选','总进球双选精选','进球和比分精选'],['6球／7+进球关注','6球以上关注','进球和比分精选'],['比分排除精选','比分排除精选','进球和比分精选']
     ];
     // Enable each customer-facing tab only after its preview is approved.
-    const customerPickTabs=Object.freeze({'让球单选':true,'大小球精选':true,'双方是否进球精选':true,'单队进球精选':true,'半场进球精选':true,'全场有球精选':true,'总进球双选精选':true,'双平雷达':true,'半全场双选':true,'比分排除精选':true,'胜平负精选':false});
+    const customerPickTabs=Object.freeze({'竞彩综合精选':true,'让球单选':true,'大小球精选':true,'双方是否进球精选':true,'单队进球精选':true,'半场进球精选':true,'全场有球精选':true,'总进球双选精选':true,'双平雷达':true,'半全场双选':true,'比分排除精选':true,'胜平负精选':false});
     function canSeePickTab(name){
       return canSeePrivateReadModules()||(customerPickTabs[name]===true&&
         parseExpiry(vipMember?.expires_at).getTime()>Date.now());
@@ -2856,6 +2856,142 @@
     }
     // END SCORE EXCLUSION DISPLAY
 
+    // BEGIN COMPREHENSIVE SELECTION EVALUATORS — immutable server journal only.
+    const COMPREHENSIVE_START='2027-01-02';
+    const COMPREHENSIVE_VERSION=1;
+    function comprehensiveIdentity(m,day){
+      return [day,...['source_id','match_no','home','away','kickoff'].map(k=>String(m[k]??''))];
+    }
+    function comprehensiveCutoff(m,day){
+      const dow=new Date(day+'T00:00:00Z').getUTCDay();
+      const close=Date.parse(day+'T'+([0,6].includes(dow)?'23':'22')+':00:00+08:00');
+      return Math.min(close,sevenGoalDate(m.kickoff)-600000,...['sale_end','sale_end_at','stop_sale_at'].filter(k=>m[k]).map(k=>sevenGoalDate(m[k])));
+    }
+    function comprehensivePickValid(e){
+      const p=e?.picks,l=e?.handicap,k=e?.play;
+      if(!Array.isArray(p)||!p.every(x=>typeof x==='string')||new Set(p).size!==p.length)return false;
+      if(k==='让球单选')return [-2,-1,1].includes(l)&&p.length===1&&p[0]===(l===1?'让胜':'让负');
+      if(k==='胜平负双选')return l==null&&p.length===2&&p.includes('平')&&p.every(x=>['胜','平','负'].includes(x));
+      if(k==='让球双选')return Number.isInteger(l)&&l!==0&&p.length===2&&p.every(x=>['让胜','让平','让负'].includes(x));
+      if(k==='总进球双选')return l==null&&['1、2','2、3','3、4'].includes(p.join('、'));
+      if(k==='半全场双选')return l==null&&['胜胜＋平胜','负负＋平负'].includes(p.join('＋'));
+      if(k==='比分三选')return l==null&&['1:1、2:1、1:2','0:1、1:0、1:1'].includes(p.join('、'));
+      return false;
+    }
+    function comprehensiveActive(m,day,now=Date.now()){
+      const j=m.comprehensive_selection,events=j?.events,end=comprehensiveCutoff(m,day),start=Date.parse(COMPREHENSIVE_START+'T00:00:00+08:00');
+      if(day<COMPREHENSIVE_START||j?.version!==COMPREHENSIVE_VERSION||j.quarantined||
+        JSON.stringify(j.identity)!==JSON.stringify(comprehensiveIdentity(m,day))||!Array.isArray(events)||!events.length||events.length>64||!Number.isFinite(end))return null;
+      let active=null,previous=-Infinity,lastPred=-Infinity;const revoked=new Set();
+      for(const [i,e] of events.entries()){
+        const at=sevenGoalDate(e?.at),pred=sevenGoalDate(e?.predicted_at);
+        if(e?.seq!==i+1||!(start<=pred&&pred<=at&&previous<=at&&lastPred<=pred&&at<end&&at<=now)||
+          new Date(at+8*3600000).toISOString().slice(0,10)!==day)return null;
+        const token=JSON.stringify([e.play,e.picks,e.handicap??null]);
+        if(e.action==='PUBLISH'){
+          if(active||!comprehensivePickValid(e)||revoked.has(token))return null;
+          active=e;
+        }else if(e.action==='WITHDRAW'){
+          if(!active||e.target_seq!==active.seq||!['RISK_REVIEW','SOURCE_REVIEW'].includes(e.reason))return null;
+          revoked.add(JSON.stringify([active.play,active.picks,active.handicap??null]));active=null;
+        }else return null;
+        previous=at;lastPred=pred;
+      }
+      // Defence in depth during the open window: never display a stale, now-incompatible
+      // journal entry while the backend is processing a withdrawal. No post-freeze revision.
+      if(active&&now<end){
+        const warning=m.prediction?.modules?.['冷门预警'],manual=m.manual_cold_warning;
+        if(m.identity_retention||/PENDING|CONFLICT/i.test(m.identity_status||'')||m.collection_status==='PENDING_DATA'||
+          m.prediction?.status!=='PREDICTED'||m.early_sale_preview)return null;
+        const formal=warning?.status==='TRIGGERED'||warning?.triggered===true||!!manual;
+        const direction=warning?.status==='TRIGGERED'&&warning.triggered===true?warning.direction:manual?.direction;
+        if(formal){
+          const allowed=active.play==='总进球双选'||active.play==='让球单选'&&(
+            active.handicap===-1&&active.picks[0]==='让负'&&direction==='主队不胜'||
+            active.handicap===1&&active.picks[0]==='让胜'&&direction==='主队不败');
+          if(!allowed)return null;
+        }else if(warning?.status==='WATCH'&&['胜平负双选','让球双选','比分三选'].includes(active.play))return null;
+        else if(!['WATCH','NOT_TRIGGERED'].includes(warning?.status))return null;
+      }
+      return active;
+    }
+    function comprehensiveHistorySelection(m,day,manifest){
+      if(day>=COMPREHENSIVE_START||manifest?.kind!=='HISTORICAL_EVALUATION'||manifest.version!==COMPREHENSIVE_VERSION||manifest.before!==COMPREHENSIVE_START||!Array.isArray(manifest.matches))return null;
+      const rows=manifest.matches.filter(r=>r.sale_day===day&&JSON.stringify(comprehensiveIdentity(r,day))===JSON.stringify(comprehensiveIdentity(m,day))&&
+        comprehensivePickValid(r)&&sevenGoalDate(r.predicted_at)<comprehensiveCutoff(m,day));
+      return rows.length===1?rows[0]:null;
+    }
+    function comprehensiveHit(m,row){
+      if(!comprehensivePickValid(row)||m.result_verification?.status!=='VERIFIED'||m.settlement?.scope!=='90min_regular_ft'||!(sevenGoalDate(m.settlement?.verified_at)>sevenGoalDate(m.kickoff)))return null;
+      const ft=typeof m.settlement?.ft==='string'?/^(\d+):(\d+)$/.exec(m.settlement.ft):null;
+      if(!ft)return null;const h=Number(ft[1]),a=Number(ft[2]),out=x=>x>0?'胜':x<0?'负':'平';
+      let actual;
+      if(row.play==='胜平负双选')actual=out(h-a);
+      else if(row.play.startsWith('让球'))actual='让'+out(h-a+row.handicap);
+      else if(row.play==='总进球双选')actual=String(h+a);
+      else if(row.play==='比分三选')actual=h+':'+a;
+      else if(row.play==='半全场双选'){
+        const ht=typeof m.settlement?.ht==='string'?/^(\d+):(\d+)$/.exec(m.settlement.ht):null;
+        if(!ht||Number(ht[1])>h||Number(ht[2])>a)return null;
+        actual=out(Number(ht[1])-Number(ht[2]))+out(h-a);
+      }else return null;
+      return row.picks.includes(actual);
+    }
+    // END COMPREHENSIVE SELECTION EVALUATORS
+    let comprehensiveHistory=null;
+    async function renderComprehensiveSelection(){
+      const source=report,day=source.sale_day,historical=day<COMPREHENSIVE_START;
+      $('section-title').textContent='竞彩综合精选';
+      $('sale-day').textContent='赛事日期 '+day;
+      $('fixture-explanation').textContent=(historical?'上线前历史评测，非当时正式发布；':'')+
+        '综合多种竞彩玩法，每场最多展示一个有效参考方向，所有条件均不满足时不出结果。赛前动态核验，冷门风险或数据异常可能导致撤回、更换玩法；停售或赛前冻结后停止调整。命中按最终有效方向与90分钟含补时赛果核验，撤回及更换另有原始记录。历史评测不代表未来收益，结果仅供参考。';
+      $('hit-rate-label').textContent=historical?'当日历史命中率':'当日最终有效方向命中率';
+      for(const id of ['hit-rate','hit-count','pending','pool-count'])$(id).textContent='—';
+      if(historical&&!comprehensiveHistory){
+        $('matches').replaceChildren(el('div','empty','正在读取历史评测…'));
+        try{
+          const data=await getJson(DATA_BASE+'comprehensive-selection-history-v1.json');
+          if(data?.version!==COMPREHENSIVE_VERSION||data.kind!=='HISTORICAL_EVALUATION'||data.before!==COMPREHENSIVE_START||!Array.isArray(data.matches))throw Error('INVALID_HISTORY');
+          comprehensiveHistory=data;
+        }catch(_){
+          if(report===source&&active==='竞彩综合精选'&&canSeePickTab(active))$('matches').replaceChildren(el('div','empty','历史评测暂时无法读取'));
+          return;
+        }
+      }
+      if(report!==source||active!=='竞彩综合精选'||!canSeePickTab(active))return;
+      const rows=matchesByNumber(source.matches).map(m=>({m,row:historical?comprehensiveHistorySelection(m,day,comprehensiveHistory):comprehensiveActive(m,day)})).filter(x=>x.row);
+      const done=rows.map(x=>comprehensiveHit(x.m,x.row)).filter(x=>typeof x==='boolean'),hits=done.filter(Boolean).length;
+      $('hit-rate').textContent=done.length?(100*hits/done.length).toFixed(1)+'%':'—';
+      $('hit-count').textContent=hits+'/'+done.length;
+      $('pending').textContent=rows.length-done.length;
+      $('pool-count').textContent=(historical?'历史评测 ':'当天有效入选 ')+rows.length+' 场';
+      renderRollingHitRate();refreshRollingHitRate();
+      const cards=document.createDocumentFragment();
+      if(!historical){
+        const changed=source.matches.filter(m=>Array.isArray(m.comprehensive_selection?.events)&&m.comprehensive_selection.events.some(e=>e.action==='WITHDRAW')).length;
+        if(changed)cards.append(el('div','v4-note','赛前已撤回或更换 '+changed+' 场；原始记录保留，不重复计入最终有效方向。'));
+      }
+      if(!rows.length)cards.append(el('div','empty',historical?'所选日期暂无历史评测场次':'所选日期暂无竞彩综合精选场次'));
+      for(const {m,row} of rows){
+        const hit=comprehensiveHit(m,row),card=el('article','card'),analysis=el('div','analysis'),grid=el('div','triplet pair');
+        fixture(card,hit===null?{...m,settlement:null}:m);
+        const play=el('div','datum primary'),direction=el('div','datum'+(hit===true?' hit':''));
+        play.append(el('span','','参考玩法'),el('b','',row.play));
+        let text=row.picks.join('／');
+        if(row.play==='总进球双选')text=row.picks.join('、')+'球';
+        if(row.play.startsWith('让球'))play.append(el('span','v4-note','官方让球 主'+(row.handicap>0?'+':'')+row.handicap));
+        direction.append(el('span','','参考方向'),el('b','',text));
+        if(hit===true)direction.append(el('span','hit-check','✓'));
+        grid.append(play,direction);analysis.append(grid);card.append(analysis);
+        const verdict=el('div','v4-verdict'+(hit===true?' hit':hit===false?' miss':''));
+        if(hit===null)verdict.textContent='等待赛果核验';else verdict.append(el('b','',hit?'评测成功':'评测失败'));
+        card.append(verdict);
+        if(historical)card.append(el('div','v4-note','历史评测'));
+        cards.append(card);
+      }
+      $('matches').replaceChildren(cards);
+    }
+
     // BEGIN HALF FULL DOUBLE DISPLAY — locked direction only.
     let halfFullDoubleHistory=null;
     function lockedHalfFullDouble(match,day){
@@ -3171,7 +3307,8 @@
       }
       if(Object.hasOwn(customerPickTabs,active)){
         if(canSeePickTab(active)){
-          if(active==='胜平负精选')renderFeatured();
+          if(active==='竞彩综合精选')renderComprehensiveSelection();
+          else if(active==='胜平负精选')renderFeatured();
           else if(active==='双平雷达')renderDoubleDrawRadar();
           else if(active==='大小球精选')renderGoalLineSelection();
           else if(active==='双方是否进球精选')renderBttsSelection();

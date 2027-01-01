@@ -1372,6 +1372,16 @@ def publish(raw_root, site_root, expected, run, repair, repair_kind="betfair"):
         score_exclusion_selection.lock_picks(docs, previous, set(expected), datetime.now(BJT), locked)
 
 
+    # The composite selector runs only after source module locks/withdrawals are resolved.
+    # Preserve historical event journals even if the private adapter is absent.
+    try:
+        from engine4 import comprehensive_selection
+    except ImportError:
+        comprehensive_selection = None
+    if comprehensive_selection is not None:
+        manual = sync_engine4.read(site / "manual-cold-warnings" / f"{day}.json")
+        comprehensive_selection.lock_picks(docs, previous, set(expected), datetime.now(BJT), locked, manual=manual)
+
     selection_model_reference.apply(docs, previous, archives)
 
     for name, doc in docs.items():
