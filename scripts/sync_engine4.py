@@ -2,9 +2,9 @@
 import json
 import sys
 if __package__:
-    from . import selection_model_reference
+    from . import selection_model_reference, comprehensive_journal
 else:
-    import selection_model_reference
+    import selection_model_reference, comprehensive_journal
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
@@ -441,6 +441,7 @@ def public_snapshot(doc, existing, instant):
     retain_total_goal_double_locks(doc, existing)
     retain_score_exclusion_locks(doc, existing)
     retain_half_full_double_locks(doc, existing)
+    comprehensive_journal.retain(doc, existing)
     selection_model_reference.preserve(doc, existing)
     previous = {key(m): m for m in (existing or {}).get("matches", [])}
     tz = timezone(timedelta(hours=8))
@@ -596,6 +597,7 @@ def main(src, dst):
         retain_total_goal_double_locks(latest, dated)
         retain_score_exclusion_locks(latest, dated)
         retain_half_full_double_locks(latest, dated)
+        comprehensive_journal.retain(latest, dated)
         selection_model_reference.preserve(latest, dated)
         if json.dumps(latest, ensure_ascii=False, sort_keys=True) != before:
             latest_path.write_text(json.dumps(latest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

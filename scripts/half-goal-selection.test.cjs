@@ -83,7 +83,8 @@ test('actual Dec 29 published full-time goals count both 006 and 013',()=>{
  const a=harness(report);a.c.renderFullGoalSelection();
  assert.equal(a.$('hit-count').textContent,'2/2');
  assert.equal(a.$('hit-rate').textContent,'100.0%');
- const r=require('./build-rolling-hit-rates.cjs').build('2026-12-30');
+ // Restrict the fixture-specific assertion to that sale day; later settled days add valid rows.
+ const r=require('./build-rolling-hit-rates.cjs').build('2026-12-29');
  const stats=r.dashboard_modules['全场有球精选'];
  assert.equal(stats.verified_hit,2);assert.equal(stats.verified_total,2);
  assert.deepEqual(r.full_goal_previous_version,{hit:1,total:1});

@@ -214,18 +214,18 @@ test('导航分组完整，客户权限过滤与选中跳转不变',()=>{
   const ctx=vm.createContext({active:'胜平负',$,el:make,vipMember:{email:'test@example.invalid'},
     saleDateFormat:{format:()=> '2026-12-29'},rollingSummary:{as_of:'2026-12-29',dashboard_modules:{'胜平负':{hit:3,total:4,historical_hit:0,historical_total:0},'冷门预警':{hit:5,total:8,historical_hit:0,historical_total:0,verified_hit:5,verified_total:8},'大小球精选':{hit:18,total:28,historical_hit:16,historical_total:21,verified_hit:2,verified_total:7},'单队进球精选':{hit:0,total:0,historical_hit:0,historical_total:0,verified_hit:0,verified_total:0}}},
     canSeeMargin:()=>true,canSeeAntiFavorite:()=>true,canSeeVipIntel:()=>true,canSeePrivateReadModules:()=>false,
-    customerPickTabs:{'让球单选':true,'双平雷达':true,'大小球精选':true,'双方是否进球精选':true,'单队进球精选':true,'半场进球精选':true,'全场有球精选':true,'总进球双选精选':true,'半全场双选':true,'比分排除精选':true,'胜平负精选':false},
+    customerPickTabs:{'竞彩综合精选':true,'让球单选':true,'双平雷达':true,'大小球精选':true,'双方是否进球精选':true,'单队进球精选':true,'半场进球精选':true,'全场有球精选':true,'总进球双选精选':true,'半全场双选':true,'比分排除精选':true,'胜平负精选':false},
     canSeePickTab:k=>k!=='胜平负精选',resetVipIntel(){},render(){rendered++}});
   vm.runInContext(source+stats+nav,ctx);ctx.navigation();
   const label=n=>n.children[0]?.textContent||n.textContent;
   const visible=$('models').children;
   assert.deepEqual(visible.filter(n=>n.cls==='module-group-label').map(n=>n.textContent),['全池研判','竞彩精选','进球和比分精选']);
-  assert.equal(visible.filter(n=>n.tag==='button').length,23);
-  assert.equal(new Set(visible.filter(n=>n.tag==='button').map(label)).size,23);
+  assert.equal(visible.filter(n=>n.tag==='button').length,24);
+  assert.equal(new Set(visible.filter(n=>n.tag==='button').map(label)).size,24);
   assert.equal(visible.filter(n=>n.cls.includes('model-wide')).length,0);
   const picks=visible.slice(visible.findIndex(n=>n.textContent==='竞彩精选')+1,visible.findIndex(n=>n.textContent==='进球和比分精选'));
-  assert.deepEqual(picks.slice(0,4).map(label),['绿色场次','让球单选','双平雷达','冷门预警']);
-  assert.deepEqual(picks.slice(4).map(label),['反热门双选','高赔挑战','半全场双选']);
+  assert.deepEqual(picks.slice(0,4).map(label),['竞彩综合精选','绿色场次','让球单选','双平雷达']);
+  assert.deepEqual(picks.slice(4).map(label),['冷门预警','反热门双选','高赔挑战','半全场双选']);
   assert.match(fs.readFileSync("index.html","utf8"),/\.models\{display:grid;grid-template-columns:repeat\(12,minmax\(0,1fr\)\)/);
   assert.match(fs.readFileSync("index.html","utf8"),/\.model\{grid-column:span 3;/);
   visible.find(n=>label(n)==='单队进球精选').onclick();assert.equal(ctx.active,'单队进球精选');assert.equal(rendered,1);
