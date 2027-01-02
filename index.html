@@ -812,7 +812,7 @@
       $('section-title').textContent='赛前深度情报';$('sale-day').textContent='赛事日期 '+day;$('rolling-hit-rate').hidden=true;
       $('hit-rate-label').textContent='情报模块 · 非预测评测';for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
       if(!same){
-        $('pool-count').textContent='正在读取赛前情报';$('fixture-explanation').textContent='展示当前可取得的赛前基本面、伤停及文字情报，资料随来源更新；情报缺失不代表不存在风险。本模块不是独立预测，不统计命中率，仅供参考。';
+        $('pool-count').textContent='正在读取赛前情报';$('fixture-explanation').textContent='赛前情报仅供参考。';$('fixture-explanation').textContent+=' 展示当前可取得的赛前基本面、伤停及文字情报，资料随来源更新；情报缺失不代表不存在风险。本模块不是独立预测，不统计命中率。';
         root.replaceChildren(el('div','empty','正在读取已授权情报…'));
       }
       try{
@@ -827,7 +827,7 @@
         renderPredictionUpdated(updatedAt);
         vipIntelWorkspace?.setNotice();focusVipIntel();
         $('pool-count').textContent=rows.length+'场 · '+rows.reduce((s,r)=>s+r.count,0)+'条情报';
-        $('fixture-explanation').textContent='展示当前可取得的赛前基本面、伤停及文字情报，资料随来源更新；情报缺失不代表不存在风险。本模块不是独立预测，不统计命中率，仅供参考。';
+        $('fixture-explanation').textContent='赛前情报仅供参考。';$('fixture-explanation').textContent+=' 展示当前可取得的赛前基本面、伤停及文字情报，资料随来源更新；情报缺失不代表不存在风险。本模块不是独立预测，不统计命中率。';
       }catch(error){
         if(current()){
           const disabled=error.message==='MODULE_DISABLED';
@@ -2944,7 +2944,7 @@
       $('section-title').textContent='竞彩综合精选';
       $('sale-day').textContent='赛事日期 '+day;
       $('fixture-explanation').textContent=(historical?'上线前历史评测，非当时正式发布；':'')+
-        '从让球单选、胜平负双选、让球双选、总进球双选、半全场双选、比分三选中按规则选择，每场最多展示一种玩法，条件不足不入选。有效方向锁定后优先保留，不因其他玩法后来满足条件而自动切换；赛前风险或数据异常可撤回或重选。最迟在停售、规定截止时间或开赛前10分钟中的较早时间冻结。按最终有效方向及对应赛果评测，撤回与更换保留原始记录。历史评测不代表未来表现或收益。';
+        '从让球单选、胜平负双选、让球双选、总进球双选、半全场双选、比分三选中按规则选择，每场最多展示一种玩法，条件不足不入选。有效方向锁定后优先保留，不因其他玩法后来满足条件而自动切换；赛前风险或数据异常可撤回或重选。最迟在停售、规定截止时间或开赛前10分钟中的较早时间冻结。按最终有效方向及对应赛果评测，撤回与更换保留原始记录。历史评测不代表未来收益或命中表现。';
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日最终有效方向命中率';
       for(const id of ['hit-rate','hit-count','pending','pool-count'])$(id).textContent='—';
       if(historical&&!comprehensiveHistory){
@@ -3062,7 +3062,7 @@
       $('pending').textContent=visibleRows.length-done.length;
       if(!historical&&visibleRows.length!==rows.length){
         $('hit-rate-label').textContent='当前列表命中率';
-        $('fixture-explanation').textContent='每场参考胜胜＋平胜或负负＋平负中的一组，半场及全场90分钟含补时结果符合两项之一即评测成功。当前列表排除已撤回或赛后审核调整场次，当前列表命中率不代表全部原始发布战绩；近30日原始发布统计保留。结果仅供参考，不保证命中或收益。';
+        $('fixture-explanation').textContent='每场参考胜胜＋平胜或负负＋平负中的一组，半场及全场90分钟含补时结果符合两项之一即评测成功。当前列表排除已撤回场次，且包含赛后审核调整，不代表全部原始赛前发布战绩；近30日原始发布统计保留。结果仅供参考，不保证命中或收益。';
       }
       $('pool-count').textContent=(historical?'历史评测 ':visibleRows.length===rows.length?'当天入选 ':'当天有效 ')+visibleRows.length+' 场';
       renderRollingHitRate();refreshRollingHitRate();
