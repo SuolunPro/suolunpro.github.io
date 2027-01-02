@@ -282,8 +282,8 @@
       <details class="prediction-guide" id="prediction-guide">
         <summary aria-label="赛前动态研判 · 赛前冻结 · 赛后核验，查看研判说明"><span class="prediction-guide-icon" aria-hidden="true">i</span><span>赛前动态研判 · 赛前冻结 · 赛后核验</span></summary>
         <div class="prediction-guide-copy">
-          <p>早盘研判为初步参考，临场研判结合可获得的最新盘口、基本面及情报动态更新。请以截止前最新研判为参考。</p>
-          <p>北京时间平日最迟22:00、周末最迟23:00停止预测；如更早停售或开赛，则提前冻结。部分精选可能提前锁定。预测冻结后不再调整，赛后依据核验赛果评测。临场信息更完整，并不代表命中率一定更高。</p>
+          <p>早盘研判为初步参考，临场研判结合可获得的最新盘口、基本面及情报动态更新（以各模块实际使用的数据为准）。部分精选提前锁定，已锁定的有效方向不一定随盘口变化。</p>
+          <p>北京时间平日最迟22:00、周末最迟23:00停止预测；如更早停售或开赛，则提前冻结。部分精选最迟于开赛前10分钟冻结，已提前锁定的方向按各模块规则处理。冻结后不调整参考方向，赛后按核验赛果评测（90分钟含补时，不含加时及点球大战）。临场信息更完整，并不代表命中率一定更高。历史评测与正式发布战绩有别，命中率不代表收益或未来表现。</p>
         </div>
       </details>
       <nav class="models" id="models" aria-label="赛事分析模块"></nav>
@@ -306,7 +306,7 @@
         <div class="section-head"><h2 id="section-title">胜平负赛事</h2><span class="v4-section-actions"><button class="v4-refresh" id="margin-shortcut" type="button" hidden>分差研判</button><button class="v4-refresh" id="refresh" type="button">刷新</button></span></div>
         <aside class="v4-model-notice" role="note" style="margin:10px 0 14px;padding:10px 12px;background:#fff8ec;border:1px solid #f1d9b0;border-radius:10px;color:#795726;font-size:12px;line-height:1.6">
           <strong style="display:block;color:#654718;font-size:13px;margin-bottom:3px">📢 赛事说明</strong>
-          <div id="fixture-explanation" style="white-space:pre-line">研判赛前动态更新，赛果核验后自动更新命中率。</div>
+          <div id="fixture-explanation" style="white-space:pre-line">赛前研判按模块规则更新，赛后依据已核验赛果评测。模型概率为估算，历史评测不代表未来表现。</div>
         </aside>
         <div id="review-update-notice" role="status" style="display:none;margin:10px 0 14px;padding:11px 13px;border:1px solid #f1d9b0;border-radius:10px;background:#fff8ec;color:#795726;font-size:13px;line-height:1.6"><strong>⏰ 精选研判更新时间</strong><div>每日北京时间12:30后陆续更新当天精选研判。12:30前显示“待更新”属正常情况；12:30后仍未发布时，请稍后刷新。以页面实际发布内容为准，不保证准点完成。</div></div>
         <div class="cards" id="matches"><div class="empty">正在加载今日赛事…</div></div>
@@ -812,7 +812,7 @@
       $('section-title').textContent='赛前深度情报';$('sale-day').textContent='赛事日期 '+day;$('rolling-hit-rate').hidden=true;
       $('hit-rate-label').textContent='情报模块 · 非预测评测';for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
       if(!same){
-        $('pool-count').textContent='正在读取赛前情报';$('fixture-explanation').textContent='赛前情报仅供参考。';
+        $('pool-count').textContent='正在读取赛前情报';$('fixture-explanation').textContent='赛前情报仅供参考。';$('fixture-explanation').textContent+=' 展示当前可取得的赛前基本面、伤停及文字情报，资料随来源更新；情报缺失不代表不存在风险。本模块不是独立预测，不统计命中率。';
         root.replaceChildren(el('div','empty','正在读取已授权情报…'));
       }
       try{
@@ -827,7 +827,7 @@
         renderPredictionUpdated(updatedAt);
         vipIntelWorkspace?.setNotice();focusVipIntel();
         $('pool-count').textContent=rows.length+'场 · '+rows.reduce((s,r)=>s+r.count,0)+'条情报';
-        $('fixture-explanation').textContent='赛前情报仅供参考。';
+        $('fixture-explanation').textContent='赛前情报仅供参考。';$('fixture-explanation').textContent+=' 展示当前可取得的赛前基本面、伤停及文字情报，资料随来源更新；情报缺失不代表不存在风险。本模块不是独立预测，不统计命中率。';
       }catch(error){
         if(current()){
           const disabled=error.message==='MODULE_DISABLED';
@@ -1919,7 +1919,7 @@
     }
     function renderFiveChannelHandicap(){
       $('section-title').textContent='让球单选';
-      $('fixture-explanation').textContent='正式战绩从上线开始统计。上线前的场次仅作历史评测。';
+      $('fixture-explanation').textContent='每场精选一个官方让球胜平负方向。全场90分钟含补时，主队进球数加官方让球数后与客队进球数比较，实际让球结果与参考方向一致即评测成功。上线前场次仅作历史评测，不计入上线后正式战绩。结果仅供参考，不保证命中或收益。';
       $('sale-day').textContent='赛事日期 '+report.sale_day;
 
       $('rolling-hit-rate').hidden=true;
@@ -2023,7 +2023,7 @@
     function renderDoubleDrawRadar(){
       const day=report.sale_day;
       $('section-title').textContent='双平雷达';
-      $('fixture-explanation').textContent='入选场次同时参考「平」和「让平」，任一项打出即为评测成功。上线前的场次为历史评测，不计正式战绩。';
+      $('fixture-explanation').textContent='入选场次同时参考普通胜平负「平」和官方让球胜平负「让平」，全场90分钟含补时任一项打出即评测成功。上线前场次仅作历史评测，不计入上线后正式战绩。';
       $('sale-day').textContent='赛事日期 '+day;
 
       $('rolling-hit-rate').hidden=true;
@@ -2065,7 +2065,7 @@
       const retained=displayedPickView===view&&$('section-title').textContent.startsWith('让球单选');
       if(!retained){
         $('section-title').textContent='让球单选';
-        $('fixture-explanation').textContent='命中率按所选日期已核验的让球单选统计。';
+        $('fixture-explanation').textContent='每场参考一个官方让球胜平负方向，按所选日期已核验的90分钟含补时让球结果评测。';
 
         $('sale-day').textContent='赛事日期 '+day;
         $('pool-count').textContent='';
@@ -2122,7 +2122,7 @@
       const retained=displayedPickView===view&&$('section-title').textContent==='胜平负精选';
       if(!retained){
         $('section-title').textContent='胜平负精选';$('sale-day').textContent='赛事日期 '+day;
-        $('fixture-explanation').textContent='';
+        $('fixture-explanation').textContent='后台独立评测：按所示胜平负参考方向及已核验的全场90分钟含补时赛果评测。未向客户正式开放。';
         $('rolling-hit-rate').hidden=true;$('pool-count').textContent='';
         $('hit-rate-label').textContent='当日已评测命中率';
         for(const id of ['hit-rate','hit-count','pending'])$(id).textContent='—';
@@ -2189,7 +2189,7 @@
       const source=report,seq=++antiFavoriteSequence,root=$('matches');
       const current=()=>seq===antiFavoriteSequence&&source===report&&active==='反热门双选'&&canSeeAntiFavorite();
       $('sale-day').textContent='赛事日期 '+label(source.sale_day);
-      $('fixture-explanation').textContent='普通胜平负双选：平局＋反向胜负。仅展示有效场次，赛前取消的推荐不计入命中率。';
+      $('fixture-explanation').textContent='普通胜平负双选：平局＋反热门胜负方向；全场90分钟含补时赛果符合任一方向即评测成功。赛前取消的方向不计入有效方向命中率；历史评测与正式发布分别标注。';
       $('section-title').textContent='反热门双选';
       $('hit-rate-label').textContent='当日双选命中率';
       $('hit-rate').textContent='—';$('hit-count').textContent='—';$('pending').textContent='—';
@@ -2286,8 +2286,8 @@
       $('section-title').textContent='大小球精选';
       $('sale-day').textContent='赛事日期 '+day;
       $('fixture-explanation').textContent=historical
-        ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
-        :'仅展示赛前正式锁定的场次。以90分钟含补时总进球评测，结果仅供参考，不保证命中。';
+        ?'全场90分钟含补时总进球以2.5球为界：大2.5即3球或以上，小2.5即2球或以下，符合参考方向即评测成功。上线前历史评测，非当时正式发布，不计入上线后正式战绩。结果仅供参考，不保证命中或收益。'
+        :'仅展示赛前正式锁定场次。全场90分钟含补时总进球以2.5球为界：大2.5即3球或以上，小2.5即2球或以下，符合参考方向即评测成功。结果仅供参考，不保证命中或收益。';
 
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!goalLineHistory){
@@ -2410,8 +2410,8 @@
       $('section-title').textContent='双方是否进球精选';
       $('sale-day').textContent='赛事日期 '+day;
       $('fixture-explanation').textContent=historical
-        ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
-        :'仅展示赛前正式锁定场次。90分钟含补时内主客双方各至少进一球即评测成功。结果仅供参考，不保证命中。';
+        ?'仅精选双方均有进球方向；全场90分钟含补时主客双方各至少进1球即评测成功。上线前历史评测，非当时正式发布，不计入上线后正式战绩。结果仅供参考，不保证命中或收益。'
+        :'仅展示赛前正式锁定场次。仅精选双方均有进球方向；全场90分钟含补时主客双方各至少进1球即评测成功。结果仅供参考，不保证命中或收益。';
 
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!bttsHistory){
@@ -2490,8 +2490,8 @@
       $('section-title').textContent='单队进球精选';
       $('sale-day').textContent='赛事日期 '+day;
       $('fixture-explanation').textContent=historical
-        ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
-        :'仅展示赛前正式锁定场次。90分钟含补时内赛前锁定的球队进2球或以上即评测成功。结果仅供参考，不保证命中。';
+        ?'每场参考指定一支球队，指定球队在全场90分钟含补时进2球或以上即评测成功，而非两队合计。上线前历史评测，非当时正式发布，不计入上线后正式战绩。结果仅供参考，不保证命中或收益。'
+        :'仅展示赛前正式锁定场次。每场参考指定一支球队，指定球队在全场90分钟含补时进2球或以上即评测成功，而非两队合计。结果仅供参考，不保证命中或收益。';
 
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!teamGoalHistory){
@@ -2571,8 +2571,8 @@
       $('section-title').textContent='半场进球精选';
       $('sale-day').textContent='赛事日期 '+day;
       $('fixture-explanation').textContent=historical
-        ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
-        :'仅展示赛前正式锁定场次。上半场含补时任一球队进球即评测成功，半场0:0为评测失败。结果仅供参考，不保证命中。';
+        ?'上半场含补时至少进1球即评测成功，半场0:0为评测失败。上线前历史评测，非当时正式发布，不计入上线后正式战绩。结果仅供参考，不保证命中或收益。'
+        :'仅展示赛前正式锁定场次。上半场含补时至少进1球即评测成功，半场0:0为评测失败。结果仅供参考，不保证命中或收益。';
 
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!halfGoalHistory){
@@ -2652,8 +2652,8 @@
       $('section-title').textContent='全场有球精选';
       $('sale-day').textContent='赛事日期 '+day;
       $('fixture-explanation').textContent=historical
-        ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
-        :'仅展示赛前正式锁定场次。全场90分钟含补时任一球队进球即评测成功，全场0:0为评测失败。结果仅供参考，不保证命中。';
+        ?'全场90分钟含补时至少进1球即评测成功，全场0:0为评测失败。上线前历史评测，非当时正式发布，不计入上线后正式战绩。结果仅供参考，不保证命中或收益。'
+        :'仅展示赛前正式锁定场次。全场90分钟含补时至少进1球即评测成功，全场0:0为评测失败。结果仅供参考，不保证命中或收益。';
 
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!fullGoalHistory){
@@ -2733,8 +2733,8 @@
       $('section-title').textContent='总进球双选精选';
       $('sale-day').textContent='赛事日期 '+day;
       $('fixture-explanation').textContent=historical
-        ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
-        :'仅展示赛前正式锁定场次。全场90分钟含补时的总进球落在赛前锁定的两个数字之一即评测成功。结果仅供参考，不保证命中。';
+        ?'每场从1、2球／2、3球／3、4球中精选一组；全场90分钟含补时的总进球为该组任一数字即评测成功。上线前历史评测，非当时正式发布，不计入上线后正式战绩。结果仅供参考，不保证命中或收益。'
+        :'仅展示赛前正式锁定场次。每场从1、2球／2、3球／3、4球中精选一组；全场90分钟含补时的总进球为该组任一数字即评测成功。结果仅供参考，不保证命中或收益。';
 
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!totalGoalDoubleHistory){
@@ -2944,7 +2944,7 @@
       $('section-title').textContent='竞彩综合精选';
       $('sale-day').textContent='赛事日期 '+day;
       $('fixture-explanation').textContent=(historical?'上线前历史评测，非当时正式发布；':'')+
-        '综合多种竞彩玩法，每场最多展示一个有效参考方向，所有条件均不满足时不出结果。赛前动态核验，冷门风险或数据异常可能导致撤回、更换玩法；停售或赛前冻结后停止调整。命中按最终有效方向与90分钟含补时赛果核验，撤回及更换另有原始记录。历史评测不代表未来收益，结果仅供参考。';
+        '从让球单选、胜平负双选、让球双选、总进球双选、半全场双选、比分三选中按规则选择，每场最多展示一种玩法，条件不足不入选。有效方向锁定后优先保留，不因其他玩法后来满足条件而自动切换；赛前风险或数据异常可撤回或重选。最迟在停售、规定截止时间或开赛前10分钟中的较早时间冻结。按最终有效方向及对应赛果评测，撤回与更换保留原始记录。历史评测不代表未来收益或命中表现。';
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日最终有效方向命中率';
       for(const id of ['hit-rate','hit-count','pending','pool-count'])$(id).textContent='—';
       if(historical&&!comprehensiveHistory){
@@ -3036,8 +3036,8 @@
       $('section-title').textContent='半全场双选';
       $('sale-day').textContent='赛事日期 '+day;
       $('fixture-explanation').textContent=historical
-        ?'上线前历史评测，非当时已发布的正式预测，不计入上线后正式战绩。'
-        :'仅展示当前有效的赛前正式研判。评测以原始正式发布为准；半场和全场90分钟含补时胜平负组合，命中赛前锁定的两项之一即评测成功。结果仅供参考，不保证命中。';
+        ?'每场参考胜胜＋平胜或负负＋平负中的一组，以半场及全场90分钟含补时的胜平负组合评测，符合两项之一即评测成功。上线前历史评测，非当时正式发布，不计入上线后正式战绩。结果仅供参考，不保证命中或收益。'
+        :'仅展示当前有效的赛前研判。每场参考胜胜＋平胜或负负＋平负中的一组，以半场及全场90分钟含补时的胜平负组合评测，符合两项之一即评测成功。结果仅供参考，不保证命中或收益。';
 
       $('hit-rate-label').textContent=historical?'当日历史命中率':'当日正式命中率';
       if(historical&&!halfFullDoubleHistory){
@@ -3062,7 +3062,7 @@
       $('pending').textContent=visibleRows.length-done.length;
       if(!historical&&visibleRows.length!==rows.length){
         $('hit-rate-label').textContent='当前列表命中率';
-        $('fixture-explanation').textContent='仅展示当前有效场次。当前列表评测包含赛后审核调整，不代表全部原始赛前发布战绩；近30日原始发布统计不受影响。半场和全场90分钟含补时胜平负组合，命中赛前锁定的两项之一即评测成功。结果仅供参考，不保证命中。';
+        $('fixture-explanation').textContent='每场参考胜胜＋平胜或负负＋平负中的一组，半场及全场90分钟含补时结果符合两项之一即评测成功。当前列表排除已撤回场次，且包含赛后审核调整，不代表全部原始赛前发布战绩；近30日原始发布统计保留。结果仅供参考，不保证命中或收益。';
       }
       $('pool-count').textContent=(historical?'历史评测 ':visibleRows.length===rows.length?'当天入选 ':'当天有效 ')+visibleRows.length+' 场';
       renderRollingHitRate();refreshRollingHitRate();
@@ -3139,7 +3139,7 @@
       const source=report,root=$('matches'),seq=++sevenGoalSequence;
       const current=()=>seq===sevenGoalSequence&&report===source&&active==='6球／7+进球关注'&&canSeeAntiFavorite();
       $('sale-day').textContent='赛事日期 '+label(source.sale_day);
-      $('fixture-explanation').textContent='90分钟含补时合计6球或以上即评测成功。旧重点关注为历史评测，不混入上线后正式战绩。';
+      $('fixture-explanation').textContent='仅关注全场90分钟含补时总进球为6球或7球以上的场次，合计至少6球即评测成功。旧重点关注为历史评测，不计入上线后正式战绩。';
 
       let manifest=[];
       if(source.sale_day<='2026-12-13'&&source.matches.length){
@@ -3326,12 +3326,17 @@
       const marginAllowed=canSeeMargin();
       if(!marginAllowed&&active==='分差研判'){active='胜平负';navigation();}
       const handicapHints=marginAllowed&&active==='让球'?new Map(report.matches.map(m=>[m,marginHandicapHint(m)])):null;
-      $('fixture-explanation').textContent=active==='绿色场次'
-        ?'绿色场次：是指通过模型冷门评估和市场支持的比赛'
-        :active==='高赔挑战'?'高赔挑战：由模型和市场共同筛选非绿色场次，提供含高赔选项的双选，仅供参考，不保证命中。'
+      $('fixture-explanation').textContent=active==='胜平负'
+        ?'全场普通胜平负研判。参考卡片所列两项（Top2），90分钟含补时赛果符合任一项即评测成功。未开售或数据不足的场次不强行研判。'
+        :active==='让球'?'按官方主队让球数研判让胜、让平、让负，参考卡片所列两项（Top2）；全场90分钟含补时让球结果符合任一项即评测成功。'+(handicapHints&&![...handicapHints.values()].some(Boolean)?' 所选日期暂无符合条件的让球分差提示。':'')
+        :active==='比分'?'全场90分钟含补时比分研判，按卡片所列Top4参考比分评测，任一比分正确即评测成功；历史以当时保存的参考项为准。预期进球为模型估算。'
+        :active==='半全场'?'参考卡片所列三项（Top3）的半场与全场胜平负组合，以半场及全场90分钟含补时实际组合评测，任一项正确即评测成功。'
+        :active==='总进球'?'参考卡片所列三项（Top3）的全场总进球数，90分钟含补时总进球符合任一项即评测成功；7+代表7球或以上。预期进球为模型估算。'
+        :active==='大小球研判'?'依据总进球概率给出至少3球（≥3）或最多3球（≤3）的参考方向，全场90分钟含补时符合该范围即评测成功。恰好3球时两种方向均符合范围；本模块不同于2.5球大小球精选。'
+        :active==='绿色场次'?'通过风险筛查及市场或模型条件的场次，参考主队不败（胜／平）或客队不败（负／平）。全场90分钟含补时符合任一方向即评测成功，不代表必胜。'
+        :active==='高赔挑战'?'筛选非绿色场次，给出普通或官方让球胜平负双选。全场90分钟含补时任一方向打出即双选命中，实际打出的选项SP达到2.50才计高赔命中；并非每场都有高赔选项。双选命中不等于盈利，结果仅供参考。'
         :active==='分差研判'?"先看卡片标的是主队还是客队。所选球队赢球、打平或只输 1 球，均算命中。所选球队输 2 球或以上，算未命中。\n例如选「客队最多输 1 球」，比分 0:2 是客队赢球，算命中。比分 2:0 是客队输 2 球，算未命中。\n主客两边都入选时，两边都命中才算这场命中。"
-        :handicapHints&&![...handicapHints.values()].some(Boolean)?'所选日期暂无符合条件的让球分差提示。可点右上「分差研判」查看分差场次。'
-        :active==='冷门预警'?'正式预警：已达到模型综合风险识别条件，提供明确风险方向，并纳入正式评测。\n冷门观察：赛前发现市场异常或潜在风险信号，但尚未达到正式预警标准，观察方向仅作风险提示。赛前动态更新，赛后按停售前最后有效记录独立核验，不计入正式预警命中率。'
+        :active==='冷门预警'?'正式预警：已达到模型综合风险识别条件，给出主队不胜、主队不败或分胜负等风险方向，并按全场90分钟含补时赛果正式评测。\n冷门观察：赛前发现潜在风险，但尚未达到正式预警标准，观察方向仅作风险提示。赛前动态更新，赛后按停售前最后有效记录独立核验，不计入正式预警命中率。有有效方向及已核验赛果才显示观察有效或无效。'
         :'研判赛前动态更新，赛果核验后自动更新命中率。';
       const marginPicks=active==='分差研判'?new Map(report.matches.map(m=>[m,marginPrediction(m)])):null;
       const previewMatches=report.previewMatches||[];
